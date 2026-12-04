@@ -1,4 +1,4 @@
-/* 
+/*
     TaskDetails.tsx
 
     Purpose:
@@ -11,7 +11,7 @@
     - Provide navigation back to the parent project page.
 */
 
-// imports icon from the Lucide React Library
+// imports icons from the Lucide React Library
 import {
     ArrowLeft,
     CalendarDays,
@@ -29,6 +29,9 @@ import type { Project, Task } from "../data/projects";
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
+// imports the shared status and priority badges
+import { PriorityBadge, StatusBadge } from "./Badges";
+
 // defines the information this component receives from ProjectDetails.tsx
 interface TaskDetailsProps {
     task: Task;
@@ -38,22 +41,6 @@ interface TaskDetailsProps {
 
 // defines the TaskDetails component
 function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
-    // determines the color of the priority badge
-    const priorityColor =
-        task.priority === "High"
-            ? "bg-red-500/10 text-red-400 border-red-500/20"
-            : task.priority === "Medium"
-              ? "bg-yellow-500/10 text-yellow-400 border-yellow-500/20"
-              : "bg-green-500/10 text-green-400 border-green-500/20";
-
-    // determines the color of the status badge
-    const statusColor =
-        task.status === "Completed"
-            ? "bg-green-500/10 text-green-400 border-green-500/20"
-            : task.status === "In Progress"
-              ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-              : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20";
-
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
@@ -112,11 +99,7 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
                         <div className="space-y-1">
                             <p className="text-xs text-zinc-500">Priority</p>
 
-                            <span
-                                className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${priorityColor}`}
-                            >
-                                {task.priority}
-                            </span>
+                            <PriorityBadge priority={task.priority} />
                         </div>
                     </div>
 
@@ -133,11 +116,7 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
                         <div className="space-y-1">
                             <p className="text-xs text-zinc-500">Status</p>
 
-                            <span
-                                className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${statusColor}`}
-                            >
-                                {task.status}
-                            </span>
+                            <StatusBadge status={task.status} />
                         </div>
                     </div>
 

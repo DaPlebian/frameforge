@@ -24,6 +24,15 @@ import TaskDetails from "./TaskDetails";
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
+// imports the task helper functions
+import { countTasksByStatus, getCompletionPercentage } from "../utils/tasks";
+
+// imports the shared statistic card
+import StatCard from "./StatCard";
+
+// imports the shared status and priority badges
+import { PriorityBadge, StatusBadge } from "./Badges";
+
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";
 
@@ -39,14 +48,10 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
     // stores the task currently selected by the user
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
-    // calculates the number of completed tasks
-    const completedTasks = tasks.filter((task) => task.status === "Completed").length;
-
-    // calculates the project's completion percentage
-    const progress = tasks.length === 0 ? 0 : Math.round((completedTasks / tasks.length) * 100);
-
-    // calculates the number of tasks currently in progress
-    const inProgressTasks = tasks.filter((task) => task.status === "In Progress").length;
+    // calculates the project's task statistics
+    const completedTasks = countTasksByStatus(tasks, "Completed");
+    const inProgressTasks = countTasksByStatus(tasks, "In Progress");
+    const progress = getCompletionPercentage(tasks);
 
     // displays the selected task's details page
     if (selectedTask) {
@@ -84,43 +89,39 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                     </div>
 
                     {/* Project Status */}
-                    <span className="rounded-full bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-400">
-                        {project.status}
-                    </span>
+                    <StatusBadge status={project.status} />
                 </div>
             </section>
 
             {/* PROJECT OVERVIEW: Statistics and Progress */}
             <section className="grid grid-cols-3 gap-5">
-                {/* Total Tasks */}
-                <div className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
-                    <div className="mb-4 flex items-center gap-3 text-slate-400">
-                        <ListTodo size={20} />
-                        <span className="text-sm">Total Tasks</span>
-                    </div>
 
-                    <p className="text-3xl font-bold">{tasks.length}</p>
-                </div>
+                {/* Total Task Statistic */}
+                <StatCard
+                    title="Total Tasks"
+                    value={tasks.length}
+                    description="In this project"
+                    icon={<ListTodo size={20} />}
+                    color="blue"
+                />
 
-                {/* Completed Tasks */}
-                <div className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
-                    <div className="mb-4 flex items-center gap-3 text-slate-400">
-                        <CheckCircle2 size={20} />
-                        <span className="text-sm">Completed Tasks</span>
-                    </div>
+                {/* Completed Task Statistic */}
+                <StatCard
+                    title="Completed Tasks"
+                    value={completedTasks}
+                    description="Successfully finished"
+                    icon={<CheckCircle2 size={20} />}
+                    color="green"
+                />
 
-                    <p className="text-3xl font-bold">{completedTasks}</p>
-                </div>
-
-                {/* In-Progress Tasks */}
-                <div className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
-                    <div className="mb-4 flex items-center gap-3 text-slate-400">
-                        <Clock3 size={20} />
-                        <span className="text-sm">In Progress</span>
-                    </div>
-
-                    <p className="text-3xl font-bold">{inProgressTasks}</p>
-                </div>
+                {/* In-Progress Tasks Statistic */}
+                <StatCard
+                    title="In Progress"
+                    value={inProgressTasks}
+                    description="Currently being worked on"
+                    icon={<Clock3 size={20} />}
+                    color="orange"
+                />
             </section>
 
             {/* PROJECT PROGRESS: Completion Percentage and Deadline */}
@@ -187,30 +188,10 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                             </div>
 
                             {/* Task Priority */}
-                            <span
-                                className={`text-sm font-medium ${
-                                    task.priority === "High"
-                                        ? "text-red-400"
-                                        : task.priority === "Medium"
-                                          ? "text-yellow-400"
-                                          : "text-slate-400"
-                                }`}
-                            >
-                                {task.priority}
-                            </span>
+                            <PriorityBadge priority={task.priority} />
 
                             {/* Task Status */}
-                            <span
-                                className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium ${
-                                    task.status === "Completed"
-                                        ? "bg-green-500/10 text-green-400"
-                                        : task.status === "In Progress"
-                                          ? "bg-blue-500/10 text-blue-400"
-                                          : "bg-slate-500/10 text-slate-400"
-                                }`}
-                            >
-                                {task.status}
-                            </span>
+                            <StatusBadge status={task.status} />
                         </button>
                     ))}
 

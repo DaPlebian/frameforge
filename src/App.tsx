@@ -12,7 +12,7 @@
     - Display the sidebar, the dashboard, and the project details pages.
 */
 
-// imports icons from the Lucide Reach library
+// imports icons from the Lucide React library
 import {
     ArrowUpRight,
     Bell,
@@ -30,18 +30,19 @@ import {
     Settings,
     Sparkles,
     Trash2,
+    TriangleAlert,
 } from "lucide-react";
 
-// imports project and tasks from data file
+// imports the sample data and the Project and Task types
 import { projects, tasks, type Project, type Task } from "./data/projects";
 
-// imports React's hooks for managing changing data, and the ReactNode type for icon properties
-import { useEffect, useState, type ReactNode } from "react";
+// imports React's hooks for managing changing data
+import { useEffect, useState } from "react";
 
-// imports the reusable project creation modal
+// imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
 
-// imports the reusable task creation modal
+// imports the task modal used for creating and editing tasks
 import TaskModal from "./components/TaskModal";
 
 // imports the project details page
@@ -50,9 +51,20 @@ import ProjectDetails from "./components/ProjectDetails";
 // imports the date helper functions
 import { addDays, formatDate, getTodayISO } from "./utils/dates";
 
+// imports the shared statistic card
+import StatCard from "./components/StatCard";
+
+// imports the shared status and priority badges
+import { PriorityBadge, StatusBadge } from "./components/Badges";
+
+// imports the shared delete confirmation dialog
+import ConfirmDialog from "./components/ConfirmDialog";
+
+// imports the task helper functions
+import { countTasksByStatus, getCompletionPercentage, getTaskProjectName } from "./utils/tasks";
+
 // main application component
 function App() {
-    
     /*
         Loads previously saved projects using a lazy state initializer.
 
@@ -73,7 +85,7 @@ function App() {
             return JSON.parse(savedProjects) as Project[];
         }
 
-        // uses the sample projects if no save data exists
+        // uses the sample projects if no saved data exists
         return projects;
     });
 
@@ -81,13 +93,13 @@ function App() {
     const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
 
     // retrieves the currently selected project using its ID
-    // storing project's ID instead of entire project object so details automatically update visually
+    // only the ID is stored, so the details page always shows the latest version of the project
     const selectedProject = projectList.find((project) => project.id === selectedProjectId) ?? null;
 
     // tracks whether the project modal is currently visible
     const [showProjectModal, setShowProjectModal] = useState(false);
 
-    // tracks whether the task creation modal is currently visible
+    // tracks whether the task modal is currently visible
     const [showTaskModal, setShowTaskModal] = useState(false);
 
     // stores the task currently being edited
@@ -117,7 +129,7 @@ function App() {
         return tasks;
     });
 
-    //  stores the text currently entered into the task search bar
+    // stores the text currently entered into the task search bar
     const [taskSearch, setTaskSearch] = useState("");
 
     // stores the currently selected task status filter
@@ -145,10 +157,10 @@ function App() {
     const activeProjects = projectList.filter((project) => project.status === "In Progress").length;
 
     // calculates the number of completed tasks
-    const completedTasks = taskList.filter((task) => task.status === "Completed").length;
+    const completedTasks = countTasksByStatus(taskList, "Completed");
 
     // calculates the number of tasks currently in progress
-    const inProgressTasks = taskList.filter((task) => task.status === "In Progress").length;
+    const inProgressTasks = countTasksByStatus(taskList, "In Progress");
 
     // calculates the total number of tasks
     const totalTasks = taskList.length;
@@ -481,8 +493,8 @@ function App() {
                                 title="Overdue Tasks"
                                 value={overdueTaskCount}
                                 description="Past their due date"
-                                icon={<Clock3 size={20} />}
-                                color="orange"
+                                icon={<TriangleAlert size={20} />}
+                                color="red"
                             />
 
                             {/* Upcoming Deadlines Statistic */}
@@ -560,9 +572,7 @@ function App() {
                                             </p>
 
                                             <p className="mt-1 truncate text-xs text-slate-500">
-                                                {projectList.find(
-                                                    (project) => project.id === task.projectId,
-                                                )?.name ?? "Unknown Project"}
+                                                {getTaskProjectName(task, projectList)}
                                             </p>
                                         </div>
 
@@ -663,7 +673,6 @@ function App() {
                                     <span>Project</span>
                                     <span>Priority</span>
                                     <span>Status</span>
-
                                     <span></span>
                                 </div>
 
@@ -694,9 +703,7 @@ function App() {
 
                                         {/* Associated Project */}
                                         <span className="text-sm text-slate-400">
-                                            {projectList.find(
-                                                (project) => project.id === task.projectId,
-                                            )?.name ?? "Unknown Project"}
+                                            {getTaskProjectName(task, projectList)}
                                         </span>
 
                                         {/* Task Priority Badge */}
@@ -776,127 +783,26 @@ function App() {
 
             {/* Delete Project Confirmation Dialog */}
             {deletingProject && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#191A25] p-6 shadow-2xl">
-                        {/* Dialog Heading */}
-                        <h3 className="text-xl font-semibold text-white">Delete Project?</h3>
-
-                        {/* Confirmation Message */}
-                        <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                            Are you sure you want to delete{" "}
-                            <span className="font-semibold text-white">{deletingProject.name}</span>
-                            ? This action cannot be undone.
-                        </p>
-
-                        {/* Dialog Actions */}
-                        <div className="mt-6 flex justify-end gap-3">
-                            {/* Cancel Button */}
-                            <button
-                                onClick={() => setDeletingProject(null)}
-                                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white"
-                            >
-                                Cancel
-                            </button>
-
-                            {/* Confirm Delete Button */}
-                            <button
-                                onClick={handleDeleteProject}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
-                            >
-                                Delete Project
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmDialog
+                    title="Delete Project?"
+                    itemName={deletingProject.name}
+                    details="All of its tasks will also be deleted."
+                    confirmLabel="Delete Project"
+                    onConfirm={handleDeleteProject}
+                    onCancel={() => setDeletingProject(null)}
+                />    
             )}
 
             {/* Delete Task Confirmation Dialog */}
-            {deletingTask && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-                    {/* Confirmation Dialog */}
-                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#191A25] p-6 shadow-2xl">
-                        {/* Dialog Title */}
-                        <h3 className="text-xl font-semibold text-white">Delete Task?</h3>
-
-                        {/* Confirmation Message */}
-                        <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                            Are you sure you want to delete{" "}
-                            <span className="font-semibold text-white">{deletingTask.title}</span>?
-                            This action cannot be undone.
-                        </p>
-
-                        {/* Dialog Actions */}
-                        <div className="mt-6 flex justify-end gap-3">
-                            {/* Cancel Button */}
-                            <button
-                                onClick={() => setDeletingTask(null)}
-                                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white"
-                            >
-                                Cancel
-                            </button>
-
-                            {/* Confirm Delete Button */}
-                            <button
-                                onClick={handleDeleteTask}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
-                            >
-                                Delete Task
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
-/*
-    StatCard Component
-
-    Purpose:
-    Displays one statistic on the dashboard.
-
-    Properties:
-    - title: Name of the statistic.
-    - value: Number being displayed.
-    - description: Short explanation of the statistic.
-    - icon: Icon representing the statistic.
-    - color: Accent color used by the card.
-*/
-
-function StatCard({
-    title,
-    value,
-    description,
-    icon,
-    color,
-}: {
-    title: string;
-    value: number;
-    description: string;
-    icon: ReactNode;
-    color: "violet" | "blue" | "green" | "orange";
-}) {
-    // maps each color option to its Tailwind CSS classes
-    const colorStyles = {
-        violet: "bg-violet-500/15 text-violet-400",
-        blue: "bg-blue-500/15 text-blue-400",
-        green: "bg-green-500/15 text-green-400",
-        orange: "bg-orange-500/15 text-orange-400",
-    };
-
-    return (
-        <div className="rounded-2xl border border-white/10 bg-[#191A25] p-5">
-            <div className="mb-5 flex items-center justify-between">
-                <p className="text-sm text-slate-400">{title}</p>
-
-                {/* displays the icon using the selected accent color */}
-                <div className={`rounded-xl p-2 ${colorStyles[color]}`}>{icon}</div>
-            </div>
-
-            <p className="text-3xl font-bold">{value}</p>
-
-            <p className="mt-2 text-xs text-slate-500">{description}</p>
+                {deletingTask && (
+                    <ConfirmDialog
+                        title="Delete Task?"
+                        itemName={deletingTask.title}
+                        confirmLabel="Delete Task"
+                        onConfirm={handleDeleteTask}
+                        onCancel={() => setDeletingTask(null)}
+                    />
+                )} 
         </div>
     );
 }
@@ -928,11 +834,8 @@ function ProjectCard({
     onDelete: () => void;
     onOpen: () => void;
 }) {
-    // calculates project progress using its completed tasks
-    const completedTasks = tasks.filter((task) => task.status === "Completed").length;
-
-    // calculates the percentage of completed tasks
-    const progress = tasks.length === 0 ? 0 : Math.round((completedTasks / tasks.length) * 100);
+    // calculates the percentage of this project's tasks that are completed
+    const progress = getCompletionPercentage(tasks);
 
     return (
         <div className="rounded-2xl border border-white/10 bg-[#191A25] p-6 transition hover:border-violet-500/40">
@@ -1002,59 +905,6 @@ function ProjectCard({
             </div>
         </div>
     );
-}
-
-/*
-    StatusBadge Component
-
-    Purpose:
-    Displays a project's or task's current status.
-    The badge color changes depending on the status.
-
-    Properties:
-    - status: The status text being displayed.
-    - className: Optional extra Tailwind classes.
-*/
-
-function StatusBadge({ status, className = "" }: { status: string; className?: string }) {
-    // selects the appropriate style based on the status
-    const styles =
-        status === "Completed"
-            ? "bg-green-500/10 text-green-400"
-            : status === "In Progress"
-              ? "bg-blue-500/10 text-blue-400"
-              : "bg-slate-500/10 text-slate-400";
-
-    return (
-        <span
-            className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium ${styles} ${className}`}
-        >
-            {status}
-        </span>
-    );
-}
-
-/*
-    PriorityBadge Component
-
-    Purpose:
-    Displays the priority level of a task.
-    The text color changes depending on the priority.
-
-    Properties:
-    - priority: The priority level being displayed.
-*/
-
-function PriorityBadge({ priority }: { priority: string }) {
-    // assigns a different color to each priority level
-    const styles =
-        priority === "High"
-            ? "text-red-400"
-            : priority === "Medium"
-              ? "text-yellow-400"
-              : "text-slate-400";
-
-    return <span className={`text-sm font-medium ${styles}`}>{priority}</span>;
 }
 
 // makes the App component available to the rest of the application
