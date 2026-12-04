@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 
 // imports the sample data and the Project and Task types
-import { projects, tasks, type Project, type Task } from "./data/projects";
+import { sampleProjects, sampleTasks, type Project, type Task } from "./data/projects";
 
 // imports React's hooks for managing changing data
 import { useEffect, useState } from "react";
@@ -86,7 +86,7 @@ function App() {
         }
 
         // uses the sample projects if no saved data exists
-        return projects;
+        return sampleProjects;
     });
 
     // stores the ID of the project currently being viewed
@@ -126,7 +126,7 @@ function App() {
         }
 
         // uses the sample tasks if no saved data exists
-        return tasks;
+        return sampleTasks;
     });
 
     // stores the text currently entered into the task search bar
@@ -394,7 +394,7 @@ function App() {
                             type="text"
                             value={taskSearch}
                             onChange={(event) => setTaskSearch(event.target.value)}
-                            placeholder="Search stats..."
+                            placeholder="Search tasks..."
                             className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
                         />
                     </div>
@@ -592,7 +592,7 @@ function App() {
                                 {/* displays a message when there are no upcoming deadlines */}
                                 {sortedUpcomingTasks.length === 0 && (
                                     <div className="px-6 py-10 text-center text-sm text-slate-500">
-                                        No upcoming deadline. You're all caught up!
+                                        No upcoming deadlines. You're all caught up!
                                     </div>
                                 )}
                             </div>
@@ -669,7 +669,7 @@ function App() {
                             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                                 {/* Task Heading */}
                                 <div className="grid grid-cols-[2fr_1.5fr_1fr_280px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                    <span className="p1-[30px] text-left">Task</span>
+                                    <span className="pl-[30px] text-left">Task</span>
                                     <span>Project</span>
                                     <span>Priority</span>
                                     <span>Status</span>

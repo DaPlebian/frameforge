@@ -31,7 +31,6 @@ export interface Project {
     name: string;
     description: string;
     category: string;
-    progress: number;
     status: ProjectStatus;
     // stored as "YYYY-MM-DD"
     deadline: string;
@@ -49,13 +48,12 @@ export interface Task {
 }
 
 // sample projects loaded when no saved projects exist
-export const projects: Project[] = [
+export const sampleProjects: Project[] = [
     {
         id: 1,
         name: "Animated Short Film",
         description: "A stylized 3D animated short film.",
         category: "Animation",
-        progress: 65,
         status: "In Progress",
         deadline: "2026-12-18",
     },
@@ -65,7 +63,6 @@ export const projects: Project[] = [
         name: "Indie Game Prototype",
         description: "Developing a playable game prototype.",
         category: "Game Development",
-        progress: 30,
         status: "In Progress",
         deadline: "2027-01-12",
     },
@@ -75,7 +72,6 @@ export const projects: Project[] = [
         name: "Environment Design",
         description: "Creating a collection of 3D environments.",
         category: "3D Art",
-        progress: 85,
         status: "In Progress",
         deadline: "2026-12-10",
     },
@@ -85,14 +81,13 @@ export const projects: Project[] = [
         name: "Portfolio Website",
         description: "Planning a personal creative portfolio.",
         category: "Web Design",
-        progress: 0,
         status: "Planning",
         deadline: "2027-02-05",
     },
 ];
 
 // sample tasks loaded when no saved tasks exist
-export const tasks: Task[] = [
+export const sampleTasks: Task[] = [
     {
         id: 1,
         title: "Finish character modeling",

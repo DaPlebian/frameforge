@@ -67,10 +67,10 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
         // sends the completed task information back to App.tsx
         onSave({
             title: title.trim(),
-            projectId: projectId,
-            priority: priority,
-            status: status,
-            dueDate: dueDate,
+            projectId,
+            priority,
+            status,
+            dueDate,
         });
     }
 
@@ -94,7 +94,9 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                         </h2>
 
                         <p className="mt-1 text-sm text-slate-400">
-                            Add a task to one of your creative projects.
+                            {initialTask
+                            ? "Update your task information."
+                            : "Add a task to one of your creative projects."}
                         </p>
                     </div>
 

@@ -51,10 +51,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
         onSave({
             name: name.trim(),
             description: description.trim(),
-            category: category,
-
-            // preserves existing progress when editing
-            progress: editingProject?.progress ?? 0,
+            category,
 
             // preserves existing status when editing
             status: editingProject?.status ?? "Planning",
@@ -79,7 +76,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                 <div className="mb-6 flex items-center justify-between">
                     <div>
                         <h2 className="text-2xl font-bold text-white">
-                            {editingProject ? "Editing Project" : "Create New Project"}
+                            {editingProject ? "Edit Project" : "New Project"}
                         </h2>
 
                         <p className="mt-1 text-sm text-slate-400">
@@ -111,7 +108,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                         onChange={(event) => setName(event.target.value)}
                         placeholder="Enter project name..."
                         required
-                        className="w-full rounded-xl border boder-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
@@ -182,7 +179,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                         type="submit"
                         className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
                     >
-                        {editingProject ? "Edit Project" : "Create New Project"}
+                        {editingProject ? "Save Changes" : "Create Project"}
                     </button>
                 </div>
             </form>
