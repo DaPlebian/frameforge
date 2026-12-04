@@ -45,8 +45,12 @@ interface ProjectDetailsProps {
 
 // defines the ProjectDetails component
 function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
-    // stores the task currently selected by the user
-    const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+    // stores the ID of the task currently being viewed
+    const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+    
+    // retrieves the selected task from this project's current tasks
+    // only the ID is stored, so the details page always shows the latest version of the task
+    const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
 
     // calculates the project's task statistics
     const completedTasks = countTasksByStatus(tasks, "Completed");
@@ -59,7 +63,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
             <TaskDetails
                 task={selectedTask}
                 project={project}
-                onClose={() => setSelectedTask(null)}
+                onBack={() => setSelectedTaskId(null)}
             />
         );
     }
@@ -164,7 +168,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                     {tasks.map((task) => (
                         <button
                             key={task.id}
-                            onClick={() => setSelectedTask(task)}
+                            onClick={() => setSelectedTaskId(task.id)}
                             className="group grid w-full grid-cols-[1fr_100px_120px] items-center gap-5 border-b border-white/5 px-6 py-5 text-left transition last:border-0 hover:bg-white/5"
                         >
 

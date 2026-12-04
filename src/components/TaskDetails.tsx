@@ -36,69 +36,72 @@ import { PriorityBadge, StatusBadge } from "./Badges";
 interface TaskDetailsProps {
     task: Task;
     project: Project;
-    onClose: () => void;
+    onBack: () => void;
 }
 
 // defines the TaskDetails component
-function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
+function TaskDetails({ task, project, onBack }: TaskDetailsProps) {
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
-    return (
+        return (
+        // main container for the task details page
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
-            {/* Return to Project Button */}
-            <button
-                onClick={onClose}
-                className="inline-flex items-center gap-2 text-sm text-zinc-400 transition hover:text-white"
-            >
-                <ArrowLeft size={16} />
-                Back to Project
-            </button>
+            {/* PAGE HEADER: Navigation and Task Information */}
+            <section>
+                {/* Return to Project Button */}
+                <button
+                    onClick={onBack}
+                    className="mb-6 flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+                >
+                    <ArrowLeft size={18} />
+                    Back to Project
+                </button>
 
-            {/* PAGE HEADER: Task Title and Associated Project */}
-            <div className="space-y-3">
-                <div className="flex items-center gap-2 text-sm text-zinc-400">
-                    <FolderKanban size={16} />
-                    <span>{project.name}</span>
+                {/* Task Heading */}
+                <div>
+                    <p className="mb-2 flex items-center gap-2 text-sm text-violet-400">
+                        <FolderKanban size={16} />
+                        {project.name}
+                    </p>
+
+                    <h2 className="text-3xl font-bold tracking-tight">{task.title}</h2>
+
+                    <p className="mt-2 text-sm text-slate-400">Task Details</p>
                 </div>
-
-                <h1 className="text-3xl font-semibold text-white">{task.title}</h1>
-
-                <p className="text-sm text-zinc-500">Task Details</p>
-            </div>
+            </section>
 
             {/* TASK INFORMATION: ID, Project, Priority, Status, and Due Date */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-7 space-y-6">
-                <h2 className="text-lg font-medium text-white">Task Information</h2>
+            <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
+                <h3 className="text-lg font-semibold">Task Information</h3>
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div className="grid grid-cols-2 gap-6">
                     {/* Task ID */}
                     <div className="flex items-start gap-3">
-                        <Hash size={18} className="mt-0.5 text-zinc-500" />
+                        <Hash size={18} className="mt-0.5 text-slate-500" />
 
                         <div className="space-y-1">
-                            <p className="text-xs text-zinc-500">Task ID</p>
-                            <p className="text-sm text-zinc-200">#{task.id}</p>
+                            <p className="text-xs text-slate-500">Task ID</p>
+                            <p className="text-sm text-slate-200">#{task.id}</p>
                         </div>
                     </div>
 
                     {/* Associated Project */}
                     <div className="flex items-start gap-3">
-                        <FolderKanban size={18} className="mt-0.5 text-zinc-500" />
+                        <FolderKanban size={18} className="mt-0.5 text-slate-500" />
 
                         <div className="space-y-1">
-                            <p className="text-xs text-zinc-500">Project</p>
-                            <p className="text-sm text-zinc-200">{project.name}</p>
+                            <p className="text-xs text-slate-500">Project</p>
+                            <p className="text-sm text-slate-200">{project.name}</p>
                         </div>
                     </div>
 
                     {/* Task Priority */}
                     <div className="flex items-start gap-3">
-                        <Flag size={18} className="mt-0.5 text-zinc-500" />
+                        <Flag size={18} className="mt-0.5 text-slate-500" />
 
                         <div className="space-y-1">
-                            <p className="text-xs text-zinc-500">Priority</p>
-
+                            <p className="text-xs text-slate-500">Priority</p>
                             <PriorityBadge priority={task.priority} />
                         </div>
                     </div>
@@ -106,31 +109,30 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
                     {/* Task Status */}
                     <div className="flex items-start gap-3">
                         {task.status === "Completed" ? (
-                            <CheckCircle2 size={18} className="mt-0.5 text-zinc-500" />
+                            <CheckCircle2 size={18} className="mt-0.5 text-slate-500" />
                         ) : task.status === "In Progress" ? (
-                            <Clock3 size={18} className="mt-0.5 text-zinc-500" />
+                            <Clock3 size={18} className="mt-0.5 text-slate-500" />
                         ) : (
-                            <Circle size={18} className="mt-0.5 text-zinc-500" />
+                            <Circle size={18} className="mt-0.5 text-slate-500" />
                         )}
 
                         <div className="space-y-1">
-                            <p className="text-xs text-zinc-500">Status</p>
-
+                            <p className="text-xs text-slate-500">Status</p>
                             <StatusBadge status={task.status} />
                         </div>
                     </div>
 
                     {/* Task Due Date */}
                     <div className="flex items-start gap-3">
-                        <CalendarDays size={18} className="mt-0.5 text-zinc-500" />
+                        <CalendarDays size={18} className="mt-0.5 text-slate-500" />
 
                         <div className="space-y-1">
-                            <p className="text-xs text-zinc-500">Due Date</p>
-                            <p className="text-sm text-zinc-200">{formattedDueDate}</p>
+                            <p className="text-xs text-slate-500">Due Date</p>
+                            <p className="text-sm text-slate-200">{formattedDueDate}</p>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
         </div>
     );
 }
