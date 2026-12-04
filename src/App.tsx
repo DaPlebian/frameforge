@@ -219,6 +219,12 @@ function App() {
         return matchesSearch && matchesStatus && matchesPriority && matchesProject;
     });
 
+    // opens the task modal to edit the given task
+    function handleEditTask(task: Task) {
+        setEditingTask(task);
+        setShowTaskModal(true);
+    }
+
     // saves a newly created project or updates an existing project
     function handleSaveProject(projectData: Omit<Project, "id">) {
         // checks whether the user is editing an existing project
@@ -419,6 +425,7 @@ function App() {
                         project={selectedProject}
                         tasks={taskList.filter((task) => task.projectId === selectedProject.id)}
                         onBack={() => setSelectedProjectId(null)}
+                        onEditTask={handleEditTask}
                     />
                 ) : (
                     // displays the main dashboard when no project is selected
@@ -716,13 +723,7 @@ function App() {
 
                                             {/* Edit Task Button */}
                                             <button
-                                                onClick={() => {
-                                                    // stores the selected task for editing
-                                                    setEditingTask(task);
-
-                                                    // opens the task modal
-                                                    setShowTaskModal(true);
-                                                }}
+                                                onClick={() => handleEditTask(task)}
                                                 className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
                                             >
                                                 Edit

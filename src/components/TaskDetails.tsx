@@ -8,6 +8,7 @@
     Responsibilities:
     - Display the task's title and associated project.
     - Display the task's unique ID, priority level, current status, and due date.
+    - Allow the task to be edited.
     - Provide navigation back to the parent project page.
 */
 
@@ -21,6 +22,7 @@ import {
     Flag,
     FolderKanban,
     Hash,
+    Pencil,
 } from "lucide-react";
 
 // imports the Project and Task types
@@ -37,10 +39,11 @@ interface TaskDetailsProps {
     task: Task;
     project: Project;
     onBack: () => void;
+    onEdit: () => void;
 }
 
 // defines the TaskDetails component
-function TaskDetails({ task, project, onBack }: TaskDetailsProps) {
+function TaskDetails({ task, project, onBack, onEdit }: TaskDetailsProps) {
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
@@ -58,16 +61,30 @@ function TaskDetails({ task, project, onBack }: TaskDetailsProps) {
                     Back to Project
                 </button>
 
-                {/* Task Heading */}
-                <div>
-                    <p className="mb-2 flex items-center gap-2 text-sm text-violet-400">
-                        <FolderKanban size={16} />
-                        {project.name}
-                    </p>
+                {/* Task Heading and Actions */}
+                <div className="flex items-start justify-between">
+                    <div>
+                        <p className="mb-2 flex items-center gap-2 text-sm text-violet-400">
+                            <FolderKanban size={16} />
+                            {project.name}
+                        </p>
 
-                    <h2 className="text-3xl font-bold tracking-tight">{task.title}</h2>
+                        <h2 className="text-3xl font-bold tracking-tight">{task.title}</h2>
 
-                    <p className="mt-2 text-sm text-slate-400">Task Details</p>
+                        <p className="mt-2 text-sm text-slate-400">Task Details</p>
+                    </div>
+
+                    {/* Task Actions */}
+                    <div className="flex items-center gap-2">
+                        {/* Edit Task Button */}
+                        <button
+                            onClick={onEdit}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
+                        >
+                            <Pencil size={14} />
+                            Edit
+                        </button>
+                    </div>
                 </div>
             </section>
 

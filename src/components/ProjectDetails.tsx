@@ -41,10 +41,11 @@ interface ProjectDetailsProps {
     project: Project;
     tasks: Task[];
     onBack: () => void;
+    onEditTask: (task: Task) => void;
 }
 
 // defines the ProjectDetails component
-function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
+function ProjectDetails({ project, tasks, onBack, onEditTask }: ProjectDetailsProps) {
     // stores the ID of the task currently being viewed
     const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
     
@@ -64,6 +65,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                 task={selectedTask}
                 project={project}
                 onBack={() => setSelectedTaskId(null)}
+                onEdit={() => onEditTask(selectedTask)}
             />
         );
     }
