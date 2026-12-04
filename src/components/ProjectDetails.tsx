@@ -161,11 +161,12 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* generates a row for each project task */}
                     {tasks.map((task) => (
-                        <div
+                        <button
                             key={task.id}
                             onClick={() => setSelectedTask(task)}
-                            className="grid grid-cols-[1fr_100px_120px] items-center gap-5 border-b border-white/5 px-6 py-5 last:border-0"
+                            className="group grid w-full grid-cols-[1fr_100px_120px] items-center gap-5 border-b border-white/5 px-6 py-5 text-left transition last:border-0 hover:bg-white/5"
                         >
+
                             {/* Task Information */}
                             <div className="flex items-center gap-3">
                                 {task.status === "Completed" ? (
@@ -175,7 +176,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                                 )}
 
                                 <div>
-                                    <p className="text-sm font-medium text-slate-200">
+                                    <p className="text-sm font-medium text-slate-200 transition group-hover:text-violet-300">
                                         {task.title}
                                     </p>
 
@@ -210,7 +211,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                             >
                                 {task.status}
                             </span>
-                        </div>
+                        </button>
                     ))}
 
                     {/* displays a message when the project has no tasks */}

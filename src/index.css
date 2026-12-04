@@ -16,3 +16,10 @@
 body {
     font-family: Arial, sans-serif;
 }
+
+/* shows the pointing-hand cursor on every clickable button */
+@layer base {
+    button:not(:disabled) {
+        cursor: pointer;
+    }
+}
