@@ -12,24 +12,26 @@
     - Provide navigation back to the dashboard.
 */
 
+// imports React's useState hook for storing the selected task
 import { useState } from "react";
 
 // imports icons from the Lucide React library
 import { ArrowLeft, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo } from "lucide-react";
 
+// imports the task details page
 import TaskDetails from "./TaskDetails";
 
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";
 
-// describes the information this component needs
+// defines the information this component receives from App.tsx
 interface ProjectDetailsProps {
     project: Project;
     tasks: Task[];
     onBack: () => void;
 }
 
-// main Project Details component
+// defines the ProjectDetails component
 function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
     // stores the task currently selected by the user
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -118,7 +120,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                 </div>
             </section>
 
-            {/* PROJECT PROGRESS */}
+            {/* PROJECT PROGRESS: Completion Percentage and Deadline */}
             <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-lg font-semibold">Project Progress</h3>
@@ -154,7 +156,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
 
                 {/* Task List Container */}
                 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
-                    {/* Generates a row for each project task */}
+                    {/* generates a row for each project task */}
                     {tasks.map((task) => (
                         <div
                             key={task.id}
@@ -208,7 +210,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                         </div>
                     ))}
 
-                    {/* Empty State */}
+                    {/* displays a message when the project has no tasks */}
                     {tasks.length === 0 && (
                         <div className="px-6 py-10 text-center text-sm text-slate-500">
                             No tasks have been added to this project yet.

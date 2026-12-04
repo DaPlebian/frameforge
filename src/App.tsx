@@ -1,21 +1,16 @@
 /*
-  App.tsx
+    App.tsx
 
-  Purpose:
-  Contains the main FrameForge dashboard interface.
+    Purpose:
+    Contains the main FrameForge application and its dashboard interface.
 
-  Responsibilities:
-  - Display the application sidebar and navigation.
-  - Display dashboard statistics.
-  - Display project cards and their progress.
-  - Display an overview of upcoming tasks.
-
-  Note:
-  The information listed currently comes from the sample data in 'projects.ts'.
+    Responsibilities:
+    - Store projects and tasks in React state and save them to localStorage.
+    - Create, edit, and delete projects and tasks.
+    - Search and filter tasks.
+    - Calculate dashboard statistics and upcoming deadlines.
+    - Display the sidebar, the dashboard, and the project details pages.
 */
-
-// import the ReachMode type for components that receive icons as properties
-import type { ReactNode } from "react";
 
 // imports icons from the Lucide Reach library
 import {
@@ -40,8 +35,8 @@ import {
 // imports project and tasks from data file
 import { projects, tasks, type Project, type Task } from "./data/projects";
 
-// imports React's useState and useEffect hook for managing changing application data
-import { useEffect, useState } from "react";
+// imports React's hooks for managing changing data, and the ReactNode type for icon properties
+import { useEffect, useState, type ReactNode } from "react";
 
 // imports the reusable project creation modal
 import ProjectModal from "./components/ProjectModal";
@@ -54,17 +49,16 @@ import ProjectDetails from "./components/ProjectDetails";
 
 // main application component
 function App() {
-    // loads previously save projects from localStorage
-
+    
     /*
-    This block introduces a lazy state intializer.
-    Instead of giving 'useState' a value directly, it's being given a function that runs when the 
-    component initalizes.
+        Loads previously saved projects using a lazy state initializer.
 
-      1. FrameForge checks 'localStorage' for previously saved projects.
-      2. If projects exist, it loads them.
-      3. If none exist, it uses the original sample projects.
-  */
+        Instead of giving 'useState' a value directly, it is given a function
+        that runs only once, when the component first loads:
+            1. FrameForge checks 'localStorage' for previously saved projects.
+            2. If projects exist, it loads them.
+            3. If none exist, it uses the sample projects.
+    */
 
     const [projectList, setProjectList] = useState<Project[]>(() => {
         // retrieves the saved project data
@@ -72,7 +66,7 @@ function App() {
 
         // checks whether saved project data exists
         if (savedProjects) {
-            //converts the saved JSON string back into an array
+            // converts the saved JSON string back into an array
             return JSON.parse(savedProjects) as Project[];
         }
 
@@ -110,7 +104,7 @@ function App() {
         // retrieves the saved task data
         const savedTasks = localStorage.getItem("frameforge-tasks");
 
-        // checks whether save tasks data exists
+        // checks whether saved task data exists
         if (savedTasks) {
             // converts the saved JSON string back into an array
             return JSON.parse(savedTasks) as Task[];
@@ -120,7 +114,7 @@ function App() {
         return tasks;
     });
 
-    // stores the text currently into task search bar
+    //  stores the text currently entered into the task search bar
     const [taskSearch, setTaskSearch] = useState("");
 
     // stores the currently selected task status filter
@@ -129,7 +123,7 @@ function App() {
     // stores the currently selected task priority filter
     const [priorityFilter, setPriorityFilter] = useState("All");
 
-    // stores the currently selected projected filter
+    // stores the currently selected project filter
     const [projectFilter, setProjectFilter] = useState("All");
 
     // automatically saves projects whenever the project list changes
@@ -140,14 +134,14 @@ function App() {
 
     // automatically saves tasks whenever the task list changes
     useEffect(() => {
-        // converts the task array into a JSON string a saves it
+        // converts the task array into a JSON string and saves it
         localStorage.setItem("frameforge-tasks", JSON.stringify(taskList));
     }, [taskList]);
 
     // calculates the number of active projects
     const activeProjects = projectList.filter((project) => project.status === "In Progress").length;
 
-    // calculates the numbner of completed tasks
+    // calculates the number of completed tasks
     const completedTasks = taskList.filter((task) => task.status === "Completed").length;
 
     // calculates the number of tasks currently in progress
@@ -223,7 +217,7 @@ function App() {
         // checks whether the task matches the selected status
         const matchesStatus = statusFilter === "All" || task.status === statusFilter;
 
-        // checks the whether the task matches the selected priority
+        // checks whether the task matches the selected priority
         const matchesPriority = priorityFilter === "All" || task.priority === priorityFilter;
 
         // checks whether the task belongs to the selected project
@@ -233,6 +227,7 @@ function App() {
         return matchesSearch && matchesStatus && matchesPriority && matchesProject;
     });
 
+    // saves a newly created project or updates an existing project
     function handleSaveProject(projectData: Omit<Project, "id">) {
         // checks whether the user is editing an existing project
         if (editingProject) {
@@ -279,7 +274,7 @@ function App() {
             setTaskList((currentTasks) => [...currentTasks, newTask]);
         }
 
-        // closes the task modal and clears the editing section
+        // closes the task modal and clears the editing selection
         setShowTaskModal(false);
         setEditingTask(null);
     }
@@ -289,7 +284,7 @@ function App() {
         // makes sure a project has actually been selected
         if (!deletingProject) return;
 
-        // returns to the dashboard if its currently viewed project is deleted
+        // returns to the dashboard if the currently viewed project is deleted
         if (selectedProjectId === deletingProject.id) {
             setSelectedProjectId(null);
         }
@@ -450,7 +445,7 @@ function App() {
                                 </p>
                             </div>
 
-                            {/* New Project Button Placeholder */}
+                            {/* New Project Button */}
                             <button
                                 onClick={() => {
                                     setEditingProject(null);
@@ -510,7 +505,7 @@ function App() {
                                 color="orange"
                             />
 
-                            {/* Upcoming Deadlines Statistics */}
+                            {/* Upcoming Deadlines Statistic */}
                             <StatCard
                                 title="Upcoming Deadlines"
                                 value={upcomingTaskCount}
@@ -537,7 +532,7 @@ function App() {
                                 </span>
                             </div>
 
-                            {/* generates one project card for every project in the sample data */}
+                            {/* generates one project card for every saved project */}
                             <div className="grid grid-cols-2 gap-5">
                                 {projectList.map((project) => (
                                     <ProjectCard
@@ -689,11 +684,10 @@ function App() {
                                     <span>Priority</span>
                                     <span>Status</span>
 
-                                    {/* empty columns reserved for task actions */}
                                     <span></span>
                                 </div>
 
-                                {/* generates one row for every task in the sample data */}
+                                {/* generates one row for every task that matches the current filters */}
                                 {filteredTasks.map((task) => (
                                     <div
                                         key={task.id}
@@ -736,10 +730,10 @@ function App() {
                                             {/* Edit Task Button */}
                                             <button
                                                 onClick={() => {
-                                                    //stores the selected task for editing
+                                                    // stores the selected task for editing
                                                     setEditingTask(task);
 
-                                                    //opens the task modal
+                                                    // opens the task modal
                                                     setShowTaskModal(true);
                                                 }}
                                                 className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
@@ -775,7 +769,7 @@ function App() {
                 )}
             </main>
 
-            {/* displays the project creation modal only when requested */}
+            {/* displays the project modal when creating or editing a project */}
             {showProjectModal && (
                 <ProjectModal
                     onClose={() => {
@@ -787,7 +781,7 @@ function App() {
                 />
             )}
 
-            {/* displays the task creation modal only when requested */}
+            {/* displays the task modal when creating or editing a task */}
             {showTaskModal && (
                 <TaskModal
                     onClose={() => {
@@ -877,17 +871,17 @@ function App() {
 }
 
 /*
-  StatCard Component
+    StatCard Component
 
-  Purpose:
-  Displays one statistic on the dashboard.
+    Purpose:
+    Displays one statistic on the dashboard.
 
-  Properties:
-  - title: Name of the statistic.
-  - value: Number being displayed.
-  - description: Short explanation of the statistic.
-  - icon: icon representing the statistic.
-  - color: accent color used by the card.
+    Properties:
+    - title: Name of the statistic.
+    - value: Number being displayed.
+    - description: Short explanation of the statistic.
+    - icon: Icon representing the statistic.
+    - color: Accent color used by the card.
 */
 
 function StatCard({
@@ -928,13 +922,17 @@ function StatCard({
 }
 
 /*
-  ProjectCard Component
+    ProjectCard Component
 
-  Purpose:
-  Displays an individual project and its completion progress.
-  
-  Properties:
-  - project: The project information passed from the projects array.
+    Purpose:
+    Displays an individual project and its completion progress.
+
+    Properties:
+    - project: The project being displayed.
+    - tasks: The tasks that belong to this project.
+    - onOpen: Opens the project's details page.
+    - onEdit: Opens the project modal to edit this project.
+    - onDelete: Opens the delete confirmation dialog for this project.
 */
 
 function ProjectCard({
@@ -984,7 +982,7 @@ function ProjectCard({
                     <span className="text-sm font-semibold text-violet-300">{progress}%</span>
                 </div>
 
-                {/* Progress Bar | its width is determined by the project's progress value */}
+                {/* Progress Bar: its width matches the project's progress */}
                 <div className="h-2 overflow-hidden rounded-full bg-white/10">
                     <div
                         className="h-full rounded-full bg-violet-500 transition-all"
@@ -1027,12 +1025,15 @@ function ProjectCard({
 }
 
 /*
-  StatusBadge Component
+    StatusBadge Component
 
-  Purpose:
-  Displays a project's or task's current status.
+    Purpose:
+    Displays a project's or task's current status.
+    The badge color changes depending on the status.
 
-  **The badge color changes depending on the status.
+    Properties:
+    - status: The status text being displayed.
+    - className: Optional extra Tailwind classes.
 */
 
 function StatusBadge({ status, className = "" }: { status: string; className?: string }) {
@@ -1054,10 +1055,14 @@ function StatusBadge({ status, className = "" }: { status: string; className?: s
 }
 
 /*
-  PriorityBadge Component
+    PriorityBadge Component
 
-  Purpose:
-  Displays the priority level of a task.
+    Purpose:
+    Displays the priority level of a task.
+    The text color changes depending on the priority.
+
+    Properties:
+    - priority: The priority level being displayed.
 */
 
 function PriorityBadge({ priority }: { priority: string }) {
@@ -1072,5 +1077,5 @@ function PriorityBadge({ priority }: { priority: string }) {
     return <span className={`text-sm font-medium ${styles}`}>{priority}</span>;
 }
 
-// makes the App component available to the rest of ther application
+// makes the App component available to the rest of the application
 export default App;

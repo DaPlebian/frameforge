@@ -2,17 +2,23 @@
     TaskModal.tsx
 
     Purpose:
-    Provides a form for creating new FrameForge tasks.
+    Provides a form for creating and editing FrameForge tasks.
 
     Responsibilities:
     - Collect task information from the user.
-    - Allow the user to associate a task with a project.
-    - Set task priority and status.
-    - Format the task due date.
+    - Pre-fill the form when an existing task is being edited.
+    - Allow the user to associate the task with a project.
+    - Set the task's priority, status, and due date.
     - Send the completed task information back to App.tsx.
 
+    How It Works:
+    - The project dropdown uses 'projects.map' to generate one option per project.
+    - 'Number(event.target.value)' converts the selected project ID back into a
+      number, keeping it compatible with the 'Task' interface.
+    - New tasks start with 'Medium' priority and 'To Do' status.
+
     This component does not directly modify the task list.
-    App.tsx is responsible for adding the new task.
+    App.tsx is responsible for adding or updating the task.
 */
 
 // imports React's FormEvent type and useState hook
@@ -32,16 +38,11 @@ interface TaskModalProps {
     // provides the available projects for the dropdown menu
     projects: Project[];
 
-    /*
-       When creating a task, it won't be provided, so the form start emppty.
-       When editing a task, we'll pass the selected task, so the form starts with 
-       its existing information
-    */
-
+    // existing task being edited (undefined when creating a new task)
     initialTask?: Task;
 }
 
-// defines the task creation component
+// defines the TaskModal component
 function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
     // stores the task information currently entered into the form
     const [title, setTitle] = useState(initialTask?.title ?? "");
@@ -104,11 +105,11 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
     return (
         /*
             Modal Background:
-            Covers the screen and places the creation form in the center.
+            Covers the screen and places the form in the center.
         */
 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
-            {/* Task Creation Form */}
+            {/* Task Form */}
             <form
                 onSubmit={handleSubmit}
                 className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
@@ -254,21 +255,5 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
     );
 }
 
+// makes the TaskModal component available to other files
 export default TaskModal;
-
-/*
-    ***HOW IT WORKS***
-    - Project Dropdown: Uses 'projects.map' to automatically generate an optoin for
-      every available project.
-
-    - Numeric Project ID: 'Number(event.target.value)' converts the dropdown's
-      selected value into a number, keeping it compatible with the 'Task' interface.
-    
-    - Default Values: New tasks begin with 'Medium' priority and 'To Do' status.
-
-    - Date Formatting: Converts the HTML date intput into the same abbreviated
-      month / day format used by the sample tasks.
-
-    - Parent Communication: 'onSave()' sends the information back to 'App.tsx', where
-      the task will actually be added.
-*/

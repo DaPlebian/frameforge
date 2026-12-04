@@ -2,23 +2,24 @@
     projects.ts
 
     Purpose:
-    Stores the sample project and task information displayed
-    on the FrameForge dashboard.
+    Defines FrameForge's project and task data structures and
+    provides the sample data shown on first launch.
 
     Responsibilities:
-    - Define the structure of the project.
+    - Define the structure of a project.
     - Define the structure of a task.
-    - Provide sample projects and tasks for the dashboard.
+    - Provide sample projects and tasks.
 
     Note:
-    This is temporary sample data. In future testing, projects
-    and tasks can come from a potential database.
+    The sample data is only used the first time FrameForge runs,
+    before anything has been saved to localStorage. In Phase 15,
+    projects and tasks will come from a database instead.
 */
 
 // defines the possible statuses a project can have
 export type ProjectStatus = "In Progress" | "Planning" | "Completed";
 
-// defines the possbile task statuses
+// describes the information that every task must contain
 export type TaskStatus = "To Do" | "In Progress" | "Completed";
 
 // defines the possible task priorities
@@ -45,7 +46,7 @@ export interface Task {
     dueDate: string;
 }
 
-// current sample projects for dashboard visual testing
+// sample projects loaded when no saved projects exist
 export const projects: Project[] = [
     {
         id: 1,
@@ -88,7 +89,7 @@ export const projects: Project[] = [
     },
 ];
 
-// current sample tasks displayed in the task overview
+// sample tasks loaded when no saved tasks exist
 export const tasks: Task[] = [
     {
         id: 1,

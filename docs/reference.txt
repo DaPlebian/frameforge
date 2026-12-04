@@ -157,9 +157,9 @@ left-0
 top-0
     Places the element against the top edge.
 
-z[i]
+z-[i]
     Controls stacking order.
-    Higher z-index [i] values appear about lower ones.
+    Higher z-index [i] values appear above lower ones.
 
 w-64
     Sets the width to a predefined Tailwind size.
@@ -178,6 +178,24 @@ max-w-[i]x[i]
 
 overflow-hidden
     Hides content that extends beyond the element's boundaries.
+
+inline-flex
+    Like flex, but the element only takes up as much width as its content.
+    Commonly used for badges.
+
+shrink-0
+    Prevents an element from shrinking when space is tight.
+
+min-w-0
+    Allows a flex child to shrink below its content's width.
+    Needed for truncate to work inside flex layouts.
+
+inset-0
+    Stretches a fixed or absolute element to all four edges.
+    Used for full-screen modal backgrounds.
+
+block
+    Makes an element take up the full available width.
 
 ==============================================================
 PART 4: SPACING
@@ -239,7 +257,7 @@ PART 5: TEXT AND TYPOGRAPHY
 text-xs
     Extra-small text.
 
-tex-sm
+text-sm
     Small text.
 
 text-base
@@ -289,6 +307,12 @@ truncate
     Prevents text from wrapping.
     Adds an ellipsis when text overflows.
 
+whitespace-nowrap
+    Prevents text from wrapping onto a new line.
+
+leading-relaxed
+    Increases the spacing between lines of text.
+
 ==============================================================
 PART 6: COLORS AND OPACITY
 ==============================================================
@@ -317,7 +341,7 @@ Opacity:
 
 bg-white/[i]
     White background at [i]% opacity.
-    The higher the value, the more transparent the element becomes.
+    The higher the value, the more solid (less transparent) the element becomes.
 
 border-white/10
     White border at 10% opacity.
@@ -327,8 +351,8 @@ Custom Colors:
 bg-[#11121A]
     Sets the background to a custom hexadecimal color.
 
-text-[FFFFFF]
-    Sets test to a custom hexadecimal color.
+text-[#FFFFFF]
+    Sets text to a custom hexadecimal color.
 
 The # followed by six hexadecimal characters represents
 a custom color value.
@@ -341,7 +365,8 @@ border
     Adds a 1px border.
 
 border-[i]
-    Adds [i] more pixels to the border.
+    Sets the border width to [i] pixels.
+    Example: border-2 creates a 2px border.
 
 border-t
     Adds a border to the top.
@@ -365,7 +390,7 @@ rounded-lg
     Adds larger rounded corners.
 
 rounded-[i]xl
-    Addes even larger rounded corners.
+    Adds even larger rounded corners.
     The value [i] is the multiplier.
 
 rounded-full
@@ -391,10 +416,11 @@ transition
 
 transition-all
     Smoothly animates changes to all CSS properties
-    that supports transitions.
+    that support transitions.
 
 hover
-    Applies a style when the mouse cursor is over an element.
+    A prefix, not a class on its own.
+    Applies the class after it only while the mouse is over the element.
 
 Example:
 
@@ -478,7 +504,7 @@ project.name
 onClick
     Defines what happens when an element is clicked.
 
-style = {{ width: "50% }}
+style={{ width: "50%" }}
     Applies inline CSS styling through a JavaScript object.
 
 -----
@@ -498,8 +524,8 @@ key
     Gives React a unique identifier for each item in a list.
 
 ? :
-    Conditioner operator.
-    Selects betwen two values based on a condition.
+    Conditioner (ternary) operator.
+    Selects between two values based on a condition.
 
 Example:
 
@@ -510,3 +536,63 @@ import
 
 export default
     Makes a component available for import into another file.
+
+==============================================================
+PART 12: STATE PREFIXES
+==============================================================
+
+Prefixes apply a class only in a certain situation.
+
+focus:
+    Applies while the element is selected (e.g. a clicked input).
+    Example: focus:border-violet-500
+
+disabled:
+    Applies while a button or input is disabled.
+    Example: disabled:opacity-50
+
+placeholder:
+    Styles an input's placeholder text.
+    Example: placeholder:text-slate-500
+
+last:
+    Applies only to the last item in a group.
+    Example: last:border-0 removes the border from the final row.
+
+Other Useful Classes:
+
+outline-none
+    Removes the browser's default focus outline.
+
+resize-none
+    Stops the user from resizing a textarea.
+
+cursor-pointer
+    Shows the pointing-hand cursor, signaling something is clickable.
+
+==============================================================
+PART 13: FRAMEFORGE COMMENT STYLE
+==============================================================
+
+File Header:
+    /* FileName.tsx, Purpose:, Responsibilities: */
+
+Logic Comment:
+    // lowercase, starts with a verb, no period
+
+Longer Explanation:
+    /* full sentences in a block comment */
+
+Major Page Section (JSX):
+    {/* SECTION NAME: Title Case Description */}
+
+Single Element (JSX):
+    {/* Title Case Label */}
+
+Behavior Inside JSX:
+    {/* lowercase sentence */}
+
+Component Docs:
+    ComponentName Component, Purpose:, Properties: (every prop)
+
+Every import and export gets a // comment above it.

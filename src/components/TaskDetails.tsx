@@ -7,10 +7,11 @@
 
     Responsibilities:
     - Display the task's title and associated project.
-    - Display the tasks's unique ID, priority level, current status, and due date.
+    - Display the task's unique ID, priority level, current status, and due date.
     - Provide navigation back to the parent project page.
 */
 
+// imports icon from the Lucide React Library
 import {
     ArrowLeft,
     CalendarDays,
@@ -22,16 +23,17 @@ import {
     Hash,
 } from "lucide-react";
 
+// imports the Project and Task types
 import type { Project, Task } from "../data/projects";
 
-// defines the information that TaskDetails needs from its parent component
+// defines the information this component receives from ProjectDetails.tsx
 interface TaskDetailsProps {
     task: Task;
     project: Project;
     onClose: () => void;
 }
 
-// displays the detailed information for an individual task
+// defines the TaskDetails component
 function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
     // determines the color of the priority badge
     const priorityColor =
@@ -60,7 +62,7 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
 
     return (
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
-            {/* Navigation button to return to the previous page */}
+            {/* Return to Project Button */}
             <button
                 onClick={onClose}
                 className="inline-flex items-center gap-2 text-sm text-zinc-400 transition hover:text-white"
@@ -69,7 +71,7 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
                 Back to Project
             </button>
 
-            {/* Task Title and Associated Project Information */}
+            {/* PAGE HEADER: Task Title and Associated Project */}
             <div className="space-y-3">
                 <div className="flex items-center gap-2 text-sm text-zinc-400">
                     <FolderKanban size={16} />
@@ -81,7 +83,7 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
                 <p className="text-sm text-zinc-500">Task Details</p>
             </div>
 
-            {/* Main Task Information Card */}
+            {/* TASK INFORMATION: ID, Project, Priority, Status, and Due Date */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-7 space-y-6">
                 <h2 className="text-lg font-medium text-white">Task Information</h2>
 
@@ -157,4 +159,5 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
     );
 }
 
+// makes the TaskDetails component available to other files
 export default TaskDetails;

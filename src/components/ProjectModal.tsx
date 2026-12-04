@@ -2,19 +2,19 @@
     ProjectModal.tsx
 
     Purpose:
-    Provides a form for creating new FrameForge projects.
+    Provides a form for creating and editing FrameForge projects.
 
     Responsibilities:
     - Collect project information from the user.
+    - Pre-fill the form when an existing project is being edited.
     - Validate required form fields.
-    - Format the project deadline.
     - Send the completed project information back to App.tsx.
 
     This component does not directly modify the project list.
-    App.tsx is responsible for adding the new project.
+    App.tsx is responsible for adding or updating the project.
 */
 
-// imports React's FormEvent type for handling form submissions
+// imports React's FormEvent type and useState hook
 import { useState, type FormEvent } from "react";
 
 // imports the Project interface from the project data file
@@ -32,7 +32,7 @@ interface ProjectModalProps {
     editingProject?: Project | null;
 }
 
-// defines the project creation component
+// defines the ProjectModal component
 function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     // stores the information entered into the form
     const [name, setName] = useState(editingProject?.name ?? "");
@@ -90,11 +90,11 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     return (
         /*
             Modal Background:
-            Covers the screen and places the creation form in the center.
+            Covers the screen and places the form in the center.
         */
 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
-            {/* Project Creation Form */}
+            {/* Project Form */}
             <form
                 onSubmit={handleSubmit}
                 className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
@@ -214,4 +214,5 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     );
 }
 
+// makes the ProjectModal component available to other files
 export default ProjectModal;
