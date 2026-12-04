@@ -47,6 +47,9 @@ import TaskModal from "./components/TaskModal";
 // imports the project details page
 import ProjectDetails from "./components/ProjectDetails";
 
+// imports the date helper functions
+import { addDays, formatDate, getTodayISO } from "./utils/dates";
+
 // main application component
 function App() {
     
@@ -150,64 +153,41 @@ function App() {
     // calculates the total number of tasks
     const totalTasks = taskList.length;
 
+    // retrieves today's date and the date 7 days from now in "YYYY-MM-DD" format
+    const today = getTodayISO();
+    const nextWeek = addDays(today, 7);
+
+    // formats today's date for the dashboard heading (e.g. "FRIDAY, DECEMBER 4, 2026")
+    const todayHeading = new Date()
+        .toLocaleDateString("en-US", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+        })
+        .toUpperCase();
+
     // identifies tasks that are overdue and not yet completed
-    const overdueTasks = taskList.filter((task) => {
-        // retrieves the current year
-        const currentYear = new Date().getFullYear();
-
-        // converts the task's due date into a JavaScript Date
-        const dueDate = new Date(`${task.dueDate} ${currentYear}`);
-
-        // retrieves today's date
-        const today = new Date();
-
-        // removes the time from today's date for an accurate comparison
-        today.setHours(0, 0, 0, 0);
-
-        // checks whether the task is past its due date
-        return dueDate < today && task.status !== "Completed";
-    });
+    // "YYYY-MM-DD" dates can be compared directly as text
+    const overdueTasks = taskList.filter(
+        (task) => task.dueDate < today && task.status !== "Completed",
+    );
 
     // calculates the total number of overdue tasks
     const overdueTaskCount = overdueTasks.length;
 
-    // identifies tasks due within the next 7 days
-    const upcomingTasks = taskList.filter((task) => {
-        // retrieves the current year
-        const currentYear = new Date().getFullYear();
-
-        // converts the task's due date into a JavaScript Date
-        const dueDate = new Date(`${task.dueDate} ${currentYear}`);
-
-        // retrieves today's date
-        const today = new Date();
-
-        // removes the time from today's date
-        today.setHours(0, 0, 0, 0);
-
-        // calculates the date 7 days from today
-        const nextWeek = new Date(today);
-        nextWeek.setDate(today.getDate() + 7);
-
-        // checks whether the task is due within the next 7 days
-        return dueDate >= today && dueDate <= nextWeek && task.status !== "Completed";
-    });
+    // identifies unfinished tasks due within the next 7 days
+    const upcomingTasks = taskList.filter(
+        (task) => task.dueDate >= today && task.dueDate <= nextWeek && task.status !== "Completed",
+    );
 
     // calculates the total number of upcoming tasks
     const upcomingTaskCount = upcomingTasks.length;
 
-    // sorts upcoming tasks by their due dates
-    const sortedUpcomingTasks = [...upcomingTasks].sort((taskA, taskB) => {
-        // retrieves the current year
-        const currentYear = new Date().getFullYear();
-
-        // converts both task deadlines into JavaScript Dates
-        const dateA = new Date(`${taskA.dueDate} ${currentYear}`);
-        const dateB = new Date(`${taskB.dueDate} ${currentYear}`);
-
-        // places the earliest deadline first
-        return dateA.getTime() - dateB.getTime();
-    });
+    // sorts upcoming tasks so the earliest deadline comes first
+    const sortedUpcomingTasks = [...upcomingTasks].sort((taskA, taskB) =>
+        taskA.dueDate.localeCompare(taskB.dueDate),
+    );
 
     // filters tasks based on the text entered into the search bar
     const filteredTasks = taskList.filter((task) => {
@@ -435,7 +415,7 @@ function App() {
                         <section className="flex items-center justify-between">
                             <div>
                                 <p className="mb-2 text-sm text-violet-400">
-                                    TUESDAY, DECEMBER 1, 2026
+                                    {todayHeading}
                                 </p>
 
                                 <h2 className="text-3xl font-bold tracking-tight">Welcome back!</h2>
@@ -594,7 +574,7 @@ function App() {
                                         {/* Task Due Date */}
                                         <div className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
                                             <CalendarDays size={15} />
-                                            Due {task.dueDate}
+                                            Due {formatDate(task.dueDate)}
                                         </div>
                                     </div>
                                 ))}
@@ -707,7 +687,7 @@ function App() {
                                             <div>
                                                 <p className="text-sm font-medium">{task.title}</p>
                                                 <p className="mt-1 text-xs text-slate-500">
-                                                    Due {task.dueDate}
+                                                    Due {formatDate(task.dueDate)}
                                                 </p>
                                             </div>
                                         </div>
@@ -996,7 +976,7 @@ function ProjectCard({
                 {/* Project Deadline */}
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                     <CalendarDays size={15} />
-                    Deadline: {project.deadline}
+                    Deadline: {formatDate(project.deadline)}
                 </div>
 
                 {/* Project Actions */}

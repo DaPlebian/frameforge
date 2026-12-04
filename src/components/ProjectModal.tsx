@@ -39,32 +39,8 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     const [description, setDescription] = useState(editingProject?.description ?? "");
     const [category, setCategory] = useState(editingProject?.category ?? "Animation");
 
-    // converts the existing deadline into the format required by HTML date imputs
-    const [deadline, setDeadline] = useState(() => {
-        if (!editingProject) return "";
-
-        const [month, day, year] = editingProject.deadline.split(" ");
-
-        const monthNumber = new Date(`${month} 1, ${year}`).getMonth() + 1;
-
-        return `${year}-${String(monthNumber).padStart(2, "0")}-${String(
-            parseInt(day, 10),
-        ).padStart(2, "0")}`;
-    });
-
-    // converts the date input into a more readable fornat
-    function formatDeadline(date: string): string {
-        const [year, month, day] = date.split("-").map(Number);
-
-        // creates a local date to avoid timezone-related date changes
-        const formattedDate = new Date(year, month - 1, day);
-
-        return formattedDate.toLocaleDateString("en-US", {
-            month: "short",
-            day: "2-digit",
-            year: "numeric",
-        });
-    }
+    // stores the deadline in "YYYY-MM-DD" format, which the date input uses directly
+    const [deadline, setDeadline] = useState(editingProject?.deadline ?? "");
 
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -83,7 +59,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
             // preserves existing status when editing
             status: editingProject?.status ?? "Planning",
 
-            deadline: formatDeadline(deadline),
+            deadline: deadline,
         });
     }
 

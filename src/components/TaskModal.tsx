@@ -53,36 +53,8 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
     const [status, setStatus] = useState<Task["status"]>(initialTask?.status ?? "To Do");
 
-    const [dueDate, setDueDate] = useState(() => {
-        if (initialTask) {
-            // converts the displayed date back into an input-compatible date
-            const currentYear = new Date().getFullYear();
-            const parsedDate = new Date(`${initialTask.dueDate} ${currentYear}`);
-
-            if (!isNaN(parsedDate.getTime())) {
-                return [
-                    parsedDate.getFullYear(),
-                    String(parsedDate.getMonth() + 1).padStart(2, "0"),
-                    String(parsedDate.getDate()).padStart(2, "0"),
-                ].join("-");
-            }
-        }
-
-        return "";
-    });
-
-    // converts the date input into a readable format
-    function formatDueDate(date: string): string {
-        const [year, month, day] = date.split("-").map(Number);
-
-        // creates a local date to avoid timezone-related date changes
-        const formattedDate = new Date(year, month - 1, day);
-
-        return formattedDate.toLocaleDateString("en-US", {
-            month: "short",
-            day: "2-digit",
-        });
-    }
+    // stores the due date in "YYYY-MM-DD" format, which the date input uses directly
+    const [dueDate, setDueDate] = useState(initialTask?.dueDate ?? "");
 
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -98,7 +70,7 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
             projectId: projectId,
             priority: priority,
             status: status,
-            dueDate: formatDueDate(dueDate),
+            dueDate: dueDate,
         });
     }
 

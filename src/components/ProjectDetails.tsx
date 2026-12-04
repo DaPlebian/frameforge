@@ -21,6 +21,9 @@ import { ArrowLeft, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo } from 
 // imports the task details page
 import TaskDetails from "./TaskDetails";
 
+// imports the date formatting helper
+import { formatDate } from "../utils/dates";
+
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";
 
@@ -139,7 +142,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                 {/* Project Deadline */}
                 <div className="mt-5 flex items-center gap-2 text-sm text-slate-400">
                     <CalendarDays size={16} />
-                    Deadline: {project.deadline}
+                    Deadline: {formatDate(project.deadline)}
                 </div>
             </section>
 
@@ -177,7 +180,7 @@ function ProjectDetails({ project, tasks, onBack }: ProjectDetailsProps) {
                                     </p>
 
                                     <p className="mt-1 text-xs text-slate-500">
-                                        Due {task.dueDate}
+                                        Due {formatDate(task.dueDate)}
                                     </p>
                                 </div>
                             </div>

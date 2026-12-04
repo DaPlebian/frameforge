@@ -33,6 +33,7 @@ export interface Project {
     category: string;
     progress: number;
     status: ProjectStatus;
+    // stored as "YYYY-MM-DD"
     deadline: string;
 }
 
@@ -43,6 +44,7 @@ export interface Task {
     projectId: number;
     priority: TaskPriority;
     status: TaskStatus;
+    // stored as "YYYY-MM-DD"
     dueDate: string;
 }
 
@@ -55,7 +57,7 @@ export const projects: Project[] = [
         category: "Animation",
         progress: 65,
         status: "In Progress",
-        deadline: "Dec 18, 2026",
+        deadline: "2026-12-18",
     },
 
     {
@@ -65,7 +67,7 @@ export const projects: Project[] = [
         category: "Game Development",
         progress: 30,
         status: "In Progress",
-        deadline: "Jan 12, 2027",
+        deadline: "2027-01-12",
     },
 
     {
@@ -75,7 +77,7 @@ export const projects: Project[] = [
         category: "3D Art",
         progress: 85,
         status: "In Progress",
-        deadline: "Dec 10, 2026",
+        deadline: "2026-12-10",
     },
 
     {
@@ -85,7 +87,7 @@ export const projects: Project[] = [
         category: "Web Design",
         progress: 0,
         status: "Planning",
-        deadline: "Feb 05, 2027",
+        deadline: "2027-02-05",
     },
 ];
 
@@ -97,7 +99,7 @@ export const tasks: Task[] = [
         projectId: 1,
         priority: "High",
         status: "In Progress",
-        dueDate: "Dec 03",
+        dueDate: "2026-12-03",
     },
 
     {
@@ -106,7 +108,7 @@ export const tasks: Task[] = [
         projectId: 2,
         priority: "High",
         status: "To Do",
-        dueDate: "Dec 05",
+        dueDate: "2026-12-05",
     },
 
     {
@@ -115,7 +117,7 @@ export const tasks: Task[] = [
         projectId: 3,
         priority: "Medium",
         status: "In Progress",
-        dueDate: "Dec 06",
+        dueDate: "2026-12-06",
     },
 
     {
@@ -124,6 +126,6 @@ export const tasks: Task[] = [
         projectId: 4,
         priority: "Low",
         status: "Completed",
-        dueDate: "Nov 28",
+        dueDate: "2026-11-28",
     },
 ];

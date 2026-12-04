@@ -26,6 +26,9 @@ import {
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";
 
+// imports the date formatting helper
+import { formatDate } from "../utils/dates";
+
 // defines the information this component receives from ProjectDetails.tsx
 interface TaskDetailsProps {
     task: Task;
@@ -51,14 +54,8 @@ function TaskDetails({ task, project, onClose }: TaskDetailsProps) {
               ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
               : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20";
 
-    // formats the task's due date for display
-    const formattedDueDate = task.dueDate
-        ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("en-US", {
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-          })
-        : "No due date set";
+    // formats the task's due date for display (e.g. "December 5, 2026")
+    const formattedDueDate = formatDate(task.dueDate, "long");
 
     return (
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
