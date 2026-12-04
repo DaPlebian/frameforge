@@ -8,7 +8,7 @@
     Responsibilities:
     - Display the task's title and associated project.
     - Display the task's unique ID, priority level, current status, and due date.
-    - Allow the task to be edited.
+    - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
 
@@ -23,6 +23,7 @@ import {
     FolderKanban,
     Hash,
     Pencil,
+    Trash2,
 } from "lucide-react";
 
 // imports the Project and Task types
@@ -40,10 +41,11 @@ interface TaskDetailsProps {
     project: Project;
     onBack: () => void;
     onEdit: () => void;
+    onDelete: () => void;
 }
 
 // defines the TaskDetails component
-function TaskDetails({ task, project, onBack, onEdit }: TaskDetailsProps) {
+function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsProps) {
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
@@ -83,6 +85,15 @@ function TaskDetails({ task, project, onBack, onEdit }: TaskDetailsProps) {
                         >
                             <Pencil size={14} />
                             Edit
+                        </button>
+
+                        {/* Delete Task Button */}
+                        <button
+                            onClick={onDelete}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+                        >
+                            <Trash2 size={14} />
+                            Delete
                         </button>
                     </div>
                 </div>

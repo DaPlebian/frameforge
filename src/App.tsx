@@ -426,6 +426,7 @@ function App() {
                         tasks={taskList.filter((task) => task.projectId === selectedProject.id)}
                         onBack={() => setSelectedProjectId(null)}
                         onEditTask={handleEditTask}
+                        onDeleteTask={(task) => setDeletingTask(task)}
                     />
                 ) : (
                     // displays the main dashboard when no project is selected
