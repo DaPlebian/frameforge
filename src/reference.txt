@@ -1,0 +1,512 @@
+==============================================================
+FRAMEFORGE - JSX AND TAILWIND CSS REFERENCE SHEET
+==============================================================
+
+This .txt file explains the basic HTML / JSX elements
+and Tailwind CSS utility classes used throughout App.tsx.
+
+==============================================================
+PART 1: JSX / HTML ELEMENTS
+==============================================================
+
+These tags define the structure and content of the webpage.
+
+<div>
+    A general-purpose container.
+    Used to group elements together and apply styling.
+
+<span>
+    An inline container.
+    Used for small pieces of text, icons, labels, or badges.
+    Does not normally start a new line.
+
+<p>
+    Defines a paragraph of text.
+
+<h1>
+    Main page heading.
+    Usually the largest heading.
+
+<h2>
+    Secondary heading.
+
+<h3>
+    Smaller section heading.
+
+<h4>
+    Smaller heading, often used for individual cards.
+
+<section>
+    Groups related content into a meaningful section.
+    Useful for separating dashboard areas.
+
+<header>
+    Defines introductory content or a page header.
+    Often contains navigation, search, and profile controls.
+
+<nav>
+    Contains navigation links or menu items.
+
+<aside>
+    Contains secondary content.
+    Commonly used for sidebars.
+
+<main>
+    Contains the primary content of a webpage.
+
+<footer>
+    Defines the bottom section of a page or component.
+
+<button>
+    Creates a clickable button.
+
+<input>
+    Creates an input field for user information.
+
+<form>
+    Groups input fields and handles form submission.
+
+<img>
+    Displays an image.
+
+<svg>
+    Displays scalable vector graphics.
+    Icon libraries such as Lucide use SVG elements internally.
+
+IMPORTANT:
+JSX uses className instead of HTML's class attribute.
+This is how CSS classes are assigned to React elements.
+
+==============================================================
+PART 2: TAILWIND CSS CLASS STRUCTURE
+==============================================================
+
+Tailwind classes are utility classes.
+Each class applies a particular styling property.
+
+Example:
+
+<div className = "flex items-center rounded-xl bg-white">
+
+This means:
+- flex: use Flexbox layout.
+- items-center: align children vertically in the center.
+- rounded-xl: give the container rounded corners.
+- bg-white: make the background white.
+
+==============================================================
+PART 3: LAYOUT AND POSITIONING
+==============================================================
+
+flex
+    Enables Flexbox layout.
+    Places child elements in a flexible row by default.
+
+flex-col
+    Arranges child elements vertically.
+
+flex-1
+    Allows an element to grow and occupy available space.
+
+grid
+    Enables CSS Grid layout.
+
+grid-cols-[i]
+    Creates a grid with [i] equal-width columns.
+    Usually done in batches of 2 or 4.
+
+items-center
+    Aligns children vertically in the center.
+
+items-start
+    Aligns children to the top.
+
+items-end
+    Aligns children to the bottom.
+
+justify-between
+    Places maximum available space between children.
+
+justify-center
+    Centers children horizontally.
+
+justify-end
+    Aligns children toward the right.
+
+gap-[i]
+    Adds spacing between child elements.
+    The number [i] controls the spacing amount.
+
+space-y-[i]
+    Adds vertical spacing between direct child elements.
+    The number [i] controls the vertical spacing amount.
+
+fixed
+    Positions an element relative to the browser window.
+
+relative
+    Positions an element relative to its normal position.
+    Also provides a positioning reference for absolute children.
+
+absolute
+    Positions an element relative to its nearest positioned ancestor.
+
+left-0
+    Places the element against the left edge.
+
+top-0
+    Places the element against the top edge.
+
+z[i]
+    Controls stacking order.
+    Higher z-index [i] values appear about lower ones.
+
+w-64
+    Sets the width to a predefined Tailwind size.
+
+w-full
+    Makes the element occupy 100% of its parent's width.
+
+h-screen
+    Sets height to 100% of the viewport height.
+
+min-h-screen
+    Sets minimum height to the viewport height.
+
+max-w-[i]x[i]
+    Sets the maximum width for the element.
+
+overflow-hidden
+    Hides content that extends beyond the element's boundaries.
+
+==============================================================
+PART 4: SPACING
+==============================================================
+
+Tailwind uses p, m, and related prefixes for spacing.
+
+p = padding (space INSIDE an element).
+m = margin (space OUTSIDE an element).
+
+Padding:
+
+p-5
+    Padding on all four sides.
+
+px-5
+    Horizontal padding (left and right).
+
+py-5
+    Vertical padding (top and bottom).
+
+pt-5
+    Padding on the top.
+
+pb-5
+    Padding on the bottom.
+
+pl-5
+    Padding on the left.
+
+pr-5
+    Padding on the right.
+
+Margin:
+
+mx-auto
+    Automatically distributes horizontal margins.
+    Commonly used to center a container.
+
+mt-5
+    Margin on the top.
+
+mb-5
+    Margin on the bottom.
+
+ml-5
+    Margin on the left.
+
+mr-5
+    Margin on the right.
+
+The number controls the amount of spacing.
+Larger numbers generally mean more spacing.
+
+==============================================================
+PART 5: TEXT AND TYPOGRAPHY
+==============================================================
+
+text-xs
+    Extra-small text.
+
+tex-sm
+    Small text.
+
+text-base
+    Normal-sized text.
+
+text-lg
+    Large text.
+
+text-xl
+    Extra-large text.
+
+text-[i]xl
+    Larger heading text.
+    The number [i] is the scalar value by which it multiplies.
+
+font-normal
+    Normal font weight.
+
+font-medium
+    Medium font weight.
+
+font-semibold
+    Semi-bold text.
+
+font-bold
+    Bold text.
+
+text-center
+    Centers text horizontally.
+
+text-left
+    Aligns text to the left.
+
+text-right
+    Aligns text to the right.
+
+tracking-tight
+    Reduces spacing between letters.
+
+tracking-wider
+    Increases spacing between letters.
+
+uppercase
+    Converts text to uppercase.
+
+truncate
+    Prevents text from wrapping.
+    Adds an ellipsis when text overflows.
+
+==============================================================
+PART 6: COLORS AND OPACITY
+==============================================================
+
+bg-[color NAME]
+    Sets the background color to the designated color name.
+
+bg-[color NAME]-[i]
+    Sets the background color to a specified color shade.
+    The number [i] determines the level of shade.
+
+text-white
+    Makes text white.
+    This works with any other color.
+
+text-slate-400
+    Makes text a light gray-blue color.
+
+text-violet-400
+    Makes text a violet shade.
+
+border-white
+    Makes the border white.
+
+Opacity:
+
+bg-white/[i]
+    White background at [i]% opacity.
+    The higher the value, the more transparent the element becomes.
+
+border-white/10
+    White border at 10% opacity.
+
+Custom Colors:
+
+bg-[#11121A]
+    Sets the background to a custom hexadecimal color.
+
+text-[FFFFFF]
+    Sets test to a custom hexadecimal color.
+
+The # followed by six hexadecimal characters represents
+a custom color value.
+
+==============================================================
+PART 7: BORDERS AND CORNERS
+==============================================================
+
+border
+    Adds a 1px border.
+
+border-[i]
+    Adds [i] more pixels to the border.
+
+border-t
+    Adds a border to the top.
+
+border-b
+    Adds a border to the bottom.
+
+border-r
+    Adds a border to the right.
+
+border-l
+    Adds a border to the left.
+
+border-white/10
+    Adds a white border with 10% opacity.
+
+rounded
+    Slightly rounds the corners.
+
+rounded-lg
+    Adds larger rounded corners.
+
+rounded-[i]xl
+    Addes even larger rounded corners.
+    The value [i] is the multiplier.
+
+rounded-full
+    Makes corners completely rounded.
+    Often used for circles, pills, and badges.
+
+==============================================================
+PART 8: EFFECTS AND ANIMATIONS
+==============================================================
+
+shadow
+    Adds a standard shadow.
+
+shadow-lg
+    Adds a larger shadow.
+
+shadow-violet-600/20
+    Adds a violet-colored shadow with 20% opacity.
+    You are able to combine color, shade, and opacity in one line of code.
+
+transition
+    Smoothly animates changes to supported CSS properties.
+
+transition-all
+    Smoothly animates changes to all CSS properties
+    that supports transitions.
+
+hover
+    Applies a style when the mouse cursor is over an element.
+
+Example:
+
+hover:bg-white/5
+    Adds a subtle background when hovered.
+
+hover:text-white
+    Changes text to white when hovered.
+
+hover:border-violet-500/40
+    Changes the border color and opacity when hovered.
+
+==============================================================
+PART 9: RESPONSIVE DESIGN
+==============================================================
+
+Responsive prefixes allow styling to change depending
+on the screen size.
+
+sm:
+    Applies at the small-screen breakpoint and above.
+
+md:
+    Applies at the medium-screen breakpoint and above.
+
+lg:
+    Applies at the large-screen breakpoint and above.
+
+xl:
+    Applies at the extra-large breakpoint and above.
+
+Example:
+
+<div className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+
+This creates:
+- 1 column on smaller screens.
+- 2 columns on medium screens.
+- 4 columns on large screens.
+
+==============================================================
+PART 10: SPECIAL TAILWIND VALUES
+==============================================================
+
+Arbitrary values allow custom CSS values inside classes.
+
+Example:
+
+w-[300px]
+    Sets width to exactly 300 pixels.
+
+bg-[#11121A]
+    Uses a custom hexadecimal background color.
+
+grid-cols-[2fr_1.5fr_1fr_1fr]
+    Creates a custom grid with four columns.
+
+h-[500px]
+    Sets height to exactly 500 pixels.
+
+These are useful when predefined Tailwind classes
+do not provide the exact value you need.
+
+==============================================================
+PART 11: REACT / TYPESCRIPT SYNTAX
+==============================================================
+
+className
+    Assigns CSS classes to an element in JSX.
+
+{ }
+    Inserts JavaScript expressions into JSX.
+
+Example:
+
+<p>{project.name}</p>
+
+project.name
+    Accesses the name property of the project object.
+
+onClick
+    Defines what happens when an element is clicked.
+
+style = {{ width: "50% }}
+    Applies inline CSS styling through a JavaScript object.
+
+-----
+
+.map()
+    Loops through an array and generates JSX for each item.
+
+Example:
+
+{projects.map((project) => (
+    <ProjectCard key = {project.id} project = {project} />
+))}
+
+-----
+
+key
+    Gives React a unique identifier for each item in a list.
+
+? :
+    Conditioner operator.
+    Selects betwen two values based on a condition.
+
+Example:
+
+{task.status === "Completed" ? "Done" : "Pending"}
+
+import
+    Brings code, components, functions, or libraries into a file.
+
+export default
+    Makes a component available for import into another file.

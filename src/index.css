@@ -1,0 +1,18 @@
+/* imports Tailwind CSS to use its utility classes throughout the project */
+@import "tailwindcss";
+
+/* applies border-box sizing to all elements
+   - makes element dimensions easier to calculate because padding
+     and borders are included in the specified width and height */
+* {
+  box-sizing: border-box;
+}
+
+/* sets the default appearance of the entire webpage */
+body {
+  /* removes the browser's default outer spacing */
+  margin: 0;
+
+  /* sets the default font */
+  font-family: Arial, sans-serif;
+}
