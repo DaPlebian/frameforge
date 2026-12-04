@@ -105,7 +105,7 @@ export const tasks: Task[] = [
         projectId: 2,
         priority: "High",
         status: "To Do",
-        dueDate: "Dec 05", 
+        dueDate: "Dec 05",
     },
 
     {

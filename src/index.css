@@ -1,18 +1,18 @@
+/*
+    index.css
+
+    Purpose:
+    Loads Tailwind CSS and defines application-wide base styling.
+
+    Note:
+    Tailwind already resets margins and applies border-box sizing
+    to every element, so those rules are not repeated here.
+*/
+
 /* imports Tailwind CSS to use its utility classes throughout the project */
 @import "tailwindcss";
 
-/* applies border-box sizing to all elements
-   - makes element dimensions easier to calculate because padding
-     and borders are included in the specified width and height */
-* {
-  box-sizing: border-box;
-}
-
-/* sets the default appearance of the entire webpage */
+/* sets the default font for the entire application */
 body {
-  /* removes the browser's default outer spacing */
-  margin: 0;
-
-  /* sets the default font */
-  font-family: Arial, sans-serif;
+    font-family: Arial, sans-serif;
 }

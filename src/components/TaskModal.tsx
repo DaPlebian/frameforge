@@ -42,35 +42,21 @@ interface TaskModalProps {
 }
 
 // defines the task creation component
-function TaskModal({
-    onClose,
-    onSave,
-    projects,
-    initialTask,
-}: TaskModalProps) {
-
+function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
     // stores the task information currently entered into the form
-    const [title, setTitle] = useState(
-        initialTask?.title ?? ""
-    );
+    const [title, setTitle] = useState(initialTask?.title ?? "");
 
-    const [projectId, setProjectId] = useState(
-        initialTask?.projectId ?? projects[0]?.id ?? 0
-    );
+    const [projectId, setProjectId] = useState(initialTask?.projectId ?? projects[0]?.id ?? 0);
 
-    const [priority, setPriority] = useState<Task["priority"]>(
-        initialTask?.priority ?? "Medium");
+    const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
-    const [status, setStatus] = useState<Task["status"]>(
-        initialTask?.status ?? "To Do");
+    const [status, setStatus] = useState<Task["status"]>(initialTask?.status ?? "To Do");
 
     const [dueDate, setDueDate] = useState(() => {
         if (initialTask) {
             // converts the displayed date back into an input-compatible date
             const currentYear = new Date().getFullYear();
-            const parsedDate = new Date(
-                `${initialTask.dueDate} ${currentYear}`
-            );
+            const parsedDate = new Date(`${initialTask.dueDate} ${currentYear}`);
 
             if (!isNaN(parsedDate.getTime())) {
                 return [
@@ -99,7 +85,6 @@ function TaskModal({
 
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
-
         // prevents the browser from refreshing the page
         event.preventDefault();
 
@@ -122,70 +107,68 @@ function TaskModal({
             Covers the screen and places the creation form in the center.
         */
 
-        <div className = "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
-
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
             {/* Task Creation Form */}
             <form
-                onSubmit = {handleSubmit}
-                className = "w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                onSubmit={handleSubmit}
+                className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
             >
-
                 {/* Modal Heading */}
-                <div className = "mb-6 flex items-center justify-between">
+                <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h2 className = "text-2xl font-bold text-white">
+                        <h2 className="text-2xl font-bold text-white">
                             {initialTask ? "Edit Task" : "New Task"}
                         </h2>
 
-                        <p className = "mt-1 text-sm text-slate-400">
+                        <p className="mt-1 text-sm text-slate-400">
                             Add a task to one of your creative projects.
                         </p>
                     </div>
 
                     {/* Close Button */}
                     <button
-                        type = "button"
-                        onClick = {onClose}
-                        className = "rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white"
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white"
                     >
                         ✕
                     </button>
                 </div>
 
                 {/* Task Title */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Task Title
                     </label>
 
                     <input
-                        type = "text"
-                        value = {title}
-                        onChange = {(event) => setTitle(event.target.value)}
-                        placeholder = "Enter task title..."
+                        type="text"
+                        value={title}
+                        onChange={(event) => setTitle(event.target.value)}
+                        placeholder="Enter task title..."
                         required
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
                 {/* Associated Project */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Associated Project
                     </label>
 
                     <select
-                        value = {projectId}
-                        onChange = {(event) => setProjectId(Number(event.target.value))}
+                        value={projectId}
+                        onChange={(event) => setProjectId(Number(event.target.value))}
                         required
-                        disabled = {projects.length === 0}
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
+                        disabled={projects.length === 0}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
                     >
                         {projects.length === 0 ? (
-                            <option value = {0}>No projects available</option>
+                            <option value={0}>No projects available</option>
                         ) : (
                             projects.map((project) => (
-                                <option key = {project.id} value = {project.id}>
+                                <option key={project.id} value={project.id}>
                                     {project.name}
                                 </option>
                             ))
@@ -193,82 +176,78 @@ function TaskModal({
                     </select>
 
                     {projects.length === 0 && (
-                        <p className = "mt-2 text-xs text-red-400">
+                        <p className="mt-2 text-xs text-red-400">
                             Create a project before adding a task.
                         </p>
                     )}
                 </div>
 
                 {/* Task Priority */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Priority
                     </label>
 
                     <select
-                        value = {priority}
-                        onChange = {(event) => setPriority(event.target.value as Task["priority"])}
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        value={priority}
+                        onChange={(event) => setPriority(event.target.value as Task["priority"])}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     >
-                        <option value = "Low">Low</option>
-                        <option value = "Medium">Medium</option>
-                        <option value = "High">High</option>
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
                     </select>
                 </div>
 
                 {/* Task Status */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
-                        Status
-                    </label>
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">Status</label>
 
                     <select
-                        value = {status}
-                        onChange = {(event) => setStatus(event.target.value as Task["status"])}
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        value={status}
+                        onChange={(event) => setStatus(event.target.value as Task["status"])}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     >
-                        <option value = "To Do">To Do</option>
-                        <option value = "In Progress">In Progress</option>
-                        <option value = "Completed">Completed</option>
+                        <option value="To Do">To Do</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
                     </select>
                 </div>
 
                 {/* Task Due Date */}
-                <div className = "mb-7">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-7">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Due Date
                     </label>
 
                     <input
-                        type = "date"
-                        value = {dueDate}
-                        onChange = {(event) => setDueDate(event.target.value)}
+                        type="date"
+                        value={dueDate}
+                        onChange={(event) => setDueDate(event.target.value)}
                         required
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
                 {/* Form Action Buttons */}
-                <div className = "flex justify-end gap-3">
-
+                <div className="flex justify-end gap-3">
                     {/* Cancel Button */}
                     <button
-                        type = "button"
-                        onClick = {onClose}
-                        className = "rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5"
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5"
                     >
                         Cancel
                     </button>
 
                     {/* Submit Button */}
                     <button
-                        type = "submit"
-                        disabled = {projects.length === 0}
-                        className = "rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        type="submit"
+                        disabled={projects.length === 0}
+                        className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {initialTask ? "Save Changes" : "Create Task"}
                     </button>
-
                 </div>
             </form>
         </div>

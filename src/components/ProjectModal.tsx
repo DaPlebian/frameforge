@@ -33,12 +33,7 @@ interface ProjectModalProps {
 }
 
 // defines the project creation component
-function ProjectModal({
-    onClose,
-    onSave,
-    editingProject,
- }: ProjectModalProps) {
-
+function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     // stores the information entered into the form
     const [name, setName] = useState(editingProject?.name ?? "");
     const [description, setDescription] = useState(editingProject?.description ?? "");
@@ -53,7 +48,7 @@ function ProjectModal({
         const monthNumber = new Date(`${month} 1, ${year}`).getMonth() + 1;
 
         return `${year}-${String(monthNumber).padStart(2, "0")}-${String(
-            parseInt(day, 10)
+            parseInt(day, 10),
         ).padStart(2, "0")}`;
     });
 
@@ -73,12 +68,11 @@ function ProjectModal({
 
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
-
         // prevents the browser from refreshing the page
         event.preventDefault();
 
         // sends the completed project information back to App.tsx
-        onSave ({
+        onSave({
             name: name.trim(),
             description: description.trim(),
             category: category,
@@ -99,22 +93,20 @@ function ProjectModal({
             Covers the screen and places the creation form in the center.
         */
 
-        <div className = "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
-
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
             {/* Project Creation Form */}
             <form
-                onSubmit = {handleSubmit}
-                className = "w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                onSubmit={handleSubmit}
+                className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
             >
-
                 {/* Modal Heading */}
-                <div className = "mb-6 flex items-center justify-between">
+                <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h2 className = "text-2xl font-bold text-white">
+                        <h2 className="text-2xl font-bold text-white">
                             {editingProject ? "Editing Project" : "Create New Project"}
                         </h2>
 
-                        <p className = "mt-1 text-sm text-slate-400">
+                        <p className="mt-1 text-sm text-slate-400">
                             {editingProject
                                 ? "Update your project information."
                                 : "Add a new project to your creative workspace."}
@@ -123,101 +115,99 @@ function ProjectModal({
 
                     {/* Close Button */}
                     <button
-                        type = "button"
-                        onClick = {onClose}
-                        className = "rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white"
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white"
                     >
-                        ✕  
+                        ✕
                     </button>
                 </div>
 
                 {/* Project Name */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Project Name
                     </label>
 
                     <input
-                        type = "text"
-                        value = {name}
-                        onChange = {(event) => setName(event.target.value)}
-                        placeholder = "Enter project name..."
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="Enter project name..."
                         required
-                        className = "w-full rounded-xl border boder-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        className="w-full rounded-xl border boder-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
                 {/* Project Description */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Description
                     </label>
 
                     <textarea
-                        value = {description}
-                        onChange = {(event) => setDescription(event.target.value)}
-                        placeholder = "Describe your project..."
+                        value={description}
+                        onChange={(event) => setDescription(event.target.value)}
+                        placeholder="Describe your project..."
                         required
-                        rows = {3}
-                        className = "w-full resize-none rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        rows={3}
+                        className="w-full resize-none rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
                 {/* Project Category */}
-                <div className = "mb-5">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Category
                     </label>
 
                     <select
-                        value = {category}
-                        onChange = {(event) => setCategory(event.target.value)}
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        value={category}
+                        onChange={(event) => setCategory(event.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     >
-                        <option value = "Animation">Animation</option>
-                        <option value = "Game Development">Game Development</option>
-                        <option value = "VFX">VFX</option>
-                        <option value = "3D Art">3D Art</option>
-                        <option value = "Web Design">Web Design</option>
-                        <option value = "Other">Other</option>
+                        <option value="Animation">Animation</option>
+                        <option value="Game Development">Game Development</option>
+                        <option value="VFX">VFX</option>
+                        <option value="3D Art">3D Art</option>
+                        <option value="Web Design">Web Design</option>
+                        <option value="Other">Other</option>
                     </select>
                 </div>
 
                 {/* Project Deadline */}
-                <div className = "mb-7">
-                    <label className = "mb-2 block text-sm font-medium text-slate-300">
+                <div className="mb-7">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
                         Deadline
                     </label>
 
                     <input
-                        type = "date"
-                        value = {deadline}
-                        onChange = {(event) => setDeadline(event.target.value)}
+                        type="date"
+                        value={deadline}
+                        onChange={(event) => setDeadline(event.target.value)}
                         required
-                        className = "w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
                 {/* Form Action Buttons */}
-                <div className = "flex justify-end gap-3">
-
+                <div className="flex justify-end gap-3">
                     {/* Cancel Button */}
                     <button
-                        type = "button"
-                        onClick = {onClose}
-                        className = "rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5"
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5"
                     >
                         Cancel
                     </button>
 
                     {/* Submit Button */}
                     <button
-                        type = "submit"
-                        className = "rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
+                        type="submit"
+                        className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
                     >
                         {editingProject ? "Edit Project" : "Create New Project"}
                     </button>
-
                 </div>
             </form>
         </div>
