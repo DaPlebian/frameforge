@@ -8,7 +8,7 @@
     - Collect task information from the user.
     - Pre-fill the form when an existing task is being edited.
     - Allow the user to associate the task with a project.
-    - Set the task's priority, status, and due date.
+    - Set the task's description, priority, status, start date, and due date.
     - Send the completed task information back to App.tsx.
 
     How It Works:
@@ -26,6 +26,9 @@ import { useState, type FormEvent } from "react";
 
 // imports the Task and Project interfaces and the lists of statuses and priorities
 import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "../data/projects";
+
+// imports the helper that returns today's date
+import { getTodayISO } from "../utils/dates";
 
 // defines the information this component receives from App.tsx
 interface TaskModalProps {
@@ -47,14 +50,23 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
     // stores the task information currently entered into the form
     const [title, setTitle] = useState(initialTask?.title ?? "");
 
+    const [description, setDescription] = useState(initialTask?.description ?? "");
+
     const [projectId, setProjectId] = useState(initialTask?.projectId ?? projects[0]?.id ?? 0);
 
     const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
     const [status, setStatus] = useState<Task["status"]>(initialTask?.status ?? "Not Started");
 
+    // stores the start date, which defaults to today for new tasks
+    const [startDate, setStartDate] = useState(initialTask?.startDate ?? getTodayISO());
+
     // stores the due date in "YYYY-MM-DD" format, which the date input uses directly
     const [dueDate, setDueDate] = useState(initialTask?.dueDate ?? "");
+
+    // checks whether the due date comes before the start date
+    // "YYYY-MM-DD" dates can be compared directly as text
+    const datesInvalid = startDate !== "" && dueDate !== "" && dueDate < startDate;
 
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,14 +74,16 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
         event.preventDefault();
 
         // makes sure the task has a title and an associated project
-        if (!title.trim() || projects.length === 0) return;
+        if (!title.trim() || projects.length === 0 || datesInvalid) return;
 
         // sends the completed task information back to App.tsx
         onSave({
             title: title.trim(),
+            description: description.trim(),
             projectId,
             priority,
             status,
+            startDate,
             dueDate,
         });
     }
@@ -84,7 +98,7 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
             {/* Task Form */}
             <form
                 onSubmit={handleSubmit}
-                className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
             >
                 {/* Modal Heading */}
                 <div className="mb-6 flex items-center justify-between">
@@ -123,6 +137,21 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                         placeholder="Enter task title..."
                         required
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                    />
+                </div>
+
+                {/* Task Description */}
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
+                        Description
+                    </label>
+
+                    <textarea
+                        value={description}
+                        onChange={(event) => setDescription(event.target.value)}
+                        placeholder="Describe the task (optional)..."
+                        rows={3}
+                        className="w-full resize-none rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     />
                 </div>
 
@@ -193,19 +222,47 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                     </select>
                 </div>
 
-                {/* Task Due Date */}
+                {/* Task Dates */}
                 <div className="mb-7">
-                    <label className="mb-2 block text-sm font-medium text-slate-300">
-                        Due Date
-                    </label>
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Start Date */}
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-300">
+                                Start Date
+                            </label>
 
-                    <input
-                        type="date"
-                        value={dueDate}
-                        onChange={(event) => setDueDate(event.target.value)}
-                        required
-                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
-                    />
+                            <input
+                                type="date"
+                                value={startDate}
+                                onChange={(event) => setStartDate(event.target.value)}
+                                required
+                                className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                            />
+                        </div>
+
+                        {/* Due Date */}
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-300">
+                                Due Date
+                            </label>
+
+                            <input
+                                type="date"
+                                value={dueDate}
+                                min={startDate}
+                                onChange={(event) => setDueDate(event.target.value)}
+                                required
+                                className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                            />
+                        </div>
+                    </div>
+
+                    {/* displays a message when the due date is before the start date */}
+                    {datesInvalid && (
+                        <p className="mt-2 text-xs text-red-400">
+                            The due date can't be before the start date.
+                        </p>
+                    )}
                 </div>
 
                 {/* Form Action Buttons */}
@@ -222,7 +279,7 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                     {/* Submit Button */}
                     <button
                         type="submit"
-                        disabled={projects.length === 0}
+                        disabled={projects.length === 0 || datesInvalid}
                         className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {initialTask ? "Save Changes" : "Create Task"}

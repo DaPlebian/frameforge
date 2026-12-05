@@ -47,6 +47,10 @@ export interface Project {
     description: string;
     category: string;
     status: ProjectStatus;
+
+    //stored as "YYYY-MM-DD"
+    startDate: string;
+
     // stored as "YYYY-MM-DD"
     deadline: string;
 }
@@ -55,9 +59,14 @@ export interface Project {
 export interface Task {
     id: number;
     title: string;
+    description: string;
     projectId: number;
     priority: TaskPriority;
     status: TaskStatus;
+
+    // stored as "YYYY-MM-DD"
+    startDate: string;
+
     // stored as "YYYY-MM-DD"
     dueDate: string;
 }
@@ -70,6 +79,7 @@ export const sampleProjects: Project[] = [
         description: "A stylized 3D animated short film.",
         category: "Animation",
         status: "Active",
+        startDate: "2026-11-02",
         deadline: "2026-12-18",
     },
 
@@ -79,6 +89,7 @@ export const sampleProjects: Project[] = [
         description: "Developing a playable game prototype.",
         category: "Game Development",
         status: "Active",
+        startDate: "2026-11-06",
         deadline: "2027-01-12",
     },
 
@@ -88,6 +99,7 @@ export const sampleProjects: Project[] = [
         description: "Creating a collection of 3D environments.",
         category: "3D Art",
         status: "Active",
+        startDate: "2026-10-26",
         deadline: "2026-12-10",
     },
 
@@ -97,45 +109,54 @@ export const sampleProjects: Project[] = [
         description: "Planning a personal creative portfolio.",
         category: "Web Design",
         status: "Planning",
+        startDate: "2026-12-14",
         deadline: "2027-02-05",
     },
 ];
 
 // sample tasks loaded when no saved tasks exist
 export const sampleTasks: Task[] = [
-    {
+        {
         id: 1,
         title: "Finish character modeling",
+        description: "Complete the high-poly model of the main character and prepare it for retopology.",
         projectId: 1,
         priority: "High",
         status: "In Progress",
+        startDate: "2026-11-20",
         dueDate: "2026-12-03",
     },
 
     {
         id: 2,
         title: "Create player movement system",
+        description: "Implement walking, running, and jumping with responsive controls.",
         projectId: 2,
         priority: "High",
         status: "Not Started",
+        startDate: "2026-11-30",
         dueDate: "2026-12-05",
     },
 
     {
         id: 3,
         title: "Finalize environment lighting",
+        description: "Balance the key, fill, and ambient lights across all three environments.",
         projectId: 3,
         priority: "Medium",
         status: "In Progress",
+        startDate: "2026-11-25",
         dueDate: "2026-12-06",
     },
 
     {
         id: 4,
         title: "Research website layouts",
+        description: "Collect reference portfolios and note layouts that suit a creative showcase.",
         projectId: 4,
         priority: "Low",
         status: "Completed",
+        startDate: "2026-11-21",
         dueDate: "2026-11-28",
     },
 ];

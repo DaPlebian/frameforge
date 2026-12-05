@@ -131,7 +131,7 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
                 />
             </section>
 
-            {/* PROJECT PROGRESS: Completion Percentage and Deadline */}
+            {/* PROJECT PROGRESS: Completion Percentage and Dates */}
             <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-lg font-semibold">Project Progress</h3>
@@ -147,10 +147,17 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
                     />
                 </div>
 
-                {/* Project Deadline */}
-                <div className="mt-5 flex items-center gap-2 text-sm text-slate-400">
-                    <CalendarDays size={16} />
-                    Deadline: {formatDate(project.deadline)}
+                {/* Project Dates */}
+                <div className="mt-5 flex items-center gap-6 text-sm text-slate-400">
+                    <span className="flex items-center gap-2">
+                        <CalendarDays size={16} />
+                        Start: {formatDate(project.startDate)}
+                    </span>
+
+                    <span className="flex items-center gap-2">
+                        <CalendarDays size={16} />
+                        Deadline: {formatDate(project.deadline)}
+                    </span>
                 </div>
             </section>
 

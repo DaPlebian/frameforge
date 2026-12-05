@@ -169,8 +169,11 @@ function App() {
 
     // filters tasks based on the text entered into the search bar
     const filteredTasks = taskList.filter((task) => {
-        // checks whether the task title matches the search text
-        const matchesSearch = task.title.toLowerCase().includes(taskSearch.toLowerCase());
+        // checks whether the task's title or description matches the search text
+        const searchText = taskSearch.toLowerCase();
+        const matchesSearch =
+            task.title.toLowerCase().includes(searchText) ||
+            task.description.toLowerCase().includes(searchText);
 
         // checks whether the task matches the selected status
         const matchesStatus = statusFilter === "All" || task.status === statusFilter;

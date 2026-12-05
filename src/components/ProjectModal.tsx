@@ -20,6 +20,9 @@ import { useState, type FormEvent } from "react";
 // imports the Project interface, the ProjectStatus type, and the list of project statuses
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from "../data/projects";
 
+// imports the helper that returns today's date
+import { getTodayISO } from "../utils/dates";
+
 // defines the information this component receives from App.tsx
 interface ProjectModalProps {
     // function that closes the modal
@@ -39,8 +42,15 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     const [description, setDescription] = useState(editingProject?.description ?? "");
     const [category, setCategory] = useState(editingProject?.category ?? "Animation");
 
+    // stores the start date, which defaults to today for new projects
+    const [startDate, setStartDate] = useState(editingProject?.startDate ?? getTodayISO());
+
     // stores the deadline in "YYYY-MM-DD" format, which the date input uses directly
     const [deadline, setDeadline] = useState(editingProject?.deadline ?? "");
+
+    
+    // checks whether the deadline comes before the start date
+    const datesInvalid = startDate !== "" && deadline !== "" && deadline < startDate;
 
     const [status, setStatus] = useState<ProjectStatus>(editingProject?.status ?? "Planning");
 
@@ -49,12 +59,16 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
         // prevents the browser from refreshing the page
         event.preventDefault();
 
+        // stops if the deadline comes before the start date
+        if (datesInvalid) return;
+
         // sends the completed project information back to App.tsx
         onSave({
             name: name.trim(),
             description: description.trim(),
             category,
             status,
+            startDate,
             deadline: deadline,
         });
     }
@@ -69,7 +83,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
             {/* Project Form */}
             <form
                 onSubmit={handleSubmit}
-                className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
             >
                 {/* Modal Heading */}
                 <div className="mb-6 flex items-center justify-between">
@@ -164,19 +178,47 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                     </select>
                 </div>
 
-                {/* Project Deadline */}
+                {/* Project Dates */}
                 <div className="mb-7">
-                    <label className="mb-2 block text-sm font-medium text-slate-300">
-                        Deadline
-                    </label>
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Start Date */}
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-300">
+                                Start Date
+                            </label>
 
-                    <input
-                        type="date"
-                        value={deadline}
-                        onChange={(event) => setDeadline(event.target.value)}
-                        required
-                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
-                    />
+                            <input
+                                type="date"
+                                value={startDate}
+                                onChange={(event) => setStartDate(event.target.value)}
+                                required
+                                className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                            />
+                        </div>
+
+                        {/* Deadline */}
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-300">
+                                Deadline
+                            </label>
+
+                            <input
+                                type="date"
+                                value={deadline}
+                                min={startDate}
+                                onChange={(event) => setDeadline(event.target.value)}
+                                required
+                                className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                            />
+                        </div>
+                    </div>
+
+                    {/* displays a message when the deadline is before the start date */}
+                    {datesInvalid && (
+                        <p className="mt-2 text-xs text-red-400">
+                            The deadline can't be before the start date.
+                        </p>
+                    )}
                 </div>
 
                 {/* Form Action Buttons */}
@@ -193,6 +235,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                     {/* Submit Button */}
                     <button
                         type="submit"
+                        disabled={datesInvalid}
                         className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
                     >
                         {editingProject ? "Save Changes" : "Create Project"}

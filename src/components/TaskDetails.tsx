@@ -7,15 +7,17 @@
 
     Responsibilities:
     - Display the task's title and associated project.
-    - Display the task's unique ID, priority level, current status, and due date.
+    - Display the task's description, unique ID, priority level, current status, start date, and due date.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
 
 // imports icons from the Lucide React Library
 import {
+    AlignLeft,
     ArrowLeft,
     CalendarDays,
+    CalendarPlus,
     CheckCircle2,
     Circle,
     Clock3,
@@ -60,6 +62,9 @@ interface TaskDetailsProps {
 function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsProps) {
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
+
+    // formats the task's start date for display (e.g. "November 30, 2026")
+    const formattedStartDate = formatDate(task.startDate, "long");
 
     // selects the icon that matches the task's status
     const StatusIcon = statusIcons[task.status];
@@ -114,7 +119,25 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
                 </div>
             </section>
 
-            {/* TASK INFORMATION: ID, Project, Priority, Status, and Due Date */}
+            {/* TASK DESCRIPTION: What the Task Involves */}
+            <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
+                <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                    <AlignLeft size={18} className="text-slate-500" />
+                    Description
+                </h3>
+
+                {/* displays the description, or a message when there isn't one */}
+                {task.description ? (
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-300">
+                        {task.description}
+                    </p>
+                ) : (
+                    <p className="text-sm text-slate-500">No description has been added yet.</p>
+                )}
+            </section>
+
+
+            {/* TASK INFORMATION: ID, Project, Priority, Status, and Dates */}
             <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <h3 className="text-lg font-semibold">Task Information</h3>
 
@@ -156,6 +179,16 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
                         <div className="space-y-1">
                             <p className="text-xs text-slate-500">Status</p>
                             <StatusBadge status={task.status} />
+                        </div>
+                    </div>
+
+                    {/* Task Start Date */}
+                    <div className="flex items-start gap-3">
+                        <CalendarPlus size={18} className="mt-0.5 text-slate-500" />
+
+                        <div className="space-y-1">
+                            <p className="text-xs text-slate-500">Start Date</p>
+                            <p className="text-sm text-slate-200">{formattedStartDate}</p>
                         </div>
                     </div>
 
