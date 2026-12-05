@@ -1,0 +1,2 @@
+# stores and checks out every text file with LF line breaks, matching Prettier
+* text=auto eol=lf

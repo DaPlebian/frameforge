@@ -5,7 +5,7 @@
     Contains the main FrameForge application and its dashboard interface.
 
     Responsibilities:
-    - Store projects and tasks in React state and save them to localStorage.
+    - Store projects and tasks in React state and save them through the storage module.
     - Create, edit, and delete projects and tasks.
     - Search and filter tasks.
     - Calculate dashboard statistics and upcoming deadlines.
@@ -34,7 +34,10 @@ import {
 } from "lucide-react";
 
 // imports the sample data and the Project and Task types
-import { sampleProjects, sampleTasks, type Project, type Task } from "./data/projects";
+import type { Project, Task } from "./data/projects";
+
+// imports the functions that load and save FrameForge's data
+import { loadData, saveData } from "./data/storage";
 
 // imports React's hooks for managing changing data
 import { useEffect, useState } from "react";
@@ -63,31 +66,13 @@ import ConfirmDialog from "./components/ConfirmDialog";
 // imports the task helper functions
 import { countTasksByStatus, getCompletionPercentage, getTaskProjectName } from "./utils/tasks";
 
+// loads the saved data once, when the application first starts
+const savedData = loadData();
+
 // main application component
 function App() {
-    /*
-        Loads previously saved projects using a lazy state initializer.
-
-        Instead of giving 'useState' a value directly, it is given a function
-        that runs only once, when the component first loads:
-            1. FrameForge checks 'localStorage' for previously saved projects.
-            2. If projects exist, it loads them.
-            3. If none exist, it uses the sample projects.
-    */
-
-    const [projectList, setProjectList] = useState<Project[]>(() => {
-        // retrieves the saved project data
-        const savedProjects = localStorage.getItem("frameforge-projects");
-
-        // checks whether saved project data exists
-        if (savedProjects) {
-            // converts the saved JSON string back into an array
-            return JSON.parse(savedProjects) as Project[];
-        }
-
-        // uses the sample projects if no saved data exists
-        return sampleProjects;
-    });
+   // stores and manages the current list of projects, starting with the saved data
+   const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
 
     // stores the ID of the project currently being viewed
     const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
@@ -114,20 +99,8 @@ function App() {
     // tracks which project is currently being deleted
     const [deletingProject, setDeletingProject] = useState<Project | null>(null);
 
-    // stores and manages the current list of tasks
-    const [taskList, setTaskList] = useState<Task[]>(() => {
-        // retrieves the saved task data
-        const savedTasks = localStorage.getItem("frameforge-tasks");
-
-        // checks whether saved task data exists
-        if (savedTasks) {
-            // converts the saved JSON string back into an array
-            return JSON.parse(savedTasks) as Task[];
-        }
-
-        // uses the sample tasks if no saved data exists
-        return sampleTasks;
-    });
+    // stores and manages the current list of tasks, starting with the saved data
+    const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
 
     // stores the text currently entered into the task search bar
     const [taskSearch, setTaskSearch] = useState("");
@@ -141,17 +114,10 @@ function App() {
     // stores the currently selected project filter
     const [projectFilter, setProjectFilter] = useState("All");
 
-    // automatically saves projects whenever the project list changes
+    // automatically saves all data whenever the projects or tasks change
     useEffect(() => {
-        // converts the project array into a JSON string and saves it
-        localStorage.setItem("frameforge-projects", JSON.stringify(projectList));
-    }, [projectList]);
-
-    // automatically saves tasks whenever the task list changes
-    useEffect(() => {
-        // converts the task array into a JSON string and saves it
-        localStorage.setItem("frameforge-tasks", JSON.stringify(taskList));
-    }, [taskList]);
+        saveData({ projects: projectList, tasks: taskList });
+    }, [projectList, taskList]);
 
     // calculates the number of active projects
     const activeProjects = projectList.filter((project) => project.status === "In Progress").length;
