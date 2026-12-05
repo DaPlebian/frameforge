@@ -120,7 +120,7 @@ function App() {
     }, [projectList, taskList]);
 
     // calculates the number of active projects
-    const activeProjects = projectList.filter((project) => project.status === "In Progress").length;
+    const activeProjects = projectList.filter((project) => project.status === "Active").length;
 
     // calculates the number of completed tasks
     const completedTasks = countTasksByStatus(taskList, "Completed");

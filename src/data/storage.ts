@@ -34,7 +34,7 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
 // describes the projects and tasks the rest of the app works with
 export interface FrameForgeData {
@@ -86,6 +86,21 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
 
             return upgradedTask;
         }),
+    }),
+
+    // version 2 -> 3: renames the "In Progress" project status to "Active"
+    2: (data) => ({
+        version: 3,
+        projects: data.projects.map((project) => {
+            const upgradedProject = { ...(project as SavedRecord) };
+
+            if (upgradedProject.status === "In Progress") {
+                upgradedProject.status = "Active";
+            }
+
+            return upgradedProject;
+        }),
+        tasks: data.tasks,
     }),
 };
 

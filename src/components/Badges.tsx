@@ -21,11 +21,19 @@ import type { ProjectStatus, TaskPriority, TaskStatus } from "../data/projects";
     TypeScript reports an error, so no status can be forgotten.
 */
 const statusStyles: Record<ProjectStatus | TaskStatus, string> = {
+    // project statuses
     Planning: "bg-slate-500/10 text-slate-400",
+    Active: "bg-blue-500/10 text-blue-400",
+    "On Hold": "bg-yellow-500/10 text-yellow-400",
+    Archived: "bg-white/5 text-slate-500",
+
+    // task statuses
     "Not Started": "bg-slate-500/10 text-slate-400",
     "In Progress": "bg-blue-500/10 text-blue-400",
     "Under Review": "bg-violet-500/10 text-violet-400",
     "Revision Required": "bg-orange-500/10 text-orange-400",
+
+    // shared by projects and tasks
     Completed: "bg-green-500/10 text-green-400",
 };
 

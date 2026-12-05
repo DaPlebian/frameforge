@@ -16,8 +16,11 @@
     projects and tasks will come from a database instead.
 */
 
-// defines the possible statuses a project can have
-export type ProjectStatus = "In Progress" | "Planning" | "Completed";
+// lists every possible project status, in the order a project usually moves through them
+export const PROJECT_STATUSES = ["Planning", "Active", "On Hold", "Completed", "Archived"] as const;
+
+// defines the possible project statuses using the list above
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 // lists every possible task status, in workflow order
 export const TASK_STATUSES = [
@@ -66,7 +69,7 @@ export const sampleProjects: Project[] = [
         name: "Animated Short Film",
         description: "A stylized 3D animated short film.",
         category: "Animation",
-        status: "In Progress",
+        status: "Active",
         deadline: "2026-12-18",
     },
 
@@ -75,7 +78,7 @@ export const sampleProjects: Project[] = [
         name: "Indie Game Prototype",
         description: "Developing a playable game prototype.",
         category: "Game Development",
-        status: "In Progress",
+        status: "Active",
         deadline: "2027-01-12",
     },
 
@@ -84,7 +87,7 @@ export const sampleProjects: Project[] = [
         name: "Environment Design",
         description: "Creating a collection of 3D environments.",
         category: "3D Art",
-        status: "In Progress",
+        status: "Active",
         deadline: "2026-12-10",
     },
 

@@ -5,7 +5,7 @@
     Provides a form for creating and editing FrameForge projects.
 
     Responsibilities:
-    - Collect project information from the user.
+    - Collect project information from the user, including its status.
     - Pre-fill the form when an existing project is being edited.
     - Validate required form fields.
     - Send the completed project information back to App.tsx.
@@ -17,8 +17,8 @@
 // imports React's FormEvent type and useState hook
 import { useState, type FormEvent } from "react";
 
-// imports the Project interface from the project data file
-import type { Project } from "../data/projects";
+// imports the Project interface, the ProjectStatus type, and the list of project statuses
+import { PROJECT_STATUSES, type Project, type ProjectStatus } from "../data/projects";
 
 // defines the information this component receives from App.tsx
 interface ProjectModalProps {
@@ -42,6 +42,8 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     // stores the deadline in "YYYY-MM-DD" format, which the date input uses directly
     const [deadline, setDeadline] = useState(editingProject?.deadline ?? "");
 
+    const [status, setStatus] = useState<ProjectStatus>(editingProject?.status ?? "Planning");
+
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         // prevents the browser from refreshing the page
@@ -52,10 +54,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
             name: name.trim(),
             description: description.trim(),
             category,
-
-            // preserves existing status when editing
-            status: editingProject?.status ?? "Planning",
-
+            status,
             deadline: deadline,
         });
     }
@@ -145,6 +144,23 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                         <option value="3D Art">3D Art</option>
                         <option value="Web Design">Web Design</option>
                         <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                {/* Project Status */}
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">Status</label>
+
+                    <select
+                        value={status}
+                        onChange={(event) => setStatus(event.target.value as ProjectStatus)}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                    >
+                        {PROJECT_STATUSES.map((projectStatus) => (
+                            <option key={projectStatus} value={projectStatus}>
+                                {projectStatus}
+                            </option>
+                        ))}
                     </select>
                 </div>
 
