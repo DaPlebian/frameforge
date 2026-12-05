@@ -48,7 +48,7 @@ interface ProjectDetailsProps {
 // defines the ProjectDetails component
 function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: ProjectDetailsProps) {
     // stores the ID of the task currently being viewed
-    const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
     // retrieves the selected task from this project's current tasks
     // only the ID is stored, so the details page always shows the latest version of the task

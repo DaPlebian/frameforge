@@ -13,8 +13,6 @@
 
     How It Works:
     - The project dropdown uses 'projects.map' to generate one option per project.
-    - 'Number(event.target.value)' converts the selected project ID back into a
-      number, keeping it compatible with the 'Task' interface.
     - New tasks start with 'Medium' priority and 'Not Started' status.
 
     This component does not directly modify the task list.
@@ -52,7 +50,7 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
     const [description, setDescription] = useState(initialTask?.description ?? "");
 
-    const [projectId, setProjectId] = useState(initialTask?.projectId ?? projects[0]?.id ?? 0);
+    const [projectId, setProjectId] = useState(initialTask?.projectId ?? projects[0]?.id ?? "");
 
     const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
@@ -163,13 +161,13 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
                     <select
                         value={projectId}
-                        onChange={(event) => setProjectId(Number(event.target.value))}
+                        onChange={(event) => setProjectId(event.target.value)}
                         required
                         disabled={projects.length === 0}
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
                     >
                         {projects.length === 0 ? (
-                            <option value={0}>No projects available</option>
+                            <option value="">No projects available</option>
                         ) : (
                             projects.map((project) => (
                                 <option key={project.id} value={project.id}>

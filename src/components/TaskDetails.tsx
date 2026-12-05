@@ -148,7 +148,10 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
 
                         <div className="space-y-1">
                             <p className="text-xs text-slate-500">Task ID</p>
-                            <p className="text-sm text-slate-200">#{task.id}</p>
+                            {/* shows the first 8 characters of the ID, which is enough to tell tasks apart */}
+                            <p className="font-mono text-sm uppercase text-slate-200">
+                                #{task.id.slice(0, 8)}
+                            </p>
                         </div>
                     </div>
 

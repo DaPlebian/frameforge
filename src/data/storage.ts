@@ -34,7 +34,7 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 5;
 
 // describes the projects and tasks the rest of the app works with
 export interface FrameForgeData {
@@ -122,6 +122,36 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
             return upgradedTask;
         }),
     }),
+
+    // version 4 -> 5: replaces number IDs with UUIDs and keeps every task linked to its project
+    4: (data) => {
+        // remembers which new ID replaced each old project ID
+        const newProjectIds = new Map<unknown, string>();
+
+        // gives every project a new ID, recording the change
+        const projects = data.projects.map((project) => {
+            const upgradedProject = { ...(project as SavedRecord) };
+            const newId = crypto.randomUUID();
+
+            newProjectIds.set(upgradedProject.id, newId);
+            upgradedProject.id = newId;
+
+            return upgradedProject;
+        });
+
+        // gives every task a new ID and points it to its project's new ID
+        const tasks = data.tasks = data.tasks.map((task) => {
+            const upgradedTask = { ...(task as SavedRecord) };
+
+            upgradedTask.id = crypto.randomUUID();
+            upgradedTask.projectId = 
+                newProjectIds.get(upgradedTask.projectId) ?? String(upgradedTask.projectId);
+
+            return upgradedTask;
+        });
+
+        return { version: 5, projects, tasks };
+    },
 };
 
 // upgrades saved data one version at a time until it reaches the current version

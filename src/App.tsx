@@ -75,7 +75,7 @@ function App() {
     const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
 
     // stores the ID of the project currently being viewed
-    const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
     // retrieves the currently selected project using its ID
     // only the ID is stored, so the details page always shows the latest version of the project
@@ -182,7 +182,7 @@ function App() {
         const matchesPriority = priorityFilter === "All" || task.priority === priorityFilter;
 
         // checks whether the task belongs to the selected project
-        const matchesProject = projectFilter === "All" || String(task.projectId) === projectFilter;
+        const matchesProject = projectFilter === "All" || task.projectId === projectFilter;
 
         // only displays tasks that match every active filter
         return matchesSearch && matchesStatus && matchesPriority && matchesProject;
@@ -208,7 +208,7 @@ function App() {
             // creates a new project with a unique ID
             const newProject: Project = {
                 ...projectData,
-                id: Date.now(),
+                id: crypto.randomUUID(),
             };
 
             // adds the new project to the existing list
@@ -234,7 +234,7 @@ function App() {
             // creates a new task with a unique ID
             const newTask: Task = {
                 ...taskData,
-                id: Date.now(),
+                id: crypto.randomUUID(),
             };
 
             // adds the new task to the existing task list
@@ -639,7 +639,7 @@ function App() {
                                     <option value="All">All Projects</option>
 
                                     {projectList.map((project) => (
-                                        <option key={project.id} value={String(project.id)}>
+                                        <option key={project.id} value={project.id}>
                                             {project.name}
                                         </option>
                                     ))}

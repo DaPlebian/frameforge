@@ -42,7 +42,8 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 // describes the information that every project must contain
 export interface Project {
-    id: number;
+    // unique identifier (UUID)
+    id: string;
     name: string;
     description: string;
     category: string;
@@ -57,10 +58,14 @@ export interface Project {
 
 // describes the informatoin that every task must contain
 export interface Task {
-    id: number;
+    // unique identifier (UUID)
+    id: string;
     title: string;
     description: string;
-    projectId: number;
+
+    // the ID of the project this task belongs to
+    projectId: string;
+
     priority: TaskPriority;
     status: TaskStatus;
 
@@ -71,10 +76,18 @@ export interface Task {
     dueDate: string;
 }
 
+// creates the sample project IDs first, so the sample tasks can refer to them
+const sampleProjectIds = {
+    shortFilm: crypto.randomUUID(),
+    gamePrototype: crypto.randomUUID(),
+    environments: crypto.randomUUID(),
+    portfolio: crypto.randomUUID(),
+};
+
 // sample projects loaded when no saved projects exist
 export const sampleProjects: Project[] = [
     {
-        id: 1,
+        id: sampleProjectIds.shortFilm,
         name: "Animated Short Film",
         description: "A stylized 3D animated short film.",
         category: "Animation",
@@ -84,7 +97,7 @@ export const sampleProjects: Project[] = [
     },
 
     {
-        id: 2,
+        id: sampleProjectIds.gamePrototype,
         name: "Indie Game Prototype",
         description: "Developing a playable game prototype.",
         category: "Game Development",
@@ -94,7 +107,7 @@ export const sampleProjects: Project[] = [
     },
 
     {
-        id: 3,
+        id: sampleProjectIds.environments,
         name: "Environment Design",
         description: "Creating a collection of 3D environments.",
         category: "3D Art",
@@ -104,7 +117,7 @@ export const sampleProjects: Project[] = [
     },
 
     {
-        id: 4,
+        id: sampleProjectIds.portfolio,
         name: "Portfolio Website",
         description: "Planning a personal creative portfolio.",
         category: "Web Design",
@@ -117,10 +130,10 @@ export const sampleProjects: Project[] = [
 // sample tasks loaded when no saved tasks exist
 export const sampleTasks: Task[] = [
         {
-        id: 1,
+        id: crypto.randomUUID(),
         title: "Finish character modeling",
         description: "Complete the high-poly model of the main character and prepare it for retopology.",
-        projectId: 1,
+        projectId: sampleProjectIds.shortFilm,
         priority: "High",
         status: "In Progress",
         startDate: "2026-11-20",
@@ -128,10 +141,10 @@ export const sampleTasks: Task[] = [
     },
 
     {
-        id: 2,
+        id: crypto.randomUUID(),
         title: "Create player movement system",
         description: "Implement walking, running, and jumping with responsive controls.",
-        projectId: 2,
+        projectId: sampleProjectIds.shortFilm,
         priority: "High",
         status: "Not Started",
         startDate: "2026-11-30",
@@ -139,10 +152,10 @@ export const sampleTasks: Task[] = [
     },
 
     {
-        id: 3,
+        id: crypto.randomUUID(),
         title: "Finalize environment lighting",
         description: "Balance the key, fill, and ambient lights across all three environments.",
-        projectId: 3,
+        projectId: sampleProjectIds.shortFilm,
         priority: "Medium",
         status: "In Progress",
         startDate: "2026-11-25",
@@ -150,10 +163,10 @@ export const sampleTasks: Task[] = [
     },
 
     {
-        id: 4,
+        id: crypto.randomUUID(),
         title: "Research website layouts",
         description: "Collect reference portfolios and note layouts that suit a creative showcase.",
-        projectId: 4,
+        projectId: sampleProjectIds.shortFilm,
         priority: "Low",
         status: "Completed",
         startDate: "2026-11-21",
