@@ -16,24 +16,36 @@
 import {
     ArrowLeft,
     CalendarDays,
-    Circle,
     CheckCircle2,
+    Circle,
     Clock3,
+    Eye,
     Flag,
     FolderKanban,
     Hash,
     Pencil,
+    RotateCcw,
     Trash2,
+    type LucideIcon,
 } from "lucide-react";
 
 // imports the Project and Task types
-import type { Project, Task } from "../data/projects";
+import type { Project, Task, TaskStatus } from "../data/projects";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
 // imports the shared status and priority badges
 import { PriorityBadge, StatusBadge } from "./Badges";
+
+// maps every task status to the icon shown beside it
+const statusIcons: Record<TaskStatus, LucideIcon> = {
+    "Not Started": Circle,
+    "In Progress": Clock3,
+    "Under Review": Eye,
+    "Revision Required": RotateCcw,
+    Completed: CheckCircle2,
+};
 
 // defines the information this component receives from ProjectDetails.tsx
 interface TaskDetailsProps {
@@ -49,7 +61,10 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
-        return (
+    // selects the icon that matches the task's status
+    const StatusIcon = statusIcons[task.status];
+
+    return (
         // main container for the task details page
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
             {/* PAGE HEADER: Navigation and Task Information */}
@@ -136,13 +151,7 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
 
                     {/* Task Status */}
                     <div className="flex items-start gap-3">
-                        {task.status === "Completed" ? (
-                            <CheckCircle2 size={18} className="mt-0.5 text-slate-500" />
-                        ) : task.status === "In Progress" ? (
-                            <Clock3 size={18} className="mt-0.5 text-slate-500" />
-                        ) : (
-                            <Circle size={18} className="mt-0.5 text-slate-500" />
-                        )}
+                        <StatusIcon size={18} className="mt-0.5 text-slate-500" />
 
                         <div className="space-y-1">
                             <p className="text-xs text-slate-500">Status</p>

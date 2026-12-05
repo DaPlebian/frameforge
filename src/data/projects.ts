@@ -19,11 +19,23 @@
 // defines the possible statuses a project can have
 export type ProjectStatus = "In Progress" | "Planning" | "Completed";
 
-// describes the information that every task must contain
-export type TaskStatus = "To Do" | "In Progress" | "Completed";
+// lists every possible task status, in workflow order
+export const TASK_STATUSES = [
+    "Not Started",
+    "In Progress",
+    "Under Review",
+    "Revision Required",
+    "Completed",
+] as const;
 
-// defines the possible task priorities
-export type TaskPriority = "Low" | "Medium" | "High";
+// defines the possible task statuses using the list above
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+// lists every possible task priority, from lowest to highest
+export const TASK_PRIORITIES = ["Low", "Medium", "High"] as const;
+
+// defines the possible task priorities using the list above
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 // describes the information that every project must contain
 export interface Project {
@@ -102,7 +114,7 @@ export const sampleTasks: Task[] = [
         title: "Create player movement system",
         projectId: 2,
         priority: "High",
-        status: "To Do",
+        status: "Not Started",
         dueDate: "2026-12-05",
     },
 

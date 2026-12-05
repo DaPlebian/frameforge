@@ -49,7 +49,7 @@ interface ProjectDetailsProps {
 function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: ProjectDetailsProps) {
     // stores the ID of the task currently being viewed
     const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-    
+
     // retrieves the selected task from this project's current tasks
     // only the ID is stored, so the details page always shows the latest version of the task
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
@@ -103,7 +103,6 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
 
             {/* PROJECT OVERVIEW: Statistics and Progress */}
             <section className="grid grid-cols-3 gap-5">
-
                 {/* Total Task Statistic */}
                 <StatCard
                     title="Total Tasks"
@@ -173,9 +172,8 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
                         <button
                             key={task.id}
                             onClick={() => setSelectedTaskId(task.id)}
-                            className="group grid w-full grid-cols-[1fr_100px_120px] items-center gap-5 border-b border-white/5 px-6 py-5 text-left transition last:border-0 hover:bg-white/5"
+                            className="group grid w-full grid-cols-[1fr_100px_150px] items-center gap-5 border-b border-white/5 px-6 py-5 text-left transition last:border-0 hover:bg-white/5"
                         >
-
                             {/* Task Information */}
                             <div className="flex items-center gap-3">
                                 {task.status === "Completed" ? (

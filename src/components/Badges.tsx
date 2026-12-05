@@ -22,8 +22,10 @@ import type { ProjectStatus, TaskPriority, TaskStatus } from "../data/projects";
 */
 const statusStyles: Record<ProjectStatus | TaskStatus, string> = {
     Planning: "bg-slate-500/10 text-slate-400",
-    "To Do": "bg-slate-500/10 text-slate-400",
+    "Not Started": "bg-slate-500/10 text-slate-400",
     "In Progress": "bg-blue-500/10 text-blue-400",
+    "Under Review": "bg-violet-500/10 text-violet-400",
+    "Revision Required": "bg-orange-500/10 text-orange-400",
     Completed: "bg-green-500/10 text-green-400",
 };
 
@@ -56,7 +58,7 @@ interface StatusBadgeProps {
 export function StatusBadge({ status, className = "" }: StatusBadgeProps) {
     return (
         <span
-            className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium ${statusStyles[status]} ${className}`}
+            className={`inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${statusStyles[status]} ${className}`}
         >
             {status}
         </span>

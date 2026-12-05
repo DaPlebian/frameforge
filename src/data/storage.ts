@@ -34,7 +34,7 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
 
 // describes the projects and tasks the rest of the app works with
 export interface FrameForgeData {
@@ -50,7 +50,7 @@ export interface FrameForgeData {
 interface SavedData {
     version: number;
     projects: unknown[];
-    tasks:unknown[];
+    tasks: unknown[];
 }
 
 // a saved project or task whose fields can be read and changed during an upgrade
@@ -71,6 +71,21 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
             return upgradedProject;
         }),
         tasks: data.tasks,
+    }),
+
+    // version 1 -> 2: renames the "To Do" task status to "Not Started"
+    1: (data) => ({
+        version: 2,
+        projects: data.projects,
+        tasks: data.tasks.map((task) => {
+            const upgradedTask = { ...(task as SavedRecord) };
+
+            if (upgradedTask.status === "To Do") {
+                upgradedTask.status = "Not Started";
+            }
+
+            return upgradedTask;
+        }),
     }),
 };
 
@@ -137,7 +152,10 @@ export function loadData(): FrameForgeData {
             localStorage.setItem(BACKUP_KEY, unreadable);
         }
 
-        console.error("FrameForge could not read its saved data. Loading the sample data instead.", error);
+        console.error(
+            "FrameForge could not read its saved data. Loading the sample data instead.",
+            error,
+        );
     }
 
     return { projects: sampleProjects, tasks: sampleTasks };

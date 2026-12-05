@@ -15,7 +15,7 @@
     - The project dropdown uses 'projects.map' to generate one option per project.
     - 'Number(event.target.value)' converts the selected project ID back into a
       number, keeping it compatible with the 'Task' interface.
-    - New tasks start with 'Medium' priority and 'To Do' status.
+    - New tasks start with 'Medium' priority and 'Not Started' status.
 
     This component does not directly modify the task list.
     App.tsx is responsible for adding or updating the task.
@@ -24,8 +24,8 @@
 // imports React's FormEvent type and useState hook
 import { useState, type FormEvent } from "react";
 
-// imports the Task and Project interfaces
-import type { Task, Project } from "../data/projects";
+// imports the Task and Project interfaces and the lists of statuses and priorities
+import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "../data/projects";
 
 // defines the information this component receives from App.tsx
 interface TaskModalProps {
@@ -51,7 +51,7 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
     const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
-    const [status, setStatus] = useState<Task["status"]>(initialTask?.status ?? "To Do");
+    const [status, setStatus] = useState<Task["status"]>(initialTask?.status ?? "Not Started");
 
     // stores the due date in "YYYY-MM-DD" format, which the date input uses directly
     const [dueDate, setDueDate] = useState(initialTask?.dueDate ?? "");
@@ -95,8 +95,8 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
                         <p className="mt-1 text-sm text-slate-400">
                             {initialTask
-                            ? "Update your task information."
-                            : "Add a task to one of your creative projects."}
+                                ? "Update your task information."
+                                : "Add a task to one of your creative projects."}
                         </p>
                     </div>
 
@@ -168,9 +168,11 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                         onChange={(event) => setPriority(event.target.value as Task["priority"])}
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     >
-                        <option value="Low">Low</option>
-                        <option value="Medium">Medium</option>
-                        <option value="High">High</option>
+                        {TASK_PRIORITIES.map((priority) => (
+                            <option key={priority} value={priority}>
+                                {priority}
+                            </option>
+                        ))}
                     </select>
                 </div>
 
@@ -183,9 +185,11 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                         onChange={(event) => setStatus(event.target.value as Task["status"])}
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
                     >
-                        <option value="To Do">To Do</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
+                        {TASK_STATUSES.map((status) => (
+                            <option key={status} value={status}>
+                                {status}
+                            </option>
+                        ))}
                     </select>
                 </div>
 

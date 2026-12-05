@@ -33,8 +33,8 @@ import {
     TriangleAlert,
 } from "lucide-react";
 
-// imports the sample data and the Project and Task types
-import type { Project, Task } from "./data/projects";
+// imports the Project and Task types and the lists of task statuses and priorities
+import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "./data/projects";
 
 // imports the functions that load and save FrameForge's data
 import { loadData, saveData } from "./data/storage";
@@ -71,8 +71,8 @@ const savedData = loadData();
 
 // main application component
 function App() {
-   // stores and manages the current list of projects, starting with the saved data
-   const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
+    // stores and manages the current list of projects, starting with the saved data
+    const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
 
     // stores the ID of the project currently being viewed
     const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
@@ -400,9 +400,7 @@ function App() {
                         {/* Welcome Message and Page Introduction */}
                         <section className="flex items-center justify-between">
                             <div>
-                                <p className="mb-2 text-sm text-violet-400">
-                                    {todayHeading}
-                                </p>
+                                <p className="mb-2 text-sm text-violet-400">{todayHeading}</p>
 
                                 <h2 className="text-3xl font-bold tracking-tight">Welcome back!</h2>
 
@@ -606,9 +604,12 @@ function App() {
                                     className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
                                 >
                                     <option value="All">All Statuses</option>
-                                    <option value="To Do">To Do</option>
-                                    <option value="In Progress">In Progress</option>
-                                    <option value="Completed">Completed</option>
+
+                                    {TASK_STATUSES.map((status) => (
+                                        <option key={status} value={status}>
+                                            {status}
+                                        </option>
+                                    ))}
                                 </select>
 
                                 {/* Priority Filter */}
@@ -618,9 +619,12 @@ function App() {
                                     className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
                                 >
                                     <option value="All">All Priorities</option>
-                                    <option value="Low">Low Priority</option>
-                                    <option value="Medium">Medium Priority</option>
-                                    <option value="High">High Priority</option>
+
+                                    {TASK_PRIORITIES.map((priority) => (
+                                        <option key={priority} value={priority}>
+                                            {priority} Priority
+                                        </option>
+                                    ))}
                                 </select>
 
                                 {/* Project Filter */}
@@ -642,7 +646,7 @@ function App() {
                             {/* Task List Container */}
                             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                                 {/* Task Heading */}
-                                <div className="grid grid-cols-[2fr_1.5fr_1fr_280px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <div className="grid grid-cols-[2fr_1.5fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                                     <span className="pl-[30px] text-left">Task</span>
                                     <span>Project</span>
                                     <span>Priority</span>
@@ -684,7 +688,7 @@ function App() {
                                         <PriorityBadge priority={task.priority} />
 
                                         {/* Task Status and Actions */}
-                                        <div className="grid grid-cols-[140px_auto_auto] items-center gap-4">
+                                        <div className="grid grid-cols-[150px_auto_auto] items-center gap-4">
                                             {/* Task Status Badge */}
                                             <StatusBadge status={task.status} className="w-full" />
 
@@ -758,19 +762,19 @@ function App() {
                     confirmLabel="Delete Project"
                     onConfirm={handleDeleteProject}
                     onCancel={() => setDeletingProject(null)}
-                />    
+                />
             )}
 
             {/* Delete Task Confirmation Dialog */}
-                {deletingTask && (
-                    <ConfirmDialog
-                        title="Delete Task?"
-                        itemName={deletingTask.title}
-                        confirmLabel="Delete Task"
-                        onConfirm={handleDeleteTask}
-                        onCancel={() => setDeletingTask(null)}
-                    />
-                )} 
+            {deletingTask && (
+                <ConfirmDialog
+                    title="Delete Task?"
+                    itemName={deletingTask.title}
+                    confirmLabel="Delete Task"
+                    onConfirm={handleDeleteTask}
+                    onCancel={() => setDeletingTask(null)}
+                />
+            )}
         </div>
     );
 }
