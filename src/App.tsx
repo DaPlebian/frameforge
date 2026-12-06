@@ -45,6 +45,10 @@ import Tasks from "./pages/Tasks";
 // imports the project details page
 import ProjectDetails from "./pages/ProjectDetails";
 
+// imports the project tab pages
+import ProjectOverview from "./pages/ProjectOverview";
+import ProjectPipeline from "./pages/ProjectPipeline";
+
 // imports the task details page
 import TaskDetails from "./pages/TaskDetails";
 
@@ -111,10 +115,10 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // automatically saves all data whenever the projects or tasks change
+    // automatically saves all data whenever the projects, stages, or tasks change
     useEffect(() => {
         saveData({ projects: projectList, stages: stageList, tasks: taskList });
-    }, [projectList, taskList]);
+    }, [projectList, stageList, taskList]);
 
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
@@ -285,11 +289,23 @@ function App() {
                         }
                     />
 
-                    {/* Project Details */}
+                    {/* Project Details: a layout whose tabs are the routes nested inside it */}
                     <Route
                         path="/projects/:projectId"
-                        element={<ProjectDetails projects={projectList} tasks={taskList} />}
-                    />
+                        element={
+                            <ProjectDetails
+                                projects={projectList}
+                                stages={stageList}
+                                tasks={taskList}
+                            />
+                        }
+                    >
+                        {/* Overview Tab (/projects/:projectId) */}
+                        <Route index element={<ProjectOverview />} />
+
+                        {/* Pipeline Tab (/projects/:projectId/pipeline) */}
+                        <Route path="pipeline" element={<ProjectPipeline />} />
+                    </Route>
 
                     {/* Task Details */}
                     <Route
