@@ -36,6 +36,9 @@ import Dashboard from "./pages/Dashboard";
 // imports the projects page
 import Projects from "./pages/Projects";
 
+// imports the tasks page
+import Tasks from "./pages/Tasks";
+
 // imports the project details page
 import ProjectDetails from "./pages/ProjectDetails";
 
@@ -111,6 +114,16 @@ function App() {
     useEffect(() => {
         window.scrollTo(0, 0);
     }, [location.pathname]);
+
+    // updates the search text and opens the tasks page, where the results are shown
+    // clearing the search does not change the page
+    function handleSearchChange(search: string) {
+        setTaskSearch(search);
+
+        if (search && location.pathname !== "/tasks") {
+            navigate("/tasks");
+        }
+    }
 
     // opens the project modal to create a new project
     function handleNewProject() {
@@ -238,7 +251,7 @@ function App() {
             {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
             <main className="ml-64 min-h-screen">
                 {/* TOP BAR: Search, Notifications, and Profile Controls */}
-                <Header search={taskSearch} onSearchChange={setTaskSearch} />
+                <Header search={taskSearch} onSearchChange={handleSearchChange} />
 
                 {/* MAIN PAGE CONTENT: Displays the page that matches the current address */}
                 <Routes>
@@ -249,13 +262,9 @@ function App() {
                             <Dashboard
                                 projects={projectList}
                                 tasks={taskList}
-                                search={taskSearch}
                                 onNewProject={handleNewProject}
                                 onEditProject={handleEditProject}
                                 onDeleteProject={(project) => setDeletingProject(project)}
-                                onNewTask={handleNewTask}
-                                onEditTask={handleEditTask}
-                                onDeleteTask={(task) => setDeletingTask(task)}
                             />
                         }
                     />
@@ -293,14 +302,17 @@ function App() {
                         }
                     />
 
-                    {/* My Tasks (placeholder until Phase 9.5) */}
+                    {/* My Tasks */}
                     <Route
                         path="/tasks"
                         element={
-                            <ComingSoon
-                                title="My Tasks"
-                                message="Every task across all projects, with search and filters."
-                                phase="9.5"
+                            <Tasks
+                                projects={projectList}
+                                tasks={taskList}
+                                search={taskSearch}
+                                onNewTask={handleNewTask}
+                                onEditTask={handleEditTask}
+                                onDeleteTask={(task) => setDeletingTask(task)}
                             />
                         }
                     />

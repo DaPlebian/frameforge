@@ -7,12 +7,9 @@
     Responsibilities:
     - Calculate and display workspace statistics.
     - Display project cards and their progress.
-    - Display the nearest upcoming deadlines.
-    - Display, search, and filter the task list.
+    - Display the newest projects and the nearest upcoming deadlines.
+    - Link to the full projects and tasks pages.
 */
-
-// imports React's useState hook for storing the task filters
-import { useState } from "react";
 
 // imports the link component for moving between pages
 import { Link } from "react-router";
@@ -22,7 +19,6 @@ import {
     ArrowUpRight,
     CalendarDays,
     CheckCircle2,
-    Circle,
     Clock3,
     FolderKanban,
     ListTodo,
@@ -30,8 +26,8 @@ import {
     TriangleAlert,
 } from "lucide-react";
 
-// imports the Project and Task types and the lists of task statuses and priorities
-import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "../data/projects";
+// imports the Project and Task types
+import type { Project, Task } from "../data/projects";
 
 // imports the date helper functions
 import { addDays, formatDate, getTodayISO } from "../utils/dates";
@@ -42,8 +38,8 @@ import { countTasksByStatus, getTaskProjectName } from "../utils/tasks";
 // imports the shared statistic card
 import StatCard from "../components/StatCard";
 
-// imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "../components/Badges";
+// imports the shared priority badge
+import { PriorityBadge } from "../components/Badges";
 
 // imports the project card
 import ProjectCard from "../components/ProjectCard";
@@ -52,33 +48,15 @@ import ProjectCard from "../components/ProjectCard";
 interface DashboardProps {
     projects: Project[];
     tasks: Task[];
-    search: string;
     onNewProject: () => void;
     onEditProject: (project: Project) => void;
     onDeleteProject: (project: Project) => void;
-    onNewTask: () => void;
-    onEditTask: (task: Task) => void;
-    onDeleteTask: (task: Task) => void;
 }
 
 // defines the Dashboard component
-function Dashboard({
-    projects,
-    tasks,
-    search,
-    onNewProject,
-    onEditProject,
-    onDeleteProject,
-    onNewTask,
-    onEditTask,
-    onDeleteTask,
-}: DashboardProps) {
-    // stores the currently selected task filters
-    const [statusFilter, setStatusFilter] = useState("All");
-    const [priorityFilter, setPriorityFilter] = useState("All");
-    const [projectFilter, setProjectFilter] = useState("All");
+function Dashboard({ projects, tasks, onNewProject, onEditProject, onDeleteProject }: DashboardProps) {
 
-        // calculates the number of active projects
+    // calculates the number of active projects
     const activeProjects = projects.filter((project) => project.status === "Active").length;
 
     // selects the 4 newest projects that are not archived, newest first
@@ -123,27 +101,6 @@ function Dashboard({
     const sortedUpcomingTasks = [...upcomingTasks].sort((taskA, taskB) =>
         taskA.dueDate.localeCompare(taskB.dueDate),
     );
-
-    // filters tasks based on the search text and the selected filters
-    const filteredTasks = tasks.filter((task) => {
-        // checks whether the task's title or description matches the search text
-        const searchText = search.toLowerCase();
-        const matchesSearch =
-            task.title.toLowerCase().includes(searchText) ||
-            task.description.toLowerCase().includes(searchText);
-
-        // checks whether the task matches the selected status
-        const matchesStatus = statusFilter === "All" || task.status === statusFilter;
-
-        // checks whether the task matches the selected priority
-        const matchesPriority = priorityFilter === "All" || task.priority === priorityFilter;
-
-        // checks whether the task belongs to the selected project
-        const matchesProject = projectFilter === "All" || task.projectId === projectFilter;
-
-        // only displays tasks that match every active filter
-        return matchesSearch && matchesStatus && matchesPriority && matchesProject;
-    });
 
     return (
         // main container for the dashboard page
@@ -268,26 +225,37 @@ function Dashboard({
 
             {/* UPCOMING DEADLINES: Displays Tasks Approaching Their Due Dates */}
             <section>
-                {/* Section Heading */}
-                <div className="mb-5">
-                    <h3 className="text-xl font-semibold">Upcoming Deadlines</h3>
+                {/* Section Heading and Link to All Tasks */}
+                <div className="mb-5 flex items-center justify-between">
+                    <div>
+                        <h3 className="text-xl font-semibold">Upcoming Deadlines</h3>
 
-                    <p className="mt-1 text-sm text-slate-500">
-                        Keep an eye on the tasks that need your attention.
-                    </p>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Keep an eye on the tasks that need your attention.
+                        </p>
+                    </div>
+
+                    <Link
+                        to="/tasks"
+                        className="flex items-center gap-1 text-sm text-violet-400 transition hover:text-violet-300"
+                    >
+                        View all tasks
+                        <ArrowUpRight size={16} />
+                    </Link>
                 </div>
 
                 {/* Upcoming Deadlines Container */}
                 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* generates a row for each upcoming task, showing the 5 nearest deadlines */}
                     {sortedUpcomingTasks.slice(0, 5).map((task) => (
-                        <div
+                        <Link
                             key={task.id}
-                            className="flex items-center justify-between gap-5 border-b border-white/5 px-6 py-5 last:border-0"
+                            to={`/projects/${task.projectId}/tasks/${task.id}`}
+                            className="group flex items-center justify-between gap-5 border-b border-white/5 px-6 py-5 transition last:border-0 hover:bg-white/5"
                         >
                             {/* Task Information */}
                             <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-slate-200">
+                                <p className="truncate text-sm font-medium text-slate-200 transition group-hover:text-violet-300">
                                     {task.title}
                                 </p>
 
@@ -306,156 +274,13 @@ function Dashboard({
                                 <CalendarDays size={15} />
                                 Due {formatDate(task.dueDate)}
                             </div>
-                        </div>
+                        </Link>
                     ))}
 
                     {/* displays a message when there are no upcoming deadlines */}
                     {sortedUpcomingTasks.length === 0 && (
                         <div className="px-6 py-10 text-center text-sm text-slate-500">
                             No upcoming deadlines. You're all caught up!
-                        </div>
-                    )}
-                </div>
-            </section>
-
-            {/* TASK SECTION: Displays Simplified Task Overview */}
-            <section>
-                {/* Task Section Heading and Actions */}
-                <div className="mb-5 flex items-center justify-between">
-                    {/* Task Section Introduction */}
-                    <div>
-                        <h3 className="text-xl font-semibold">Task Overview</h3>
-                        <p className="mt-1 text-sm text-slate-500">
-                            A look at your recent tasks and priorities.
-                        </p>
-                    </div>
-
-                    {/* New Task Button */}
-                    <button
-                        onClick={onNewTask}
-                        className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
-                    >
-                        <Plus size={18} />
-                        New Task
-                    </button>
-                </div>
-
-                {/* TASK FILTERS: Allows users to narrow down the displayed tasks */}
-                <div className="mb-4 flex flex-wrap gap-3">
-                    {/* Status Filter */}
-                    <select
-                        value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                    >
-                        <option value="All">All Statuses</option>
-
-                        {TASK_STATUSES.map((status) => (
-                            <option key={status} value={status}>
-                                {status}
-                            </option>
-                        ))}
-                    </select>
-
-                    {/* Priority Filter */}
-                    <select
-                        value={priorityFilter}
-                        onChange={(event) => setPriorityFilter(event.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                    >
-                        <option value="All">All Priorities</option>
-
-                        {TASK_PRIORITIES.map((priority) => (
-                            <option key={priority} value={priority}>
-                                {priority} Priority
-                            </option>
-                        ))}
-                    </select>
-
-                    {/* Project Filter */}
-                    <select
-                        value={projectFilter}
-                        onChange={(event) => setProjectFilter(event.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                    >
-                        <option value="All">All Projects</option>
-
-                        {projects.map((project) => (
-                            <option key={project.id} value={project.id}>
-                                {project.name}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Task List Container */}
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
-                    {/* Task Heading */}
-                    <div className="grid grid-cols-[2fr_1.5fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        <span className="pl-[30px] text-left">Task</span>
-                        <span>Project</span>
-                        <span>Priority</span>
-                        <span>Status</span>
-                    </div>
-
-                    {/* generates one row for every task that matches the current filters */}
-                    {filteredTasks.map((task) => (
-                        <div
-                            key={task.id}
-                            className="grid grid-cols-[2fr_1.5fr_1fr_310px] items-center border-b border-white/5 px-6 py-5 last:border-0"
-                        >
-                            {/* Task Name and Due Date */}
-                            <div className="flex items-center gap-3">
-                                {task.status === "Completed" ? (
-                                    <CheckCircle2 size={18} className="text-green-400" />
-                                ) : (
-                                    <Circle size={18} className="text-slate-500" />
-                                )}
-
-                                <div>
-                                    <p className="text-sm font-medium">{task.title}</p>
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Due {formatDate(task.dueDate)}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Associated Project */}
-                            <span className="text-sm text-slate-400">
-                                {getTaskProjectName(task, projects)}
-                            </span>
-
-                            {/* Task Priority Badge */}
-                            <PriorityBadge priority={task.priority} />
-
-                            {/* Task Status and Actions */}
-                            <div className="grid grid-cols-[150px_auto_auto] items-center gap-4">
-                                {/* Task Status Badge */}
-                                <StatusBadge status={task.status} className="w-full" />
-
-                                {/* Edit Task Button */}
-                                <button
-                                    onClick={() => onEditTask(task)}
-                                    className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
-                                >
-                                    Edit
-                                </button>
-
-                                {/* Delete Task Button */}
-                                <button
-                                    onClick={() => onDeleteTask(task)}
-                                    className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:border-red-500/50 hover:bg-red-500/10"
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-
-                    {/* displays a message when no tasks match the current filters */}
-                    {filteredTasks.length === 0 && (
-                        <div className="px-6 py-10 text-center text-sm text-slate-500">
-                            No tasks found. Try changing your search or filters.
                         </div>
                     )}
                 </div>

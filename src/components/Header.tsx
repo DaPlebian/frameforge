@@ -10,7 +10,7 @@
 */
 
 // imports icons from the Lucide React library
-import { Bell, Search } from "lucide-react";
+import { Bell, Search, X } from "lucide-react";
 
 // defines the information this component receives
 interface HeaderProps {
@@ -35,6 +35,17 @@ function Header({ search, onSearchChange }: HeaderProps) {
                     placeholder="Search tasks..."
                     className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
                 />
+
+                {/* Clear Search Button (only shows while there is search text) */}
+                {search && (
+                    <button
+                        onClick={() => onSearchChange("")}
+                        aria-label="Clear search"
+                        className="text-slate-500 transition hover:text-white"
+                    >
+                        <X size={16} />
+                    </button>
+                )}
             </div>
 
             {/* Header Controls */}
