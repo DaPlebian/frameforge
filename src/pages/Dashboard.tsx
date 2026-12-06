@@ -50,7 +50,6 @@ interface DashboardProps {
     projects: Project[];
     tasks: Task[];
     search: string;
-    onOpenProject: (project: Project) => void;
     onNewProject: () => void;
     onEditProject: (project: Project) => void;
     onDeleteProject: (project: Project) => void;
@@ -64,7 +63,6 @@ function Dashboard({
     projects,
     tasks,
     search,
-    onOpenProject,
     onNewProject,
     onEditProject,
     onDeleteProject,
@@ -241,7 +239,6 @@ function Dashboard({
                             key={project.id}
                             project={project}
                             tasks={tasks.filter((task) => task.projectId === project.id)}
-                            onOpen={() => onOpenProject(project)}
                             onEdit={() => onEditProject(project)}
                             onDelete={() => onDeleteProject(project)}
                         />

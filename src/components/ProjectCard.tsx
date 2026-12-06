@@ -7,13 +7,15 @@
     Properties:
     - project: The project being displayed.
     - tasks: The tasks that belong to this project.
-    - onOpen: Opens the project's details page.
     - onEdit: Opens the project modal to edit this project.
     - onDelete: Opens the delete confirmation dialog for this project.
 */
 
 // imports icons from the Lucide React library
 import { CalendarDays, Pencil, Trash2 } from "lucide-react";
+
+// imports the link component for moving between pages
+import { Link } from "react-router";
 
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";
@@ -31,13 +33,12 @@ import { StatusBadge } from "./Badges";
 interface ProjectCardProps {
     project: Project;
     tasks: Task[];
-    onOpen: () => void;
     onEdit: () => void;
     onDelete: () => void;
 }
 
 // defines the ProjectCard component
-function ProjectCard({ project, tasks, onOpen, onEdit, onDelete }: ProjectCardProps) {
+function ProjectCard({ project, tasks, onEdit, onDelete }: ProjectCardProps) {
     // calculates the percentage of this project's tasks that are completed
     const progress = getCompletionPercentage(tasks);
 
@@ -52,14 +53,14 @@ function ProjectCard({ project, tasks, onOpen, onEdit, onDelete }: ProjectCardPr
                 <StatusBadge status={project.status} className="shrink-0" />
             </div>
 
-            {/* Project Name and Description */}
-            <button onClick={onOpen} className="block w-full text-left">
+            {/* Project Name and Description: links to the project's details page */}
+            <Link to={`/projects/${project.id}`} className="block">
                 <h4 className="text-lg font-semibold transition hover:text-violet-300">
                     {project.name}
                 </h4>
 
                 <p className="mt-2 text-sm text-slate-500">{project.description}</p>
-            </button>
+            </Link>
 
             {/* Project Progress Information */}
             <div className="mt-7">

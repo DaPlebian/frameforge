@@ -5,21 +5,21 @@
     Displays the dedicated overview page for an individual project.
 
     Responsibilities:
-    - Display the selected project's information.
+    - Find the project whose ID is in the address and display its information.
     - Calculate and display project progress.
     - Display project task statistics.
     - Display tasks associated with the selected project.
     - Provide navigation back to the dashboard.
 */
 
-// imports React's useState hook for storing the selected task
-import { useState } from "react";
+// imports the router tools for links and reading the address
+import { Link, useParams } from "react-router";
 
 // imports icons from the Lucide React library
 import { ArrowLeft, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo } from "lucide-react";
 
-// imports the task details page
-import TaskDetails from "./TaskDetails";
+// imports the message shown when the project cannot be found
+import NotFound from "../components/NotFound";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
@@ -38,53 +38,47 @@ import type { Project, Task } from "../data/projects";
 
 // defines the information this component receives from App.tsx
 interface ProjectDetailsProps {
-    project: Project;
+    projects: Project[];
     tasks: Task[];
-    onBack: () => void;
-    onEditTask: (task: Task) => void;
-    onDeleteTask: (task: Task) => void;
 }
 
 // defines the ProjectDetails component
-function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: ProjectDetailsProps) {
-    // stores the ID of the task currently being viewed
-    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+function ProjectDetails({ projects, tasks: allTasks }: ProjectDetailsProps) {
+    // reads the project's ID from the address (e.g. /projects/3f2b8c1e-...)
+    const { projectId } = useParams();
 
-    // retrieves the selected task from this project's current tasks
-    // only the ID is stored, so the details page always shows the latest version of the task
-    const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
+    // finds the project and the tasks that belong to it
+    const project = projects.find((item) => item.id === projectId);
+    const tasks = allTasks.filter((task) => task.projectId === projectId);
+
+    // displays a message when no project has this ID
+    if (!project) {
+        return (
+            <NotFound
+                title="Project not found"
+                message="This project may have been deleted, or the link may be incorrect."
+            />
+        );
+    }
 
     // calculates the project's task statistics
     const completedTasks = countTasksByStatus(tasks, "Completed");
     const inProgressTasks = countTasksByStatus(tasks, "In Progress");
     const progress = getCompletionPercentage(tasks);
 
-    // displays the selected task's details page
-    if (selectedTask) {
-        return (
-            <TaskDetails
-                task={selectedTask}
-                project={project}
-                onBack={() => setSelectedTaskId(null)}
-                onEdit={() => onEditTask(selectedTask)}
-                onDelete={() => onDeleteTask(selectedTask)}
-            />
-        );
-    }
-
     return (
         // main container for the project details page
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
             {/* PAGE HEADER: Navigation and Project Information */}
             <section>
-                {/* Return to Dashboard Button */}
-                <button
-                    onClick={onBack}
-                    className="mb-6 flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+                {/* Return to Dashboard Link */}
+                <Link
+                    to="/"
+                    className="mb-6 flex w-fit items-center gap-2 text-sm text-slate-400 transition hover:text-white"
                 >
                     <ArrowLeft size={18} />
                     Back to Dashboard
-                </button>
+                </Link>
 
                 {/* Project Heading */}
                 <div className="flex items-start justify-between">
@@ -176,10 +170,10 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
                 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* generates a row for each project task */}
                     {tasks.map((task) => (
-                        <button
+                        <Link
                             key={task.id}
-                            onClick={() => setSelectedTaskId(task.id)}
-                            className="group grid w-full grid-cols-[1fr_100px_150px] items-center gap-5 border-b border-white/5 px-6 py-5 text-left transition last:border-0 hover:bg-white/5"
+                            to={`/projects/${project.id}/tasks/${task.id}`}
+                            className="group grid grid-cols-[1fr_100px_150px] items-center gap-5 border-b border-white/5 px-6 py-5 transition last:border-0 hover:bg-white/5"
                         >
                             {/* Task Information */}
                             <div className="flex items-center gap-3">
@@ -205,7 +199,7 @@ function ProjectDetails({ project, tasks, onBack, onEditTask, onDeleteTask }: Pr
 
                             {/* Task Status */}
                             <StatusBadge status={task.status} />
-                        </button>
+                        </Link>
                     ))}
 
                     {/* displays a message when the project has no tasks */}

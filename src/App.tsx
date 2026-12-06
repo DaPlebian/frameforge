@@ -8,12 +8,15 @@
     Responsibilities:
     - Store projects and tasks in React state and save them through the storage module.
     - Create, edit, and delete projects and tasks.
-    - Display the sidebar, the header, and the current page.
+    - Display the sidebar, the header, and the page that matches the current address.
     - Display the project and task modals and the delete confirmation dialogs.
 */
 
 // imports React's hooks for managing changing data
 import { useEffect, useState } from "react";
+
+// imports the router tools for choosing pages and reading the address
+import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
 // imports the Project and Task types
 import type { Project, Task } from "./data/projects";
@@ -32,6 +35,12 @@ import Dashboard from "./pages/Dashboard";
 
 // imports the project details page
 import ProjectDetails from "./pages/ProjectDetails";
+
+// imports the task details page
+import TaskDetails from "./pages/TaskDetails";
+
+// imports the message shown for unknown addresses
+import NotFound from "./components/NotFound";
 
 // imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
@@ -53,12 +62,18 @@ function App() {
     // stores and manages the current list of tasks, starting with the saved data
     const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
 
-    // stores the ID of the project currently being viewed
-    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+    // provides a function for moving to a different page
+    const navigate = useNavigate();
 
-    // retrieves the currently selected project using its ID
-    // only the ID is stored, so the details page always shows the latest version of the project
-    const selectedProject = projectList.find((project) => project.id === selectedProjectId) ?? null;
+    // provides the current address
+    const location = useLocation();
+
+    // reads the project ID from the address when a project page or one of its task pages is open
+    // 'end: false' also matches addresses that continue after the project ID
+    const projectMatch = useMatch({ path: "/projects/:projectId", end: false });
+
+    // reads the task ID from the address when a task page is open
+    const taskMatch = useMatch("/projects/:projectId/tasks/:taskId");
 
     // stores the text currently entered into the task search bar
     const [taskSearch, setTaskSearch] = useState("");
@@ -85,6 +100,11 @@ function App() {
     useEffect(() => {
         saveData({ projects: projectList, tasks: taskList });
     }, [projectList, taskList]);
+
+    // scrolls back to the top of the window whenever the page changes
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [location.pathname]);
 
     // opens the project modal to create a new project
     function handleNewProject() {
@@ -167,9 +187,9 @@ function App() {
         // makes sure a project has actually been selected
         if (!deletingProject) return;
 
-        // returns to the dashboard if the currently viewed project is deleted
-        if (selectedProjectId === deletingProject.id) {
-            setSelectedProjectId(null);
+        // returns to the dashboard if the deleted project's page (or one of its task pages) is open
+        if (projectMatch?.params.projectId === deletingProject.id) {
+            navigate("/", { replace: true });
         }
 
         // removes the selected project from the project list
@@ -191,6 +211,11 @@ function App() {
         // checks whether a task has been selected
         if (!deletingTask) return;
 
+        // returns to the project page if the deleted task's page is open
+        if (taskMatch?.params.taskId === deletingTask.id) {
+            navigate(`/projects/${deletingTask.projectId}`, { replace: true });
+        }
+
         // removes the selected task using its ID
         setTaskList((currentTasks) => currentTasks.filter((task) => task.id !== deletingTask.id));
 
@@ -209,31 +234,56 @@ function App() {
                 {/* TOP BAR: Search, Notifications, and Profile Controls */}
                 <Header search={taskSearch} onSearchChange={setTaskSearch} />
 
-                {/* MAIN PAGE CONTENT: Displays either the Dashboard or Project Details */}
-                {selectedProject ? (
-                    // displays the selected project's details page
-                    <ProjectDetails
-                        project={selectedProject}
-                        tasks={taskList.filter((task) => task.projectId === selectedProject.id)}
-                        onBack={() => setSelectedProjectId(null)}
-                        onEditTask={handleEditTask}
-                        onDeleteTask={(task) => setDeletingTask(task)}
+                {/* MAIN PAGE CONTENT: Displays the page that matches the current address */}
+                <Routes>
+                    {/* Dashboard */}
+                    <Route
+                        path="/"
+                        element={
+                            <Dashboard
+                                projects={projectList}
+                                tasks={taskList}
+                                search={taskSearch}
+                                onNewProject={handleNewProject}
+                                onEditProject={handleEditProject}
+                                onDeleteProject={(project) => setDeletingProject(project)}
+                                onNewTask={handleNewTask}
+                                onEditTask={handleEditTask}
+                                onDeleteTask={(task) => setDeletingTask(task)}
+                            />
+                        }
                     />
-                ) : (
-                    // displays the dashboard when no project is selected
-                    <Dashboard
-                        projects={projectList}
-                        tasks={taskList}
-                        search={taskSearch}
-                        onOpenProject={(project) => setSelectedProjectId(project.id)}
-                        onNewProject={handleNewProject}
-                        onEditProject={handleEditProject}
-                        onDeleteProject={(project) => setDeletingProject(project)}
-                        onNewTask={handleNewTask}
-                        onEditTask={handleEditTask}
-                        onDeleteTask={(task) => setDeletingTask(task)}
+
+                    {/* Project Details */}
+                    <Route
+                        path="/projects/:projectId"
+                        element={<ProjectDetails projects={projectList} tasks={taskList} />}
                     />
-                )}
+
+                    {/* Task Details */}
+                    <Route
+                        path="/projects/:projectId/tasks/:taskId"
+                        element={
+                            <TaskDetails
+                                projects={projectList}
+                                tasks={taskList}
+                                onEditTask={handleEditTask}
+                                onDeleteTask={(task) => setDeletingTask(task)}
+                            />
+                        }
+                    />
+
+                    {/* any address that doesn't match a page above */}
+                    <Route
+                        path="*"
+                        element={
+                            <NotFound
+                                title="Page not found"
+                                message="The page you're looking for doesn't exist."
+                            />
+                        }
+                    />
+                </Routes>
             </main>
 
             {/* displays the project modal when creating or editing a project */}

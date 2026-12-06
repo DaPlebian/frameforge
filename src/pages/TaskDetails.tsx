@@ -6,13 +6,13 @@
     a selected project.
 
     Responsibilities:
-    - Display the task's title and associated project.
+    - Find the task whose ID is in the address and display its title and associated project.
     - Display the task's description, unique ID, priority level, current status, start date, and due date.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
 
-// imports icons from the Lucide React Library
+// imports icons and the icon type from the Lucide React Library
 import {
     AlignLeft,
     ArrowLeft,
@@ -31,7 +31,13 @@ import {
     type LucideIcon,
 } from "lucide-react";
 
-// imports the Project and Task types
+// imports the router tools for links, redirects, and reading the address
+import { Link, Navigate, useParams } from "react-router";
+
+// imports the message shown when the task cannot be found
+import NotFound from "../components/NotFound";
+
+// imports the Project, Task, and TaskStatus types
 import type { Project, Task, TaskStatus } from "../data/projects";
 
 // imports the date formatting helper
@@ -49,17 +55,38 @@ const statusIcons: Record<TaskStatus, LucideIcon> = {
     Completed: CheckCircle2,
 };
 
-// defines the information this component receives from ProjectDetails.tsx
+// defines the information this component receives from App.tsx
 interface TaskDetailsProps {
-    task: Task;
-    project: Project;
-    onBack: () => void;
-    onEdit: () => void;
-    onDelete: () => void;
+    projects: Project[];
+    tasks: Task[];
+    onEditTask: (task: Task) => void;
+    onDeleteTask: (task: Task) => void;
 }
 
 // defines the TaskDetails component
-function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsProps) {
+function TaskDetails({ projects, tasks, onEditTask, onDeleteTask }: TaskDetailsProps) {
+    // reads the project and task IDs from the address (e.g. /projects/3f2b.../tasks/9a4d...)
+    const { projectId, taskId } = useParams();
+
+    // finds the task and the project it belongs to
+    const task = tasks.find((item) => item.id === taskId);
+    const project = projects.find((item) => item.id === task?.projectId);
+
+    // displays a message when no task has this ID
+    if (!task || !project) {
+        return (
+            <NotFound
+                title="Task not found"
+                message="This task may have been deleted, or the link may be incorrect."
+            />
+        );
+    }
+
+    // moves to the correct address if the task now belongs to a different project
+    if (task.projectId !== projectId) {
+        return <Navigate to={`/projects/${task.projectId}/tasks/${task.id}`} replace />;
+    }
+
     // formats the task's due date for display (e.g. "December 5, 2026")
     const formattedDueDate = formatDate(task.dueDate, "long");
 
@@ -74,14 +101,14 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
         <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
             {/* PAGE HEADER: Navigation and Task Information */}
             <section>
-                {/* Return to Project Button */}
-                <button
-                    onClick={onBack}
-                    className="mb-6 flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+                {/* Return to Project Link */}
+                <Link
+                    to={`/projects/${project.id}`}
+                    className="mb-6 flex w-fit items-center gap-2 text-sm text-slate-400 transition hover:text-white"
                 >
                     <ArrowLeft size={18} />
                     Back to Project
-                </button>
+                </Link>
 
                 {/* Task Heading and Actions */}
                 <div className="flex items-start justify-between">
@@ -100,7 +127,7 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
                     <div className="flex items-center gap-2">
                         {/* Edit Task Button */}
                         <button
-                            onClick={onEdit}
+                            onClick={() => onEditTask(task)}
                             className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
                         >
                             <Pencil size={14} />
@@ -109,7 +136,7 @@ function TaskDetails({ task, project, onBack, onEdit, onDelete }: TaskDetailsPro
 
                         {/* Delete Task Button */}
                         <button
-                            onClick={onDelete}
+                            onClick={() => onDeleteTask(task)}
                             className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
                         >
                             <Trash2 size={14} />
