@@ -1,5 +1,7 @@
 # FrameForge
 
+**Live Demo:** https://frameforge-workspace.vercel.app
+
 A creative project production and management platform for students,
 independent creators, and small creative teams working on animation,
 game development, visual effects, and other multimedia projects.
@@ -9,6 +11,7 @@ game development, visual effects, and other multimedia projects.
 - React + TypeScript
 - Vite
 - Tailwind CSS
+- React Router (page navigation)
 - Lucide React (icons)
 
 ## Getting Started
