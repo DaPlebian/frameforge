@@ -7,7 +7,7 @@
     Responsibilities:
     - Collect task information from the user.
     - Pre-fill the form when an existing task is being edited.
-    - Allow the user to associate the task with a project.
+    - Allow the user to associate the task with a project and one of its production stages.
     - Set the task's description, priority, status, start date, and due date.
     - Send the completed task information back to App.tsx.
 
@@ -22,8 +22,17 @@
 // imports React's FormEvent type and useState hook
 import { useState, type FormEvent } from "react";
 
-// imports the Task and Project interfaces and the lists of statuses and priorities
-import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "../data/projects";
+// imports the Project, Stage, and Task interfaces and the lists of statuses and priorities
+import {
+    TASK_PRIORITIES,
+    TASK_STATUSES,
+    type Project,
+    type Stage,
+    type Task,
+} from "../data/projects";
+
+// imports the helper that finds a project's stages in pipeline order
+import { getProjectStages } from "../utils/stages";
 
 // imports the helper that returns today's date
 import { getTodayISO } from "../utils/dates";
@@ -39,18 +48,27 @@ interface TaskModalProps {
     // provides the available projects for the dropdown menu
     projects: Project[];
 
+    // provides every production stage, so the chosen project's stages can be listed
+    stages: Stage[];
+
     // existing task being edited (undefined when creating a new task)
     initialTask?: Task;
 }
 
 // defines the TaskModal component
-function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
+function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModalProps) {
     // stores the task information currently entered into the form
     const [title, setTitle] = useState(initialTask?.title ?? "");
 
     const [description, setDescription] = useState(initialTask?.description ?? "");
 
     const [projectId, setProjectId] = useState(initialTask?.projectId ?? projects[0]?.id ?? "");
+
+    // stores the chosen stage's ID ("" means no stage, since a dropdown's value must be text)
+    const [stageId, setStageId] = useState(initialTask?.stageId ?? "");
+
+    // finds the chosen project's stages, in pipeline order, for the stage dropdown
+    const projectStages = getProjectStages(stages, projectId);
 
     const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
@@ -79,9 +97,8 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
             title: title.trim(),
             description: description.trim(),
             projectId,
-            // keeps the task's stage, unless the task moved to ao different project
-            stageId:
-                initialTask && initialTask.projectId === projectId ? initialTask.stageId : null,
+            // saves the chosen stage, or null when "No stage" is selected
+            stageId: stageId || null,
             priority,
             status,
             startDate,
@@ -164,7 +181,11 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
 
                     <select
                         value={projectId}
-                        onChange={(event) => setProjectId(event.target.value)}
+                        onChange={(event) => {
+                            // changes the project and clears the stage, since stages belong to one project
+                            setProjectId(event.target.value);
+                            setStageId("");
+                        }}
                         required
                         disabled={projects.length === 0}
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
@@ -183,6 +204,35 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
                     {projects.length === 0 && (
                         <p className="mt-2 text-xs text-red-400">
                             Create a project before adding a task.
+                        </p>
+                    )}
+                </div>
+
+                {/* Production Stage */}
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
+                        Production Stage
+                    </label>
+
+                    <select
+                        value={stageId}
+                        onChange={(event) => setStageId(event.target.value)}
+                        disabled={projectStages.length === 0}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
+                    >
+                        <option value="">No stage</option>
+
+                        {projectStages.map((stage, index) => (
+                            <option key={stage.id} value={stage.id}>
+                                {index + 1}. {stage.name}
+                            </option>
+                        ))}
+                    </select>
+
+                    {/* displays a message when the chosen project has no stages */}
+                    {projects.length > 0 && projectStages.length === 0 && (
+                        <p className="mt-2 text-xs text-slate-500">
+                            This project doesn't have any stages yet.
                         </p>
                     )}
                 </div>

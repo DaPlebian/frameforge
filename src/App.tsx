@@ -297,6 +297,7 @@ function App() {
                         element={
                             <TaskDetails
                                 projects={projectList}
+                                stages={stageList}
                                 tasks={taskList}
                                 onEditTask={handleEditTask}
                                 onDeleteTask={(task) => setDeletingTask(task)}
@@ -324,6 +325,7 @@ function App() {
                         element={
                             <Tasks
                                 projects={projectList}
+                                stages={stageList}
                                 tasks={taskList}
                                 search={taskSearch}
                                 onNewTask={handleNewTask}
@@ -391,6 +393,7 @@ function App() {
                     }}
                     onSave={handleSaveTask}
                     projects={projectList}
+                    stages={stageList}
                     initialTask={editingTask ?? undefined}
                 />
             )}

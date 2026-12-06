@@ -8,10 +8,11 @@
     - Count tasks with a particular status.
     - Calculate completion percentages.
     - Find the name of the project a task belongs to.
+    - Find the name of the stage a task belongs to.
 */
 
-// imports the Project and Task types
-import type { Project, Task, TaskStatus } from "../data/projects";
+// imports the Project, Status, Task, and TaskStatus types
+import type { Project, Stage, Task, TaskStatus } from "../data/projects";
 
 // counts how many tasks have the given status
 export function countTasksByStatus(tasks: Task[], status: TaskStatus): number {
@@ -28,4 +29,9 @@ export function getCompletionPercentage(tasks: Task[]): number {
 // finds the name of the project a task belongs to
 export function getTaskProjectName(task: Task, projects: Project[]): string {
     return projects.find((project) => project.id === task.projectId)?.name ?? "Unknown Project";
+}
+
+// finds the name of the stage a task belongs to ("No Stage" when it has none)
+export function getTaskStageName(task: Task, stages: Stage[]): string {
+    return stages.find((stage) => stage.id === task.stageId)?.name ?? "No Stage";
 }

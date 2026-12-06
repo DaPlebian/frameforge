@@ -6,7 +6,7 @@
     a selected project.
 
     Responsibilities:
-    - Find the task whose ID is in the address and display its title and associated project.
+    - Find the task whose ID is in the address and display its title, project, and stage.
     - Display the task's description, unique ID, priority level, current status, start date, and due date.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
@@ -25,6 +25,7 @@ import {
     Flag,
     FolderKanban,
     Hash,
+    Layers,
     Pencil,
     RotateCcw,
     Trash2,
@@ -37,8 +38,11 @@ import { Link, Navigate, useParams } from "react-router";
 // imports the message shown when the task cannot be found
 import NotFound from "../components/NotFound";
 
-// imports the Project, Task, and TaskStatus types
-import type { Project, Task, TaskStatus } from "../data/projects";
+// imports the Project, Stage, Task, and TaskStatus types
+import type { Project, Stage, Task, TaskStatus } from "../data/projects";
+
+// imports the task stage name helper
+import { getTaskStageName } from "../utils/tasks";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
@@ -58,13 +62,14 @@ const statusIcons: Record<TaskStatus, LucideIcon> = {
 // defines the information this component receives from App.tsx
 interface TaskDetailsProps {
     projects: Project[];
+    stages: Stage[];
     tasks: Task[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (task: Task) => void;
 }
 
 // defines the TaskDetails component
-function TaskDetails({ projects, tasks, onEditTask, onDeleteTask }: TaskDetailsProps) {
+function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: TaskDetailsProps) {
     // reads the project and task IDs from the address (e.g. /projects/3f2b.../tasks/9a4d...)
     const { projectId, taskId } = useParams();
 
@@ -188,6 +193,18 @@ function TaskDetails({ projects, tasks, onEditTask, onDeleteTask }: TaskDetailsP
                         <div className="space-y-1">
                             <p className="text-xs text-slate-500">Project</p>
                             <p className="text-sm text-slate-200">{project.name}</p>
+                        </div>
+                    </div>
+
+                    {/* Production Stage */}
+                    <div className="flex items-start gap-3">
+                        <Layers size={18} className="mt-0.5 text-slate-500" />
+
+                        <div className="space-y-1">
+                            <p className="text-xs text-slate-500">Stage</p>
+                            <p className="text-sm text-slate-200">
+                                {getTaskStageName(task, stages)}
+                            </p>
                         </div>
                     </div>
 

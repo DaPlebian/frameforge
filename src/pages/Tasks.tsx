@@ -20,14 +20,20 @@ import { Link } from "react-router";
 // imports icons from the Lucide React library
 import { CheckCircle2, Circle, Plus } from "lucide-react";
 
-// imports the Project and Task types and the lists of task statuses and priorities
-import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "../data/projects";
+// imports the Project, Stage, and Task types and the lists of task statuses and priorities
+import {
+    TASK_PRIORITIES,
+    TASK_STATUSES,
+    type Project,
+    type Stage,
+    type Task,
+} from "../data/projects";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
-// imports the task project name helper
-import { getTaskProjectName } from "../utils/tasks";
+// imports the task project and stage name helpers
+import { getTaskProjectName, getTaskStageName } from "../utils/tasks";
 
 // imports the shared status and priority badges
 import { PriorityBadge, StatusBadge } from "../components/Badges";
@@ -35,6 +41,7 @@ import { PriorityBadge, StatusBadge } from "../components/Badges";
 // defines the information this component receives from App.tsx
 interface TasksProps {
     projects: Project[];
+    stages: Stage[];
     tasks: Task[];
     search: string;
     onNewTask: () => void;
@@ -43,7 +50,15 @@ interface TasksProps {
 }
 
 // defines the Tasks component
-function Tasks({ projects, tasks, search, onNewTask, onEditTask, onDeleteTask }: TasksProps) {
+function Tasks({
+    projects,
+    stages,
+    tasks,
+    search,
+    onNewTask,
+    onEditTask,
+    onDeleteTask,
+}: TasksProps) {
     // stores the currently selected task filters
     const [statusFilter, setStatusFilter] = useState("All");
     const [priorityFilter, setPriorityFilter] = useState("All");
@@ -158,7 +173,7 @@ function Tasks({ projects, tasks, search, onNewTask, onEditTask, onDeleteTask }:
                     {/* Task Heading */}
                     <div className="grid grid-cols-[2fr_1.5fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         <span className="pl-[30px] text-left">Task</span>
-                        <span>Project</span>
+                        <span>Project / Stage</span>
                         <span>Priority</span>
                         <span>Status</span>
                     </div>
@@ -191,10 +206,16 @@ function Tasks({ projects, tasks, search, onNewTask, onEditTask, onDeleteTask }:
                                 </div>
                             </div>
 
-                            {/* Associated Project */}
-                            <span className="text-sm text-slate-400">
-                                {getTaskProjectName(task, projects)}
-                            </span>
+                            {/* Associated Project and Stage */}
+                            <div>
+                                <p className="text-sm text-slate-400">
+                                    {getTaskProjectName(task, projects)}
+                                </p>
+
+                                <p className="mt-1 text-xs text-slate-500">
+                                    {getTaskStageName(task, stages)}
+                                </p>
+                            </div>
 
                             {/* Task Priority Badge */}
                             <PriorityBadge priority={task.priority} />
