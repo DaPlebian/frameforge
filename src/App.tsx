@@ -19,8 +19,8 @@ import { useEffect, useState } from "react";
 // imports the router tools for choosing pages and reading the address
 import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
-// imports the Project and Task types
-import type { Project, Stage, StageDetails, Task } from "./data/projects";
+// imports the Project, Stage, StageDetails, Task, and TaskStatus types
+import type { Project, Stage, StageDetails, Task, TaskStatus } from "./data/projects";
 
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
@@ -267,6 +267,13 @@ function App() {
         setDeletingTask(null);
     }
 
+    // changes a task's status (used by the Board tab when a card is dropped in another column)
+    function handleChangeTaskStatus(taskId: string, status: TaskStatus) {
+        setTaskList((currentTasks) =>
+            currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
+        );
+    }
+
     // adds a new stage to the end of a project's pipeline
     function handleAddStage(projectId: string, details: StageDetails) {
         setStageList((currentStages) => {
@@ -385,7 +392,9 @@ function App() {
                         />
 
                         {/* Board Tab (/projects/:projectId/board) */}
-                        <Route path="board" element={<ProjectBoard />} />
+                        <Route
+                            path="board"
+                            element={<ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />} />
                     </Route>
 
                     {/* Task Details */}
