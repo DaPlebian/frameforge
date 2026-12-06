@@ -4,9 +4,16 @@
     Purpose:
     Displays the application sidebar with the FrameForge logo,
     the main navigation, and the user profile placeholder.
+
+    Responsibilities:
+    - Link to every main page of the application.
+    - Highlight the link for the page that is currently open.
 */
 
-// imports icons from the Lucide React library
+// imports the router's navigation link, which knows when its page is open
+import { NavLink } from "react-router";
+
+// imports icons and the icon type from the Lucide React library
 import {
     CalendarDays,
     ChevronDown,
@@ -15,7 +22,44 @@ import {
     ListTodo,
     Settings,
     Sparkles,
+    type LucideIcon,
 } from "lucide-react";
+
+// defines the information each sidebar link receives
+interface SidebarLinkProps {
+    to: string;
+    label: string;
+    icon: LucideIcon;
+    end?: boolean;
+}
+
+// lists the main navigation links in the order they appear
+const navigationItems: SidebarLinkProps[] = [
+    { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+    { to: "/projects", label: "My Projects", icon: FolderKanban },
+    { to: "/tasks", label: "My Tasks", icon: ListTodo },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
+];
+
+// defines a single sidebar link, highlighted when its page is open
+function SidebarLink({ to, label, icon: Icon, end }: SidebarLinkProps) {
+    return (
+        <NavLink
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
+                    isActive
+                        ? "bg-violet-600/15 font-medium text-violet-300"
+                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                }`
+            }
+        >
+            <Icon size={19} />
+            {label}
+        </NavLink>
+    );
+}
 
 // defines the Sidebar component
 function Sidebar() {
@@ -39,39 +83,17 @@ function Sidebar() {
                     Workspace
                 </p>
 
-                <nav className="space-y-2">
-                    {/* Dashboard Navigation Item */}
-                    <div className="flex items-center gap-3 rounded-xl bg-violet-600/15 px-3 py-3 text-sm font-medium text-violet-300">
-                        <LayoutDashboard size={19} />
-                        Dashboard
-                    </div>
-
-                    {/* Projects Navigation Item */}
-                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                        <FolderKanban size={19} />
-                        My Projects
-                    </div>
-
-                    {/* Tasks Navigation Item */}
-                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                        <ListTodo size={19} />
-                        My Tasks
-                    </div>
-
-                    {/* Calendar Navigation Item */}
-                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                        <CalendarDays size={19} />
-                        Calendar
-                    </div>
+                    <nav className="space-y-2">
+                    {/* generates a link for each main navigation item */}
+                    {navigationItems.map((item) => (
+                        <SidebarLink key={item.to} {...item} />
+                    ))}
                 </nav>
             </div>
 
-            {/* Settings Navigation Item (at the bottom of the sidebar) */}
+            {/* Settings Link (at the bottom of the sidebar) */}
             <div className="border-t border-white/10 pt-5">
-                <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                    <Settings size={19} />
-                    Settings
-                </div>
+                <SidebarLink to="/settings" label="Settings" icon={Settings} />
 
                 {/* User Profile Placeholder */}
                 <div className="mt-5 flex items-center gap-3 rounded-xl bg-white/5 p-3">

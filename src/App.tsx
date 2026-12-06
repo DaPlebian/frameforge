@@ -42,6 +42,9 @@ import TaskDetails from "./pages/TaskDetails";
 // imports the message shown for unknown addresses
 import NotFound from "./components/NotFound";
 
+// imports the placeholder for pages that have not been built yet
+import ComingSoon from "./pages/ComingSoon";
+
 // imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
 
@@ -269,6 +272,54 @@ function App() {
                                 tasks={taskList}
                                 onEditTask={handleEditTask}
                                 onDeleteTask={(task) => setDeletingTask(task)}
+                            />
+                        }
+                    />
+
+                    {/* My Projects (placeholder until Phase 9.4) */}
+                    <Route
+                        path="/projects"
+                        element={
+                            <ComingSoon
+                                title="My Projects"
+                                message="Every project in one place, filtered by status."
+                                phase="9.4"
+                            />
+                        }
+                    />
+
+                    {/* My Tasks (placeholder until Phase 9.5) */}
+                    <Route
+                        path="/tasks"
+                        element={
+                            <ComingSoon
+                                title="My Tasks"
+                                message="Every task across all projects, with search and filters."
+                                phase="9.5"
+                            />
+                        }
+                    />
+
+                    {/* Calendar (placeholder until Phase 14) */}
+                    <Route
+                        path="/calendar"
+                        element={
+                            <ComingSoon
+                                title="Calendar"
+                                message="Project deadlines and task due dates on a monthly calendar."
+                                phase="14"
+                            />
+                        }
+                    />
+
+                    {/* Settings (placeholder until Phase 16) */}
+                    <Route
+                        path="/settings"
+                        element={
+                            <ComingSoon
+                                title="Settings"
+                                message="Account, team, and workspace preferences."
+                                phase="16"
                             />
                         }
                     />
