@@ -9,6 +9,8 @@
     - Display each task as a card showing its stage, priority, and due date.
     - Highlight tasks that are overdue.
     - Let the user change a task's status by dragging its card to another column.
+    - Support dragging with the keyboard and describe each drag to screen readers.
+    - Let the user show only the tasks in one stage.
 
     How It Works:
     - The columns come from TASK_STATUSES, so a new status would get its own column automatically.
@@ -26,13 +28,18 @@ import { Link, useOutletContext } from "react-router";
 import {
     DndContext,
     DragOverlay,
+    KeyboardSensor,
     PointerSensor,
     useDraggable,
     useDroppable,
     useSensor,
     useSensors,
+    type Announcements,
     type DragEndEvent,
     type DragStartEvent,
+    type KeyboardCoordinateGetter,
+    type ScreenReaderInstructions,
+    type UniqueIdentifier,
 } from "@dnd-kit/core";
 
 // imports icons from the Lucide React library
@@ -61,6 +68,35 @@ const columnDotStyles: Record<TaskStatus, string> = {
     "Under Review": "bg-violet-400",
     "Revision Required": "bg-orange-400",
     Completed: "bg-green-400",
+};
+
+// moves a card picked up with the keyboard one whole column left or right
+// (dnd-kit's default moves it 25 pixels per key press, which takes many presses per column)
+const boardKeyboardCoordinates: KeyboardCoordinateGetter = (
+    event,
+    { currentCoordinates, context },
+) => {
+    // only the Left and Right arrow keys move a card between columns
+    if (event.code !== "ArrowRight" && event.code !== "ArrowLeft") return undefined;
+
+    // 'collisionRect' is the card's current position and size on the page
+    const { collisionRect, droppableRects } = context;
+    if (!collisionRect) return undefined;
+
+    // one column is the card's width, plus the column padding on both sides (2 × 12px)
+    // and the gap between columns (16px)
+    const step = collisionRect.width + 40;
+    const distance = event.code === "ArrowRight" ? step : -step;
+
+    // stays put when the move would take the card past the first or last column
+    const newLeft = collisionRect.left + distance;
+    const landsInColumn = [...droppableRects.values()].some(
+        (rect) => newLeft >= rect.left && newLeft <= rect.right,
+    );
+    if (!landsInColumn) return undefined;
+
+    // moves the card sideways by one column
+    return { ...currentCoordinates, x: currentCoordinates.x + distance };
 };
 
 // defines the information the card content receives
@@ -121,7 +157,7 @@ function BoardCard({ task, stages, projectId }: BoardCardProps) {
             to={`/projects/${projectId}/tasks/${task.id}`}
             // stops the browser's own link dragging, so dnd-kit can handle the drag instead
             draggable={false}
-            className={`group block cursor-grab touch-none rounded-xl border border-white/10 bg-[#191A25] p-4 transition hover:border-violet-500/40 ${
+            className={`group block cursor-grab touch-none rounded-xl border border-white/10 bg-[#191A25] p-4 outline-none transition hover:border-violet-500/40 focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/30 ${
                 isDragging ? "opacity-40" : ""
             }`}
         >
@@ -141,7 +177,8 @@ interface BoardColumnProps {
 // defines a single status column on the board
 function BoardColumn({ status, tasks, stages, projectId }: BoardColumnProps) {
     // makes the column a drop area, using its status to identify it
-    const { setNodeRef } = useDroppable({ id: status });
+    // 'isOver' is true while a dragged card is above this column
+    const { setNodeRef, isOver } = useDroppable({ id: status });
 
     return (
         <div className="flex flex-col">
@@ -158,9 +195,11 @@ function BoardColumn({ status, tasks, stages, projectId }: BoardColumnProps) {
             </div>
 
             {/* Column Body: the area cards can be dropped into */}
-            <div
+             <div
                 ref={setNodeRef}
-                className="min-h-40 flex-1 space-y-3 rounded-2xl border border-white/5 bg-white/[0.02] p-3"
+                className={`min-h-40 flex-1 space-y-3 rounded-2xl border p-3 transition ${
+                    isOver ? "border-violet-500/50 bg-violet-500/5" : "border-white/5 bg-white/[0.02]"
+                }`}
             >
                 {/* generates one card for each task in this column */}
                 {tasks.map((task) => (
@@ -195,9 +234,16 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
     // finds the task being dragged, for the floating card
     const activeTask = tasks.find((task) => task.id === activeTaskId);
 
-    // starts a drag only after the pointer moves 5 pixels, so a normal click still opens the task
+    // the pointer sensor starts a drag only after moving 5 pixels, so a normal click still opens the task
+    // the keyboard sensor lets a focused card be picked up with Space and moved with the arrow keys
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(KeyboardSensor, {
+            // only Space picks a card up, so Enter can still open the task
+            // Space or Enter drops it, and Escape cancels
+            keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+            coordinateGetter: boardKeyboardCoordinates,
+        }),
     );
 
     // remembers which task was picked up
@@ -224,27 +270,88 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
         }
     }
 
-    // groups the tasks into one column for each status, earliest due date first
+    // stores the chosen stage filter: "all", "none" (tasks without a stage), or a stage's ID
+    const [stageFilter, setStageFilter] = useState("all");
+
+    // keeps only the tasks that match the stage filter
+    const visibleTasks = tasks.filter((task) => {
+        if (stageFilter === "all") return true;
+        if (stageFilter === "none") return task.stageId === null;
+        return task.stageId === stageFilter;
+    });
+
+    // groups the visible tasks into one column for each status, earliest due date first
     const columns = TASK_STATUSES.map((status) => ({
         status,
-        tasks: sortUnfinishedFirst(tasks.filter((task) => task.status === status)),
+        tasks: sortUnfinishedFirst(visibleTasks.filter((task) => task.status === status)),
     }));
+
+    // finds a task's title from its ID, for the screen-reader messages
+    function getTaskTitle(taskId: UniqueIdentifier): string {
+        return tasks.find((task) => task.id === taskId)?.title ?? "Task";
+    }
+
+    // the messages screen readers announce during each part of a drag
+    // (the column IDs are their statuses, so 'over.id' is the column's name)
+    const announcements: Announcements = {
+        onDragStart: ({ active }) => `Picked up ${getTaskTitle(active.id)}.`,
+
+        onDragOver: ({ active, over }) =>
+            over
+                ? `${getTaskTitle(active.id)} is over the ${over.id} column.`
+                : `${getTaskTitle(active.id)} is not over a column.`,
+
+        onDragEnd: ({ active, over }) =>
+            over
+                ? `${getTaskTitle(active.id)} was moved to ${over.id}.`
+                : `${getTaskTitle(active.id)} was dropped outside the board. Its status did not change.`,
+
+        onDragCancel: ({ active }) =>
+            `Moving ${getTaskTitle(active.id)} was cancelled. Its status did not change.`,
+    };
+
+    // the instructions screen readers give when a card is focused
+    const screenReaderInstructions: ScreenReaderInstructions = {
+        draggable:
+            "Press Enter to open this task. To change its status, press Space to pick it up, use the Left and Right arrow keys to choose a column, then press Space to drop it, or Escape to cancel.",
+    };
 
     return (
         // container for the board tab
         <section>
-            {/* Section Heading */}
-            <div className="mb-5">
-                <h3 className="text-xl font-semibold">Task Board</h3>
+            {/* Section Heading and Stage Filter */}
+            <div className="mb-5 flex items-center justify-between">
+                <div>
+                    <h3 className="text-xl font-semibold">Task Board</h3>
 
-                <p className="mt-1 text-sm text-slate-500">
-                    This project's tasks, grouped by status.
-                </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                        This project's tasks, grouped by status. Drag a card to change its status.
+                    </p>
+                </div>
+
+                {/* Stage Filter */}
+                <select
+                    value={stageFilter}
+                    onChange={(event) => setStageFilter(event.target.value)}
+                    aria-label="Filter tasks by stage"
+                    className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
+                >
+                    <option value="all">All stages</option>
+
+                    {stages.map((stage, index) => (
+                        <option key={stage.id} value={stage.id}>
+                            {index + 1}. {stage.name}
+                        </option>
+                    ))}
+
+                    <option value="none">No stage</option>
+                </select>
             </div>
 
             {/* Drag-and-Drop Area: tracks cards being dragged between the columns */}
             <DndContext
                 sensors={sensors}
+                accessibility={{ announcements, screenReaderInstructions }}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 onDragCancel={() => setActiveTaskId(null)}
