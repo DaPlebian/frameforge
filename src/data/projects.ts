@@ -75,6 +75,9 @@ export interface Stage {
     order: number;
 }
 
+// describes the parts of a stage the user fills in: its name and description
+export type StageDetails = Pick<Stage, "name" | "description">;
+
 // describes the information that every task must contain
 export interface Task {
     // unique identifier (UUID)

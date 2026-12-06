@@ -6,8 +6,9 @@
     arranges the layout around the current page.
 
     Responsibilities:
-    - Store projects and tasks in React state and save them through the storage module.
+    - Store projects, stages, and tasks in React state and save them through the storage module.
     - Create, edit, and delete projects and tasks.
+    - Add, edit, reorder, and delete production stages.
     - Display the sidebar, the header, and the page that matches the current address.
     - Display the project and task modals and the delete confirmation dialogs.
 */
@@ -19,7 +20,10 @@ import { useEffect, useState } from "react";
 import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
 // imports the Project and Task types
-import type { Project, Stage, Task } from "./data/projects";
+import type { Project, Stage, StageDetails, Task } from "./data/projects";
+
+// imports the helper that finds a project's stages in pipeline order
+import { getProjectStages } from "./utils/stages";
 
 // imports the functions that load and save FrameForge's data
 import { loadData, saveData } from "./data/storage";
@@ -262,6 +266,69 @@ function App() {
         setDeletingTask(null);
     }
 
+    // adds a new stage to the end of a project's pipeline
+    function handleAddStage(projectId: string, details: StageDetails) {
+        setStageList((currentStages) => {
+            // finds the highest position in this project's pipeline (-1 when it has no stages)
+            const lastOrder = Math.max(
+                -1,
+                ...getProjectStages(currentStages, projectId).map((stage) => stage.order),
+            );
+
+            // creates the new stage one position after the last one
+            const newStage: Stage = {
+                ...details,
+                id: crypto.randomUUID(),
+                projectId,
+                order: lastOrder + 1,
+            };
+
+            return [...currentStages, newStage];
+        });
+    }
+
+    // updates a stage's name and description without changing its ID, project, or position
+    function handleUpdateStage(stageId: string, details: StageDetails) {
+        setStageList((currentStages) =>
+            currentStages.map((stage) => (stage.id === stageId ? { ...stage, ...details } : stage)),
+        );
+    }
+
+    // moves a stage one position earlier (-1) or later (1) by swapping places with its neighbor
+    function handleMoveStage(stageId: string, direction: -1 | 1) {
+        setStageList((currentStages) => {
+            // finds the stage being moved
+            const movingStage = currentStages.find((stage) => stage.id === stageId);
+            if (!movingStage) return currentStages;
+
+            // finds the stage next to it, in the direction it is moving
+            const projectStages = getProjectStages(currentStages, movingStage.projectId);
+            const position = projectStages.findIndex((stage) => stage.id === stageId);
+            const neighbor: Stage | undefined = projectStages[position + direction];
+
+            // stops if the stage is already first or last
+            if (!neighbor) return currentStages;
+
+            // swaps the two stages' positions
+            return currentStages.map((stage) => {
+                if (stage.id === movingStage.id) return { ...stage, order: neighbor.order };
+                if (stage.id === neighbor.id) return { ...stage, order: movingStage.order };
+                return stage;
+            });
+        });
+    }
+
+    // deletes a stage and moves its tasks to Unassigned
+    function handleDeleteStage(stageId: string) {
+        // removes the stage from the stage list
+        setStageList((currentStages) => currentStages.filter((stage) => stage.id !== stageId));
+
+        // keeps the stage's tasks, but removes them from the deleted stage
+        setTaskList((currentTasks) =>
+            currentTasks.map((task) => (task.stageId === stageId ? { ...task, stageId: null } : task)),
+        );
+    }
+
     return (
         // main container for the entire application
         <div className="min-h-screen bg-[#11121A] text-slate-100">
@@ -304,7 +371,17 @@ function App() {
                         <Route index element={<ProjectOverview />} />
 
                         {/* Pipeline Tab (/projects/:projectId/pipeline) */}
-                        <Route path="pipeline" element={<ProjectPipeline />} />
+                        <Route
+                            path="pipeline"
+                            element={
+                                <ProjectPipeline
+                                    onAddStage={handleAddStage}
+                                    onUpdateStage={handleUpdateStage}
+                                    onMoveStage={handleMoveStage}
+                                    onDeleteStage={handleDeleteStage}
+                                />
+                            }
+                        />
                     </Route>
 
                     {/* Task Details */}

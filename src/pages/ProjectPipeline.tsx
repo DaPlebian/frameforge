@@ -8,17 +8,37 @@
     - Display the project's stages as a connected pipeline, colored by status.
     - Display a card for each stage with its progress and its tasks.
     - Display the project's tasks that are not in any stage.
+    - Let the user add, edit, reorder, and delete stages.
 
     How It Works:
     - Each stage's status and progress are worked out from its tasks, never saved.
     - Tasks are listed with unfinished work first.
 */
 
+// imports React's useState hook
+import { useState } from "react";
+
 // imports the router tools for links and reading the information shared by the project page
 import { Link, useOutletContext } from "react-router";
 
 // imports icons from the Lucide React library
-import { Check, CheckCircle2, Circle } from "lucide-react";
+import {
+    Check,
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    Circle,
+    Pencil,
+    Plus,
+    Trash2,
+    type LucideIcon,
+} from "lucide-react";
+
+// imports the stage modal used for adding and editing stages
+import StageModal from "../components/StageModal";
+
+// imports the shared delete confirmation dialog
+import ConfirmDialog from "../components/ConfirmDialog";
 
 // imports the shared status badge
 import { StatusBadge } from "../components/Badges";
@@ -32,8 +52,8 @@ import { countTasksByStatus, getCompletionPercentage, sortUnfinishedFirst } from
 // imports the stage helper functions and the StageStatus type
 import { getStageStatus, getStageTasks, type StageStatus } from "../utils/stages";
 
-// imports the Task type
-import type { Task } from "../data/projects";
+// imports the Stage, StageDetails, and Task types
+import type { Stage, StageDetails, Task } from "../data/projects";
 
 // imports the type describing the information the project page shares with its tabs
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -109,10 +129,117 @@ function StageTaskList({ tasks, projectId }: StageTaskListProps) {
     );
 }
 
+// defines the information a stage action button needs
+interface StageActionButtonProps {
+    label: string;
+    icon: LucideIcon;
+    onClick: () => void;
+    disabled?: boolean;
+
+    // shows a red hover color for actions that delete something
+    danger?: boolean;
+}
+
+// defines a small icon button used on the stage cards
+function StageActionButton({
+    label,
+    icon: Icon,
+    onClick,
+    disabled = false,
+    danger = false,
+}: StageActionButtonProps) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            aria-label={label}
+            title={label}
+            className={`rounded-lg p-1.5 text-slate-500 transition disabled:cursor-not-allowed disabled:opacity-30 ${
+                danger
+                    ? "enabled:hover:bg-red-500/10 enabled:hover:text-red-400"
+                    : "enabled:hover:bg-white/5 enabled:hover:text-white"
+            }`}
+        >
+            <Icon size={15} />
+        </button>
+    );
+}
+
+// defines the information this component receives from App.tsx
+// (the project, its stages, and its tasks come from the project page instead)
+interface ProjectPipelineProps {
+    onAddStage: (projectId: string, details: StageDetails) => void;
+    onUpdateStage: (stageId: string, details: StageDetails) => void;
+    onMoveStage: (stageId: string, direction: -1 | 1) => void;
+    onDeleteStage: (stageId: string) => void;
+}
+
 // defines the ProjectPipeline component
-function ProjectPipeline() {
+function ProjectPipeline({
+    onAddStage,
+    onUpdateStage,
+    onMoveStage,
+    onDeleteStage,
+}: ProjectPipelineProps) {
     // reads the project, its stages (in pipeline order), and its tasks from the project page
     const { project, stages, tasks } = useOutletContext<ProjectOutletContext>();
+
+    // tracks whether the stage modal is currently visible
+    const [showStageModal, setShowStageModal] = useState(false);
+
+    // stores the stage currently being edited (null when adding a stage)
+    const [editingStage, setEditingStage] = useState<Stage | null>(null);
+
+    // stores the stage selected for deletion
+    const [deletingStage, setDeletingStage] = useState<Stage | null>(null);
+
+    // opens the stage modal to add a new stage
+    function handleNewStage() {
+        setEditingStage(null);
+        setShowStageModal(true);
+    }
+
+    // opens the stage modal to edit the given stage
+    function handleEditStage(stage: Stage) {
+        setEditingStage(stage);
+        setShowStageModal(true);
+    }
+
+    // closes the stage modal and clears the editing selection
+    function closeStageModal() {
+        setShowStageModal(false);
+        setEditingStage(null);
+    }
+
+    // adds the new stage, or updates the stage being edited
+    function handleSaveStage(details: StageDetails) {
+        if (editingStage) {
+            onUpdateStage(editingStage.id, details);
+        } else {
+            onAddStage(project.id, details);
+        }
+
+        closeStageModal();
+    }
+
+    // deletes the stage selected for deletion and closes the dialog
+    function handleConfirmDeleteStage() {
+        if (!deletingStage) return;
+
+        onDeleteStage(deletingStage.id);
+        setDeletingStage(null);
+    }
+
+    // describes what will happen to the tasks of the stage selected for deletion
+    const deletingStageTaskCount = deletingStage
+        ? getStageTasks(tasks, deletingStage.id).length
+        : 0;
+
+    const deleteStageDetails =
+        deletingStageTaskCount === 0
+            ? "This stage has no tasks."
+            : `Its ${deletingStageTaskCount} ${deletingStageTaskCount === 1 ? "task" : "tasks"} will move to Unassigned.`;
 
     // works out everything the page needs to know about each stage, once
     const stageSummaries = stages.map((stage) => {
@@ -196,20 +323,32 @@ function ProjectPipeline() {
                     </ol>
                 ) : (
                     <p className="text-sm text-slate-500">
-                        This project doesn't have any stages yet.
+                        This project doesn't have any stages yet. Use Add Stage below to build its pipeline.
                     </p>
                 )}
             </section>
 
             {/* STAGE CARDS: Each Stage's Progress and Tasks */}
             <section>
-                {/* Section Heading */}
-                <div className="mb-5">
-                    <h3 className="text-xl font-semibold">Stages</h3>
+                {/* Section Heading and Add Stage Button */}
+                <div className="mb-5 flex items-center justify-between">
+                    <div>
+                        <h3 className="text-xl font-semibold">Stages</h3>
 
-                    <p className="mt-1 text-sm text-slate-500">
-                        Each stage's tasks, with unfinished work listed first.
-                    </p>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Each stage's tasks, with unfinished work listed first.
+                        </p>
+                    </div>
+
+                    {/* Add Stage Button */}
+                    <button
+                        type="button"
+                        onClick={handleNewStage}
+                        className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
+                    >
+                        <Plus size={16} />
+                        Add Stage
+                    </button>
                 </div>
 
                 {/* Stage Card Grid */}
@@ -220,17 +359,48 @@ function ProjectPipeline() {
                             key={stage.id}
                             className="rounded-2xl border border-white/10 bg-[#191A25] p-5"
                         >
-                            {/* Stage Heading */}
-                            <div className="mb-3 flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs text-violet-400">Stage {index + 1}</p>
+                            {/* Stage Number and Actions */}
+                            <div className="mb-1 flex items-center justify-between gap-3">
+                                <p className="text-xs text-violet-400">Stage {index + 1}</p>
 
-                                    <h4 className="mt-1 truncate font-semibold text-white">
-                                        {stage.name}
-                                    </h4>
+                                {/* Stage Actions */}
+                                <div className="flex items-center">
+                                    <StageActionButton
+                                        label="Move stage earlier"
+                                        icon={ChevronLeft}
+                                        onClick={() => onMoveStage(stage.id, -1)}
+                                        disabled={index === 0}
+                                    />
+
+                                    <StageActionButton
+                                        label="Move stage later"
+                                        icon={ChevronRight}
+                                        onClick={() => onMoveStage(stage.id, 1)}
+                                        disabled={index === stages.length - 1}
+                                    />
+
+                                    <StageActionButton
+                                        label="Edit stage"
+                                        icon={Pencil}
+                                        onClick={() => handleEditStage(stage)}
+                                    />
+
+                                    <StageActionButton
+                                        label="Delete stage"
+                                        icon={Trash2}
+                                        onClick={() => setDeletingStage(stage)}
+                                        danger
+                                    />
                                 </div>
+                            </div>
 
-                                <StatusBadge status={status} />
+                            {/* Stage Name and Status */}
+                            <div className="mb-3 flex items-start justify-between gap-3">
+                                <h4 className="min-w-0 truncate font-semibold text-white">
+                                    {stage.name}
+                                </h4>
+
+                                <StatusBadge status={status} className="shrink-0" />
                             </div>
 
                             {/* Stage Description (only shown when the stage has one) */}
@@ -286,6 +456,27 @@ function ProjectPipeline() {
                     )}
                 </div>
             </section>
+
+            {/* displays the stage modal when adding or editing a stage */}
+            {showStageModal && (
+                <StageModal
+                    onClose={closeStageModal}
+                    onSave={handleSaveStage}
+                    initialStage={editingStage}
+                />
+            )}
+
+            {/* Delete Stage Confirmation Dialog */}
+            {deletingStage && (
+                <ConfirmDialog
+                    title="Delete Stage?"
+                    itemName={deletingStage.name}
+                    details={deleteStageDetails}
+                    confirmLabel="Delete Stage"
+                    onConfirm={handleConfirmDeleteStage}
+                    onCancel={() => setDeletingStage(null)}
+                />
+            )}
         </div>
     );
 }
