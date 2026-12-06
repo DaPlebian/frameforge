@@ -33,10 +33,11 @@ Then open the address shown in the terminal (usually http://localhost:5173).
 
 ```
 src/
-├── components/   Reusable interface components and pages
-├── data/         Data types and sample data
+├── components/   Reusable interface components (badges, cards, modals, layout)
+├── data/         Data types, sample data, and storage
+├── pages/        One component per page (dashboard, project and task details)
 ├── utils/        Helper functions (dates, task calculations)
-├── App.tsx       Main application and dashboard
+├── App.tsx       Root component: data, actions, and layout
 └── main.tsx      Application entry point
 docs/
 └── reference.txt JSX and Tailwind CSS reference sheet

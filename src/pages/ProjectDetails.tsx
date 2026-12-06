@@ -28,10 +28,10 @@ import { formatDate } from "../utils/dates";
 import { countTasksByStatus, getCompletionPercentage } from "../utils/tasks";
 
 // imports the shared statistic card
-import StatCard from "./StatCard";
+import StatCard from "../components/StatCard";
 
 // imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "./Badges";
+import { PriorityBadge, StatusBadge } from "../components/Badges";
 
 // imports the Project and Task types
 import type { Project, Task } from "../data/projects";

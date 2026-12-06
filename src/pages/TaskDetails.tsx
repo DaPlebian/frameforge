@@ -38,7 +38,7 @@ import type { Project, Task, TaskStatus } from "../data/projects";
 import { formatDate } from "../utils/dates";
 
 // imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "./Badges";
+import { PriorityBadge, StatusBadge } from "../components/Badges";
 
 // maps every task status to the icon shown beside it
 const statusIcons: Record<TaskStatus, LucideIcon> = {

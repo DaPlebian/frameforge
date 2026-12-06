@@ -2,45 +2,36 @@
     App.tsx
 
     Purpose:
-    Contains the main FrameForge application and its dashboard interface.
+    The root component of FrameForge. Holds all application data and
+    arranges the layout around the current page.
 
     Responsibilities:
     - Store projects and tasks in React state and save them through the storage module.
     - Create, edit, and delete projects and tasks.
-    - Search and filter tasks.
-    - Calculate dashboard statistics and upcoming deadlines.
-    - Display the sidebar, the dashboard, and the project details pages.
+    - Display the sidebar, the header, and the current page.
+    - Display the project and task modals and the delete confirmation dialogs.
 */
 
-// imports icons from the Lucide React library
-import {
-    ArrowUpRight,
-    Bell,
-    CalendarDays,
-    CheckCircle2,
-    ChevronDown,
-    Circle,
-    Clock3,
-    FolderKanban,
-    LayoutDashboard,
-    ListTodo,
-    Pencil,
-    Plus,
-    Search,
-    Settings,
-    Sparkles,
-    Trash2,
-    TriangleAlert,
-} from "lucide-react";
+// imports React's hooks for managing changing data
+import { useEffect, useState } from "react";
 
-// imports the Project and Task types and the lists of task statuses and priorities
-import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task } from "./data/projects";
+// imports the Project and Task types
+import type { Project, Task } from "./data/projects";
 
 // imports the functions that load and save FrameForge's data
 import { loadData, saveData } from "./data/storage";
 
-// imports React's hooks for managing changing data
-import { useEffect, useState } from "react";
+// imports the sidebar
+import Sidebar from "./components/Sidebar";
+
+// imports the top bar
+import Header from "./components/Header";
+
+// imports the dashboard page
+import Dashboard from "./pages/Dashboard";
+
+// imports the project details page
+import ProjectDetails from "./pages/ProjectDetails";
 
 // imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
@@ -48,23 +39,8 @@ import ProjectModal from "./components/ProjectModal";
 // imports the task modal used for creating and editing tasks
 import TaskModal from "./components/TaskModal";
 
-// imports the project details page
-import ProjectDetails from "./components/ProjectDetails";
-
-// imports the date helper functions
-import { addDays, formatDate, getTodayISO } from "./utils/dates";
-
-// imports the shared statistic card
-import StatCard from "./components/StatCard";
-
-// imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "./components/Badges";
-
 // imports the shared delete confirmation dialog
 import ConfirmDialog from "./components/ConfirmDialog";
-
-// imports the task helper functions
-import { countTasksByStatus, getCompletionPercentage, getTaskProjectName } from "./utils/tasks";
 
 // loads the saved data once, when the application first starts
 const savedData = loadData();
@@ -74,6 +50,9 @@ function App() {
     // stores and manages the current list of projects, starting with the saved data
     const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
 
+    // stores and manages the current list of tasks, starting with the saved data
+    const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
+
     // stores the ID of the project currently being viewed
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
@@ -81,8 +60,17 @@ function App() {
     // only the ID is stored, so the details page always shows the latest version of the project
     const selectedProject = projectList.find((project) => project.id === selectedProjectId) ?? null;
 
+    // stores the text currently entered into the task search bar
+    const [taskSearch, setTaskSearch] = useState("");
+
     // tracks whether the project modal is currently visible
     const [showProjectModal, setShowProjectModal] = useState(false);
+
+    // tracks which project is currently being edited
+    const [editingProject, setEditingProject] = useState<Project | null>(null);
+
+    // tracks which project is currently being deleted
+    const [deletingProject, setDeletingProject] = useState<Project | null>(null);
 
     // tracks whether the task modal is currently visible
     const [showTaskModal, setShowTaskModal] = useState(false);
@@ -93,100 +81,28 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // tracks which project is currently being edited
-    const [editingProject, setEditingProject] = useState<Project | null>(null);
-
-    // tracks which project is currently being deleted
-    const [deletingProject, setDeletingProject] = useState<Project | null>(null);
-
-    // stores and manages the current list of tasks, starting with the saved data
-    const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
-
-    // stores the text currently entered into the task search bar
-    const [taskSearch, setTaskSearch] = useState("");
-
-    // stores the currently selected task status filter
-    const [statusFilter, setStatusFilter] = useState("All");
-
-    // stores the currently selected task priority filter
-    const [priorityFilter, setPriorityFilter] = useState("All");
-
-    // stores the currently selected project filter
-    const [projectFilter, setProjectFilter] = useState("All");
-
     // automatically saves all data whenever the projects or tasks change
     useEffect(() => {
         saveData({ projects: projectList, tasks: taskList });
     }, [projectList, taskList]);
 
-    // calculates the number of active projects
-    const activeProjects = projectList.filter((project) => project.status === "Active").length;
+    // opens the project modal to create a new project
+    function handleNewProject() {
+        setEditingProject(null);
+        setShowProjectModal(true);
+    }
 
-    // calculates the number of completed tasks
-    const completedTasks = countTasksByStatus(taskList, "Completed");
+    // opens the project modal to edit the given project
+    function handleEditProject(project: Project) {
+        setEditingProject(project);
+        setShowProjectModal(true);
+    }
 
-    // calculates the number of tasks currently in progress
-    const inProgressTasks = countTasksByStatus(taskList, "In Progress");
-
-    // calculates the total number of tasks
-    const totalTasks = taskList.length;
-
-    // retrieves today's date and the date 7 days from now in "YYYY-MM-DD" format
-    const today = getTodayISO();
-    const nextWeek = addDays(today, 7);
-
-    // formats today's date for the dashboard heading (e.g. "FRIDAY, DECEMBER 4, 2026")
-    const todayHeading = new Date()
-        .toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-        })
-        .toUpperCase();
-
-    // identifies tasks that are overdue and not yet completed
-    // "YYYY-MM-DD" dates can be compared directly as text
-    const overdueTasks = taskList.filter(
-        (task) => task.dueDate < today && task.status !== "Completed",
-    );
-
-    // calculates the total number of overdue tasks
-    const overdueTaskCount = overdueTasks.length;
-
-    // identifies unfinished tasks due within the next 7 days
-    const upcomingTasks = taskList.filter(
-        (task) => task.dueDate >= today && task.dueDate <= nextWeek && task.status !== "Completed",
-    );
-
-    // calculates the total number of upcoming tasks
-    const upcomingTaskCount = upcomingTasks.length;
-
-    // sorts upcoming tasks so the earliest deadline comes first
-    const sortedUpcomingTasks = [...upcomingTasks].sort((taskA, taskB) =>
-        taskA.dueDate.localeCompare(taskB.dueDate),
-    );
-
-    // filters tasks based on the text entered into the search bar
-    const filteredTasks = taskList.filter((task) => {
-        // checks whether the task's title or description matches the search text
-        const searchText = taskSearch.toLowerCase();
-        const matchesSearch =
-            task.title.toLowerCase().includes(searchText) ||
-            task.description.toLowerCase().includes(searchText);
-
-        // checks whether the task matches the selected status
-        const matchesStatus = statusFilter === "All" || task.status === statusFilter;
-
-        // checks whether the task matches the selected priority
-        const matchesPriority = priorityFilter === "All" || task.priority === priorityFilter;
-
-        // checks whether the task belongs to the selected project
-        const matchesProject = projectFilter === "All" || task.projectId === projectFilter;
-
-        // only displays tasks that match every active filter
-        return matchesSearch && matchesStatus && matchesPriority && matchesProject;
-    });
+    // opens the task modal to create a new task
+    function handleNewTask() {
+        setEditingTask(null);
+        setShowTaskModal(true);
+    }
 
     // opens the task modal to edit the given task
     function handleEditTask(task: Task) {
@@ -205,7 +121,7 @@ function App() {
                 ),
             );
         } else {
-            // creates a new project with a unique ID
+            // creates a new project with a unique ID (UUID)
             const newProject: Project = {
                 ...projectData,
                 id: crypto.randomUUID(),
@@ -231,7 +147,7 @@ function App() {
                 ),
             );
         } else {
-            // creates a new task with a unique ID
+            // creates a new task with a unique ID (UUID)
             const newTask: Task = {
                 ...taskData,
                 id: crypto.randomUUID(),
@@ -286,106 +202,12 @@ function App() {
         // main container for the entire application
         <div className="min-h-screen bg-[#11121A] text-slate-100">
             {/* SIDEBAR: Logo and Main Navigation */}
-            <aside className="fixed left-0 top-0 z-20 flex h-screen w-64 flex-col border-r border-white/10 bg-[#171822] px-5 py-6">
-                {/* Application Logo and Name */}
-                <div className="mb-10 flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600">
-                        <Sparkles size={22} className="text-white" />
-                    </div>
-
-                    <div>
-                        <h1 className="text-xl font-bold tracking-tight">FrameForge</h1>
-                        <p className="text-xs text-slate-500">Creative Workspace</p>
-                    </div>
-                </div>
-
-                {/* Main Navigation Links */}
-                <div className="flex-1">
-                    <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Workspace
-                    </p>
-
-                    <nav className="space-y-2">
-                        {/* Dashboard Navigation Item */}
-                        <div className="flex items-center gap-3 rounded-xl bg-violet-600/15 px-3 py-3 text-sm font-medium text-violet-300">
-                            <LayoutDashboard size={19} />
-                            Dashboard
-                        </div>
-
-                        {/* Projects Navigation Item */}
-                        <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                            <FolderKanban size={19} />
-                            My Projects
-                        </div>
-
-                        {/* Tasks Navigation Item */}
-                        <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                            <ListTodo size={19} />
-                            My Tasks
-                        </div>
-
-                        {/* Calendar Navigation Item */}
-                        <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                            <CalendarDays size={19} />
-                            Calendar
-                        </div>
-                    </nav>
-                </div>
-
-                {/* Settings Navigation Item (at the bottom of the sidebar) */}
-                <div className="border-t border-white/10 pt-5">
-                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">
-                        <Settings size={19} />
-                        Settings
-                    </div>
-
-                    {/* User Profile Placeholder */}
-                    <div className="mt-5 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500 text-sm font-bold">
-                            U
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">User Account</p>
-                            <p className="text-xs text-slate-500">Free Workspace</p>
-                        </div>
-
-                        <ChevronDown size={16} className="text-slate-500" />
-                    </div>
-                </div>
-            </aside>
+            <Sidebar />
 
             {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
             <main className="ml-64 min-h-screen">
                 {/* TOP BAR: Search, Notifications, and Profile Controls */}
-                <header className="flex h-20 items-center justify-between border-b border-white/10 px-10">
-                    {/* Search Bar */}
-                    <div className="flex w-80 items-center gap-3 rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5">
-                        {/* Search Icon */}
-                        <Search size={18} className="text-slate-500" />
-
-                        {/* Search Input */}
-                        <input
-                            type="text"
-                            value={taskSearch}
-                            onChange={(event) => setTaskSearch(event.target.value)}
-                            placeholder="Search tasks..."
-                            className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                        />
-                    </div>
-
-                    {/* Header Controls */}
-                    <div className="flex items-center gap-5">
-                        <Bell size={19} className="text-slate-400" />
-
-                        <div className="flex items-center gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-bold">
-                                U
-                            </div>
-                            <span className="text-sm text-slate-300">User</span>
-                        </div>
-                    </div>
-                </header>
+                <Header search={taskSearch} onSearchChange={setTaskSearch} />
 
                 {/* MAIN PAGE CONTENT: Displays either the Dashboard or Project Details */}
                 {selectedProject ? (
@@ -398,336 +220,19 @@ function App() {
                         onDeleteTask={(task) => setDeletingTask(task)}
                     />
                 ) : (
-                    // displays the main dashboard when no project is selected
-                    <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
-                        {/* Welcome Message and Page Introduction */}
-                        <section className="flex items-center justify-between">
-                            <div>
-                                <p className="mb-2 text-sm text-violet-400">{todayHeading}</p>
-
-                                <h2 className="text-3xl font-bold tracking-tight">Welcome back!</h2>
-
-                                <p className="mt-2 text-sm text-slate-400">
-                                    Here's what's happening with your creative projects.
-                                </p>
-                            </div>
-
-                            {/* New Project Button */}
-                            <button
-                                onClick={() => {
-                                    setEditingProject(null);
-                                    setShowProjectModal(true);
-                                }}
-                                className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
-                            >
-                                <Plus size={18} />
-                                New Project
-                            </button>
-                        </section>
-
-                        {/* OVERVIEW CARDS: Displays Important Workspace Statistics */}
-                        <section className="grid grid-cols-6 gap-5">
-                            {/* Active Projects Statistic */}
-                            <StatCard
-                                title="Active Projects"
-                                value={activeProjects}
-                                description="Currently in production"
-                                icon={<FolderKanban size={20} />}
-                                color="violet"
-                            />
-
-                            {/* Total Tasks Statistic */}
-                            <StatCard
-                                title="Total Tasks"
-                                value={totalTasks}
-                                description="Across all projects"
-                                icon={<ListTodo size={20} />}
-                                color="blue"
-                            />
-
-                            {/* Completed Tasks Statistic */}
-                            <StatCard
-                                title="Completed Tasks"
-                                value={completedTasks}
-                                description="Successfully finished"
-                                icon={<CheckCircle2 size={20} />}
-                                color="green"
-                            />
-
-                            {/* In-Progress Tasks Statistic */}
-                            <StatCard
-                                title="In Progress"
-                                value={inProgressTasks}
-                                description="Currently being worked on"
-                                icon={<Clock3 size={20} />}
-                                color="orange"
-                            />
-
-                            {/* Overdue Tasks Statistic */}
-                            <StatCard
-                                title="Overdue Tasks"
-                                value={overdueTaskCount}
-                                description="Past their due date"
-                                icon={<TriangleAlert size={20} />}
-                                color="red"
-                            />
-
-                            {/* Upcoming Deadlines Statistic */}
-                            <StatCard
-                                title="Upcoming Deadlines"
-                                value={upcomingTaskCount}
-                                description="Due within 7 days"
-                                icon={<CalendarDays size={20} />}
-                                color="blue"
-                            />
-                        </section>
-
-                        {/* PROJECTS SECTION: Displays User's Current Projects */}
-                        <section>
-                            {/* Section Heading and Project Navigation Placeholder */}
-                            <div className="mb-5 flex items-center justify-between">
-                                <div>
-                                    <h3 className="text-xl font-semibold">Recent Projects</h3>
-                                    <p className="mt-1 text-sm text-slate-500">
-                                        Keep track of your creative work.
-                                    </p>
-                                </div>
-
-                                <span className="flex items-center gap-1 text-sm text-violet-400">
-                                    View all projects
-                                    <ArrowUpRight size={16} />
-                                </span>
-                            </div>
-
-                            {/* generates one project card for every saved project */}
-                            <div className="grid grid-cols-2 gap-5">
-                                {projectList.map((project) => (
-                                    <ProjectCard
-                                        key={project.id}
-                                        project={project}
-                                        tasks={taskList.filter(
-                                            (task) => task.projectId === project.id,
-                                        )}
-                                        onOpen={() => setSelectedProjectId(project.id)}
-                                        onEdit={(selectedProject) => {
-                                            setEditingProject(selectedProject);
-                                            setShowProjectModal(true);
-                                        }}
-                                        onDelete={() => {
-                                            setDeletingProject(project);
-                                        }}
-                                    />
-                                ))}
-                            </div>
-                        </section>
-
-                        {/* UPCOMING DEADLINES: Displays Tasks Approaching Their Due Dates */}
-                        <section>
-                            {/* Section Heading */}
-                            <div className="mb-5">
-                                <h3 className="text-xl font-semibold">Upcoming Deadlines</h3>
-
-                                <p className="mt-1 text-sm text-slate-500">
-                                    Keep an eye on the tasks that need your attention.
-                                </p>
-                            </div>
-
-                            {/* Upcoming Deadlines Container */}
-                            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
-                                {/* generates a row for each upcoming task, showing the 5 nearest deadlines */}
-                                {sortedUpcomingTasks.slice(0, 5).map((task) => (
-                                    <div
-                                        key={task.id}
-                                        className="flex items-center justify-between gap-5 border-b border-white/5 px-6 py-5 last:border-0"
-                                    >
-                                        {/* Task Information */}
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium text-slate-200">
-                                                {task.title}
-                                            </p>
-
-                                            <p className="mt-1 truncate text-xs text-slate-500">
-                                                {getTaskProjectName(task, projectList)}
-                                            </p>
-                                        </div>
-
-                                        {/* Task Priority */}
-                                        <div className="shrink-0">
-                                            <PriorityBadge priority={task.priority} />
-                                        </div>
-
-                                        {/* Task Due Date */}
-                                        <div className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
-                                            <CalendarDays size={15} />
-                                            Due {formatDate(task.dueDate)}
-                                        </div>
-                                    </div>
-                                ))}
-
-                                {/* displays a message when there are no upcoming deadlines */}
-                                {sortedUpcomingTasks.length === 0 && (
-                                    <div className="px-6 py-10 text-center text-sm text-slate-500">
-                                        No upcoming deadlines. You're all caught up!
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-
-                        {/* TASK SECTION: Displays Simplified Task Overview */}
-                        <section>
-                            {/* Task Section Heading and Actions */}
-                            <div className="mb-5 flex items-center justify-between">
-                                {/* Task Section Introduction */}
-                                <div>
-                                    <h3 className="text-xl font-semibold">Task Overview</h3>
-                                    <p className="mt-1 text-sm text-slate-500">
-                                        A look at your recent tasks and priorities.
-                                    </p>
-                                </div>
-
-                                {/* New Task Button */}
-                                <button
-                                    onClick={() => {
-                                        setEditingTask(null);
-                                        setShowTaskModal(true);
-                                    }}
-                                    className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
-                                >
-                                    <Plus size={18} />
-                                    New Task
-                                </button>
-                            </div>
-
-                            {/* TASK FILTERS: Allows users to narrow down the displayed tasks */}
-                            <div className="mb-4 flex flex-wrap gap-3">
-                                {/* Status Filter */}
-                                <select
-                                    value={statusFilter}
-                                    onChange={(event) => setStatusFilter(event.target.value)}
-                                    className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                                >
-                                    <option value="All">All Statuses</option>
-
-                                    {TASK_STATUSES.map((status) => (
-                                        <option key={status} value={status}>
-                                            {status}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                {/* Priority Filter */}
-                                <select
-                                    value={priorityFilter}
-                                    onChange={(event) => setPriorityFilter(event.target.value)}
-                                    className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                                >
-                                    <option value="All">All Priorities</option>
-
-                                    {TASK_PRIORITIES.map((priority) => (
-                                        <option key={priority} value={priority}>
-                                            {priority} Priority
-                                        </option>
-                                    ))}
-                                </select>
-
-                                {/* Project Filter */}
-                                <select
-                                    value={projectFilter}
-                                    onChange={(event) => setProjectFilter(event.target.value)}
-                                    className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
-                                >
-                                    <option value="All">All Projects</option>
-
-                                    {projectList.map((project) => (
-                                        <option key={project.id} value={project.id}>
-                                            {project.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Task List Container */}
-                            <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
-                                {/* Task Heading */}
-                                <div className="grid grid-cols-[2fr_1.5fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                    <span className="pl-[30px] text-left">Task</span>
-                                    <span>Project</span>
-                                    <span>Priority</span>
-                                    <span>Status</span>
-                                    <span></span>
-                                </div>
-
-                                {/* generates one row for every task that matches the current filters */}
-                                {filteredTasks.map((task) => (
-                                    <div
-                                        key={task.id}
-                                        className="grid grid-cols-[2fr_1.5fr_1fr_280px] items-center border-b border-white/5 px-6 py-5 last:border-0"
-                                    >
-                                        {/* Task Name and Due Date */}
-                                        <div className="flex items-center gap-3">
-                                            {task.status === "Completed" ? (
-                                                <CheckCircle2
-                                                    size={18}
-                                                    className="text-green-400"
-                                                />
-                                            ) : (
-                                                <Circle size={18} className="text-slate-500" />
-                                            )}
-
-                                            <div>
-                                                <p className="text-sm font-medium">{task.title}</p>
-                                                <p className="mt-1 text-xs text-slate-500">
-                                                    Due {formatDate(task.dueDate)}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        {/* Associated Project */}
-                                        <span className="text-sm text-slate-400">
-                                            {getTaskProjectName(task, projectList)}
-                                        </span>
-
-                                        {/* Task Priority Badge */}
-                                        <PriorityBadge priority={task.priority} />
-
-                                        {/* Task Status and Actions */}
-                                        <div className="grid grid-cols-[150px_auto_auto] items-center gap-4">
-                                            {/* Task Status Badge */}
-                                            <StatusBadge status={task.status} className="w-full" />
-
-                                            {/* Edit Task Button */}
-                                            <button
-                                                onClick={() => handleEditTask(task)}
-                                                className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
-                                            >
-                                                Edit
-                                            </button>
-
-                                            {/* Delete Task Button */}
-                                            <button
-                                                onClick={() => setDeletingTask(task)}
-                                                className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:border-red-500/50 hover:bg-red-500/10"
-                                            >
-                                                Delete
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-
-                                {/* displays a message when no tasks match the current filters */}
-                                {filteredTasks.length === 0 && (
-                                    <div className="px-6 py-10 text-center text-sm text-slate-500">
-                                        No tasks found. Try changing your search or filters.
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-
-                        {/* Footer */}
-                        <footer className="border-t border-white/10 pt-6 text-center text-xs text-slate-600">
-                            FrameForge © 2026. Your creative workspace.
-                        </footer>
-                    </div>
+                    // displays the dashboard when no project is selected
+                    <Dashboard
+                        projects={projectList}
+                        tasks={taskList}
+                        search={taskSearch}
+                        onOpenProject={(project) => setSelectedProjectId(project.id)}
+                        onNewProject={handleNewProject}
+                        onEditProject={handleEditProject}
+                        onDeleteProject={(project) => setDeletingProject(project)}
+                        onNewTask={handleNewTask}
+                        onEditTask={handleEditTask}
+                        onDeleteTask={(task) => setDeletingTask(task)}
+                    />
                 )}
             </main>
 
@@ -778,106 +283,6 @@ function App() {
                     onCancel={() => setDeletingTask(null)}
                 />
             )}
-        </div>
-    );
-}
-
-/*
-    ProjectCard Component
-
-    Purpose:
-    Displays an individual project and its completion progress.
-
-    Properties:
-    - project: The project being displayed.
-    - tasks: The tasks that belong to this project.
-    - onOpen: Opens the project's details page.
-    - onEdit: Opens the project modal to edit this project.
-    - onDelete: Opens the delete confirmation dialog for this project.
-*/
-
-function ProjectCard({
-    project,
-    tasks,
-    onEdit,
-    onDelete,
-    onOpen,
-}: {
-    project: Project;
-    tasks: Task[];
-    onEdit: (project: Project) => void;
-    onDelete: () => void;
-    onOpen: () => void;
-}) {
-    // calculates the percentage of this project's tasks that are completed
-    const progress = getCompletionPercentage(tasks);
-
-    return (
-        <div className="rounded-2xl border border-white/10 bg-[#191A25] p-6 transition hover:border-violet-500/40">
-            {/* Project Category and Status */}
-            <div className="mb-5 flex items-center justify-between">
-                <span className="inline-flex shrink-0 whitespace-nowrap rounded-lg bg-violet-500/10 px-3 py-1.5 text-xs text-violet-300">
-                    {project.category}
-                </span>
-
-                <StatusBadge status={project.status} className="shrink-0" />
-            </div>
-
-            {/* Project Name and Description */}
-            <button onClick={onOpen} className="block w-full text-left">
-                <h4 className="text-lg font-semibold transition hover:text-violet-300">
-                    {project.name}
-                </h4>
-
-                <p className="mt-2 text-sm text-slate-500">{project.description}</p>
-            </button>
-
-            {/* Project Progress Information */}
-            <div className="mt-7">
-                <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs text-slate-400">Project Progress</span>
-
-                    <span className="text-sm font-semibold text-violet-300">{progress}%</span>
-                </div>
-
-                {/* Progress Bar: its width matches the project's progress */}
-                <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                    <div
-                        className="h-full rounded-full bg-violet-500 transition-all"
-                        style={{ width: `${progress}%` }}
-                    />
-                </div>
-            </div>
-
-            {/* Project Deadline and Actions */}
-            <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-                {/* Project Deadline */}
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <CalendarDays size={15} />
-                    Deadline: {formatDate(project.deadline)}
-                </div>
-
-                {/* Project Actions */}
-                <div className="flex items-center gap-2">
-                    {/* Edit Project Button */}
-                    <button
-                        onClick={() => onEdit(project)}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
-                    >
-                        <Pencil size={14} />
-                        Edit
-                    </button>
-
-                    {/* Delete Project Button */}
-                    <button
-                        onClick={onDelete}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
-                    >
-                        <Trash2 size={14} />
-                        Delete
-                    </button>
-                </div>
-            </div>
         </div>
     );
 }
