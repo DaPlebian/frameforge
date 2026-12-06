@@ -83,7 +83,7 @@ function Sidebar() {
                     Workspace
                 </p>
 
-                    <nav className="space-y-2">
+                <nav className="space-y-2">
                     {/* generates a link for each main navigation item */}
                     {navigationItems.map((item) => (
                         <SidebarLink key={item.to} {...item} />

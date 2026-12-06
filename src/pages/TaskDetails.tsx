@@ -163,7 +163,6 @@ function TaskDetails({ projects, tasks, onEditTask, onDeleteTask }: TaskDetailsP
                 )}
             </section>
 
-
             {/* TASK INFORMATION: ID, Project, Priority, Status, and Dates */}
             <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <h3 className="text-lg font-semibold">Task Information</h3>

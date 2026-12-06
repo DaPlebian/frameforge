@@ -54,8 +54,13 @@ interface DashboardProps {
 }
 
 // defines the Dashboard component
-function Dashboard({ projects, tasks, onNewProject, onEditProject, onDeleteProject }: DashboardProps) {
-
+function Dashboard({
+    projects,
+    tasks,
+    onNewProject,
+    onEditProject,
+    onDeleteProject,
+}: DashboardProps) {
     // calculates the number of active projects
     const activeProjects = projects.filter((project) => project.status === "Active").length;
 
@@ -190,7 +195,9 @@ function Dashboard({ projects, tasks, onNewProject, onEditProject, onDeleteProje
                 <div className="mb-5 flex items-center justify-between">
                     <div>
                         <h3 className="text-xl font-semibold">Recent Projects</h3>
-                        <p className="mt-1 text-sm text-slate-500">Keep track of your creative work.</p>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Keep track of your creative work.
+                        </p>
                     </div>
 
                     <Link

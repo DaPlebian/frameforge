@@ -5,8 +5,8 @@
     Saves and loads all FrameForge data using the browser's localStorage.
 
     Responsibilities:
-    - Load saved projects and tasks, or the sample data if nothing is saved.
-    - Save projects and tasks.
+    - Load saved projects, stages, and tasks, or the sample data if nothing is saved.
+    - Save projects, stages, and tasks.
     - Protect the app from missing or corrupted saved data.
     - Upgrade data saved by older versions of FrameForge.
 
@@ -16,8 +16,18 @@
     need to change.
 */
 
-// imports the sample data and the Project and Task types
-import { sampleProjects, sampleTasks, type Project, type Task } from "./projects";
+// imports the sample data and the Project, Stage, and Task types
+import {
+    sampleProjects,
+    sampleStages,
+    sampleTasks,
+    type Project,
+    type Stage,
+    type Task,
+} from "./projects";
+
+// imports the helper that creates a project's stages from a template
+import { createStagesFromTemplate } from "./templates";
 
 // the localStorage key all FrameForge data is saved under
 const STORAGE_KEY = "frameforge-data";
@@ -34,27 +44,40 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 5;
+const CURRENT_VERSION = 6;
 
-// describes the projects and tasks the rest of the app works with
+// describes the projects, stages, and tasks the rest of the app works with
 export interface FrameForgeData {
     projects: Project[];
+    stages: Stage[];
     tasks: Task[];
 }
 
 /*
     Describes data as it is saved in localStorage.
     Its projects and tasks are 'unknown' because data saved by an older version
-    may not match the current Project and Task interfaces until it is upgraded.
+    may not match the current interfaces until it is upgraded.
+    'stages' is optional because data saved before version 6 has none.
 */
 interface SavedData {
     version: number;
     projects: unknown[];
+    stages?: unknown[];
     tasks: unknown[];
 }
 
 // a saved project or task whose fields can be read and changed during an upgrade
 type SavedRecord = Record<string, unknown>;
+
+// the template whose stages each project category receives when upgrading to version 6
+// categories not listed here receive the general template's stages
+const CATEGORY_TEMPLATES: Record<string, string> = {
+    Animation: "3d-animation",
+    "3D Animation": "3d-animation",
+    "2D Animation": "2d-animation",
+    "Game Development": "game-development",
+    "Visual Effects": "visual-effects",
+};
 
 /*
     Upgrade steps, one per version.
@@ -103,7 +126,7 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
         tasks: data.tasks,
     }),
 
-    // version 3 → 4: adds start dates to projects, and descriptions and start dates to tasks
+    // version 3 -> 4: adds start dates to projects, and descriptions and start dates to tasks
     3: (data) => ({
         version: 4,
         projects: data.projects.map((project) => {
@@ -140,17 +163,34 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
         });
 
         // gives every task a new ID and points it to its project's new ID
-        const tasks = data.tasks = data.tasks.map((task) => {
+        const tasks = data.tasks.map((task) => {
             const upgradedTask = { ...(task as SavedRecord) };
 
             upgradedTask.id = crypto.randomUUID();
-            upgradedTask.projectId = 
+            upgradedTask.projectId =
                 newProjectIds.get(upgradedTask.projectId) ?? String(upgradedTask.projectId);
 
             return upgradedTask;
         });
 
         return { version: 5, projects, tasks };
+    },
+
+    // version 5 -> 6: adds production stages, giving each project the stages of the
+    // template that matches its category, and leaves every existing task without a stage
+    5: (data) => {
+        // creates the stages for every project and joins them into one list
+        const stages = data.projects.flatMap((project) => {
+            const { id, category } = project as SavedRecord;
+            const templateId = CATEGORY_TEMPLATES[String(category)] ?? "general";
+
+            return createStagesFromTemplate(templateId, String(id));
+        });
+
+        // gives every task an empty stage
+        const tasks = data.tasks.map((task) => ({ ...(task as SavedRecord), stageId: null }));
+
+        return { version: 6, projects: data.projects, stages, tasks };
     },
 };
 
@@ -162,9 +202,10 @@ function upgradedData(data: SavedData): FrameForgeData {
         upgraded = migrations[upgraded.version](upgraded);
     }
 
-    // the upgraded data now matches the current Project and Task interfaces
+    // the upgraded data now matches the current Project, Stage, and Task interfaces
     return {
         projects: upgraded.projects as Project[],
+        stages: (upgraded.stages ?? []) as Stage[],
         tasks: upgraded.tasks as Task[],
     };
 }
@@ -177,9 +218,14 @@ function readSavedData(): SavedData | null {
     if (saved) {
         const data = JSON.parse(saved) as SavedData;
 
-        // stops if the saved data is missing its project or task lists
-        if (!Array.isArray(data.projects) || !Array.isArray(data.tasks)) {
-            throw new Error("Saved data is missing its project or tasks.");
+        // stops if the saved data is missing its project or task lists,
+        // or has a stage list that is not actually a list
+        if (
+            !Array.isArray(data.projects) ||
+            !Array.isArray(data.tasks) ||
+            (data.stages !== undefined && !Array.isArray(data.stages))
+        ) {
+            throw new Error("Saved data is missing its projects or tasks.");
         }
 
         return data;
@@ -223,14 +269,15 @@ export function loadData(): FrameForgeData {
         );
     }
 
-    return { projects: sampleProjects, tasks: sampleTasks };
+    return { projects: sampleProjects, stages: sampleStages, tasks: sampleTasks };
 }
 
-// saves all projects and tasks in the current format
+// saves all projects, stages, and tasks in the current format
 export function saveData(data: FrameForgeData): void {
     const savedData: SavedData = {
         version: CURRENT_VERSION,
         projects: data.projects,
+        stages: data.stages,
         tasks: data.tasks,
     };
 

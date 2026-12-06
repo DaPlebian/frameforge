@@ -7,14 +7,18 @@
 
     Responsibilities:
     - Define the structure of a project.
+    - Define the structure of a production stage.
     - Define the structure of a task.
-    - Provide sample projects and tasks.
+    - Provide sample projects, stages, tasks.
 
     Note:
     The sample data is only used the first time FrameForge runs,
     before anything has been saved to localStorage. In Phase 15,
     projects and tasks will come from a database instead.
 */
+
+// imports the helper that creates a project's stages from a template
+import { createStagesFromTemplate } from "./templates";
 
 // lists every possible project status, in the order a project usually moves through them
 export const PROJECT_STATUSES = ["Planning", "Active", "On Hold", "Completed", "Archived"] as const;
@@ -56,6 +60,21 @@ export interface Project {
     deadline: string;
 }
 
+// describes a production stage: one step of a project's pipeline (e.g. "Modeling")
+export interface Stage {
+    // unique identifier (UUID)
+    id: string;
+
+    // the ID of the project this stage belongs to
+    projectId: string;
+
+    name: string;
+    description: string;
+
+    // position in the pipeline, starting at 0 for the first stage
+    order: number;
+}
+
 // describes the information that every task must contain
 export interface Task {
     // unique identifier (UUID)
@@ -65,6 +84,9 @@ export interface Task {
 
     // the ID of the project this task belongs to
     projectId: string;
+
+    // the ID of the production stage this task belongs to, or null if it has none
+    stageId: string | null;
 
     priority: TaskPriority;
     status: TaskStatus;
@@ -127,13 +149,32 @@ export const sampleProjects: Project[] = [
     },
 ];
 
+// creates each sample project's stages from the template that suits it
+const sampleProjectStages = {
+    shortFilm: createStagesFromTemplate("3d-animation", sampleProjectIds.shortFilm),
+    gamePrototype: createStagesFromTemplate("game-development", sampleProjectIds.gamePrototype),
+    environments: createStagesFromTemplate("general", sampleProjectIds.environments),
+    portfolio: createStagesFromTemplate("general", sampleProjectIds.portfolio),
+};
+
+// sample stages loaded when no saved stages exist
+export const sampleStages: Stage[] = [
+    ...sampleProjectStages.shortFilm,
+    ...sampleProjectStages.gamePrototype,
+    ...sampleProjectStages.environments,
+    ...sampleProjectStages.portfolio,
+];
+
 // sample tasks loaded when no saved tasks exist
 export const sampleTasks: Task[] = [
-        {
+    {
         id: crypto.randomUUID(),
         title: "Finish character modeling",
-        description: "Complete the high-poly model of the main character and prepare it for retopology.",
+        description:
+            "Complete the high-poly model of the main character and prepare it for retopology.",
         projectId: sampleProjectIds.shortFilm,
+        // the "Modeling" stage
+        stageId: sampleProjectStages.shortFilm[2].id,
         priority: "High",
         status: "In Progress",
         startDate: "2026-11-20",
@@ -144,7 +185,9 @@ export const sampleTasks: Task[] = [
         id: crypto.randomUUID(),
         title: "Create player movement system",
         description: "Implement walking, running, and jumping with responsive controls.",
-        projectId: sampleProjectIds.shortFilm,
+        projectId: sampleProjectIds.gamePrototype,
+        // the "Prototyping" stage
+        stageId: sampleProjectStages.gamePrototype[1].id,
         priority: "High",
         status: "Not Started",
         startDate: "2026-11-30",
@@ -155,7 +198,9 @@ export const sampleTasks: Task[] = [
         id: crypto.randomUUID(),
         title: "Finalize environment lighting",
         description: "Balance the key, fill, and ambient lights across all three environments.",
-        projectId: sampleProjectIds.shortFilm,
+        projectId: sampleProjectIds.environments,
+        // the "Production" stage
+        stageId: sampleProjectStages.environments[1].id,
         priority: "Medium",
         status: "In Progress",
         startDate: "2026-11-25",
@@ -166,7 +211,9 @@ export const sampleTasks: Task[] = [
         id: crypto.randomUUID(),
         title: "Research website layouts",
         description: "Collect reference portfolios and note layouts that suit a creative showcase.",
-        projectId: sampleProjectIds.shortFilm,
+        projectId: sampleProjectIds.portfolio,
+        // the "Planning" stage
+        stageId: sampleProjectStages.portfolio[0].id,
         priority: "Low",
         status: "Completed",
         startDate: "2026-11-21",

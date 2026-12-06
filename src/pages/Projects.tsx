@@ -46,7 +46,13 @@ interface ProjectsProps {
 }
 
 // defines the Projects component
-function Projects({ projects, tasks, onNewProject, onEditProject, onDeleteProject }: ProjectsProps) {
+function Projects({
+    projects,
+    tasks,
+    onNewProject,
+    onEditProject,
+    onDeleteProject,
+}: ProjectsProps) {
     // stores the currently selected tab
     const [selectedTab, setSelectedTab] = useState<ProjectTab>("All");
 

@@ -48,7 +48,6 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
     // stores the deadline in "YYYY-MM-DD" format, which the date input uses directly
     const [deadline, setDeadline] = useState(editingProject?.deadline ?? "");
 
-    
     // checks whether the deadline comes before the start date
     const datesInvalid = startDate !== "" && deadline !== "" && deadline < startDate;
 

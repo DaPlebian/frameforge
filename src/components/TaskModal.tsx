@@ -79,6 +79,9 @@ function TaskModal({ onClose, onSave, projects, initialTask }: TaskModalProps) {
             title: title.trim(),
             description: description.trim(),
             projectId,
+            // keeps the task's stage, unless the task moved to ao different project
+            stageId:
+                initialTask && initialTask.projectId === projectId ? initialTask.stageId : null,
             priority,
             status,
             startDate,

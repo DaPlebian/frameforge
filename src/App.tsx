@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
 import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
 // imports the Project and Task types
-import type { Project, Task } from "./data/projects";
+import type { Project, Stage, Task } from "./data/projects";
 
 // imports the functions that load and save FrameForge's data
 import { loadData, saveData } from "./data/storage";
@@ -68,6 +68,9 @@ function App() {
     // stores and manages the current list of projects, starting with the saved data
     const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
 
+    // stores and manages the current list of production stages, starting with the saved data
+    const [stageList, setStageList] = useState<Stage[]>(savedData.stages);
+
     // stores and manages the current list of tasks, starting with the saved data
     const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
 
@@ -107,7 +110,7 @@ function App() {
 
     // automatically saves all data whenever the projects or tasks change
     useEffect(() => {
-        saveData({ projects: projectList, tasks: taskList });
+        saveData({ projects: projectList, stages: stageList, tasks: taskList });
     }, [projectList, taskList]);
 
     // scrolls back to the top of the window whenever the page changes
@@ -214,6 +217,11 @@ function App() {
         // removes the selected project from the project list
         setProjectList((currentProjects) =>
             currentProjects.filter((project) => project.id !== deletingProject.id),
+        );
+
+        // removes all stages associated with the deleted project
+        setStageList((currentStages) =>
+            currentStages.filter((stage) => stage.projectId !== deletingProject.id),
         );
 
         // removes all tasks associated with the deleted project
