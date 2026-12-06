@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
-    - Display the Overview and Pipeline tabs.
+    - Display the Overview, Pipelinem and Board tabs.
     - Share the project, its stages, and its tasks with the open tab.
     - Provide navigation back to the projects page.
 
@@ -19,7 +19,7 @@
 import { Link, NavLink, Outlet, useParams } from "react-router";
 
 // imports icons from the Lucide React library
-import { ArrowLeft, LayoutDashboard, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, SquareKanban, Workflow, type LucideIcon } from "lucide-react";
 
 // imports the message shown when the project cannot be found
 import NotFound from "../components/NotFound";
@@ -143,6 +143,12 @@ function ProjectDetails({ projects, stages: allStages, tasks: allTasks }: Projec
                         to={`/projects/${project.id}/pipeline`}
                         label="Pipeline"
                         icon={Workflow}
+                    />
+
+                    <ProjectTab
+                        to={`/projects/${project.id}/board`}
+                        label="Board"
+                        icon={SquareKanban}
                     />
                 </nav>
             </section>

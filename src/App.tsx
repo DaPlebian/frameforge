@@ -52,6 +52,7 @@ import ProjectDetails from "./pages/ProjectDetails";
 // imports the project tab pages
 import ProjectOverview from "./pages/ProjectOverview";
 import ProjectPipeline from "./pages/ProjectPipeline";
+import ProjectBoard from "./pages/ProjectBoard";
 
 // imports the task details page
 import TaskDetails from "./pages/TaskDetails";
@@ -382,6 +383,9 @@ function App() {
                                 />
                             }
                         />
+
+                        {/* Board Tab (/projects/:projectId/board) */}
+                        <Route path="board" element={<ProjectBoard />} />
                     </Route>
 
                     {/* Task Details */}
