@@ -24,6 +24,9 @@ import type { Project, Stage, Task } from "./data/projects";
 // imports the functions that load and save FrameForge's data
 import { loadData, saveData } from "./data/storage";
 
+// imports the helper that creates a project's stages from a template
+import { createStagesFromTemplate } from "./data/templates";
+
 // imports the sidebar
 import Sidebar from "./components/Sidebar";
 
@@ -153,7 +156,8 @@ function App() {
     }
 
     // saves a newly created project or updates an existing project
-    function handleSaveProject(projectData: Omit<Project, "id">) {
+    // new projects also receive the stages of the chosen template
+    function handleSaveProject(projectData: Omit<Project, "id">, templateId: string) {
         // checks whether the user is editing an existing project
         if (editingProject) {
             // updates the matching project without changing its ID
@@ -171,6 +175,10 @@ function App() {
 
             // adds the new project to the existing list
             setProjectList((currentProjects) => [...currentProjects, newProject]);
+
+            // creates the new project's stages from the chosen template
+            const newStages = createStagesFromTemplate(templateId, newProject.id);
+            setStageList((currentStages) => [...currentStages, ...newStages]);
         }
 
         // closes the modal and clears the editing selection

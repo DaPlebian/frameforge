@@ -7,6 +7,7 @@
     Responsibilities:
     - Collect project information from the user, including its status.
     - Pre-fill the form when an existing project is being edited.
+    - Let the user choose a production template when creating a project.
     - Validate required form fields.
     - Send the completed project information back to App.tsx.
 
@@ -23,13 +24,17 @@ import { PROJECT_STATUSES, type Project, type ProjectStatus } from "../data/proj
 // imports the helper that returns today's date
 import { getTodayISO } from "../utils/dates";
 
+// imports the list of project templates
+import { PROJECT_TEMPLATES } from "../data/templates";
+
 // defines the information this component receives from App.tsx
 interface ProjectModalProps {
     // function that closes the modal
     onClose: () => void;
 
-    // sends the completed project information back to App.tsx
-    onSave: (project: Omit<Project, "id">) => void;
+    // sends the completed project information and the chosen template's ID back to App.tsx
+    // the template ID is "" when starting from scratch, and is ignored when editing
+    onSave: (project: Omit<Project, "id">, templateId: string) => void;
 
     // existing project being edited (undefined when creating)
     editingProject?: Project | null;
@@ -53,6 +58,12 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
 
     const [status, setStatus] = useState<ProjectStatus>(editingProject?.status ?? "Planning");
 
+    // stores the ID of the chosen production template (only used when creating a project)
+    const [templateId, setTemplateId] = useState("general");
+
+    // finds the chosen template, which is undefined when starting from scratch
+    const selectedTemplate = PROJECT_TEMPLATES.find((template) => template.id === templateId);
+
     // handles the form when the user submits it
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         // prevents the browser from refreshing the page
@@ -61,15 +72,18 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
         // stops if the deadline comes before the start date
         if (datesInvalid) return;
 
-        // sends the completed project information back to App.tsx
-        onSave({
-            name: name.trim(),
-            description: description.trim(),
-            category,
-            status,
-            startDate,
-            deadline: deadline,
-        });
+        // sends the completed project information and the chosen template back to App.tsx
+        onSave(
+            {
+                name: name.trim(),
+                description: description.trim(),
+                category,
+                status,
+                startDate,
+                deadline,
+            },
+            templateId,
+        );
     }
 
     return (
@@ -159,6 +173,50 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
                         <option value="Other">Other</option>
                     </select>
                 </div>
+
+                {/* Production Template (only shown when creating a project) */}
+                {!editingProject && (
+                    <div className="mb-5">
+                        <label className="mb-2 block text-sm font-medium text-slate-300">
+                            Production Template
+                        </label>
+
+                        <select
+                            value={templateId}
+                            onChange={(event) => setTemplateId(event.target.value)}
+                            className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
+                        >
+                            {PROJECT_TEMPLATES.map((template) => (
+                                <option key={template.id} value={template.id}>
+                                    {template.name}
+                                </option>
+                            ))}
+
+                            <option value="">Start from scratch (no stages)</option>
+                        </select>
+
+                        {/* Template Description */}
+                        <p className="mt-2 text-xs text-slate-500">
+                            {selectedTemplate
+                                ? selectedTemplate.description
+                                : "Begin with an empty pipeline and add your own stages later."}
+                        </p>
+
+                        {/* Template Stages: previews the stages the template will create */}
+                        {selectedTemplate && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {selectedTemplate.stages.map((stageName, index) => (
+                                    <span
+                                        key={stageName}
+                                        className="rounded-lg bg-violet-500/10 px-2.5 py-1 text-xs text-violet-300"
+                                    >
+                                        {index + 1}. {stageName}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Project Status */}
                 <div className="mb-5">
