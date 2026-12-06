@@ -14,6 +14,9 @@
 // imports React's useState hook for storing the task filters
 import { useState } from "react";
 
+// imports the link component for moving between pages
+import { Link } from "react-router";
+
 // imports icons from the Lucide React library
 import {
     ArrowUpRight,
@@ -75,8 +78,15 @@ function Dashboard({
     const [priorityFilter, setPriorityFilter] = useState("All");
     const [projectFilter, setProjectFilter] = useState("All");
 
-    // calculates the number of active projects
+        // calculates the number of active projects
     const activeProjects = projects.filter((project) => project.status === "Active").length;
+
+    // selects the 4 newest projects that are not archived, newest first
+    // new projects are added to the end of the list, so the last 4 are the newest
+    const recentProjects = projects
+        .filter((project) => project.status !== "Archived")
+        .slice(-4)
+        .reverse();
 
     // calculates the number of completed tasks
     const completedTasks = countTasksByStatus(tasks, "Completed");
@@ -219,22 +229,25 @@ function Dashboard({
 
             {/* PROJECTS SECTION: Displays User's Current Projects */}
             <section>
-                {/* Section Heading and Project Navigation Placeholder */}
+                {/* Section Heading and Link to All Projects */}
                 <div className="mb-5 flex items-center justify-between">
                     <div>
                         <h3 className="text-xl font-semibold">Recent Projects</h3>
                         <p className="mt-1 text-sm text-slate-500">Keep track of your creative work.</p>
                     </div>
 
-                    <span className="flex items-center gap-1 text-sm text-violet-400">
+                    <Link
+                        to="/projects"
+                        className="flex items-center gap-1 text-sm text-violet-400 transition hover:text-violet-300"
+                    >
                         View all projects
                         <ArrowUpRight size={16} />
-                    </span>
+                    </Link>
                 </div>
 
-                {/* generates one project card for every saved project */}
+                {/* generates one project card for each recent project */}
                 <div className="grid grid-cols-2 gap-5">
-                    {projects.map((project) => (
+                    {recentProjects.map((project) => (
                         <ProjectCard
                             key={project.id}
                             project={project}
@@ -244,6 +257,13 @@ function Dashboard({
                         />
                     ))}
                 </div>
+
+                {/* displays a message when there are no projects to show */}
+                {recentProjects.length === 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-[#191A25] px-6 py-10 text-center text-sm text-slate-500">
+                        No projects yet. Create one to get started!
+                    </div>
+                )}
             </section>
 
             {/* UPCOMING DEADLINES: Displays Tasks Approaching Their Due Dates */}

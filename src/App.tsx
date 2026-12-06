@@ -33,6 +33,9 @@ import Header from "./components/Header";
 // imports the dashboard page
 import Dashboard from "./pages/Dashboard";
 
+// imports the projects page
+import Projects from "./pages/Projects";
+
 // imports the project details page
 import ProjectDetails from "./pages/ProjectDetails";
 
@@ -192,7 +195,7 @@ function App() {
 
         // returns to the dashboard if the deleted project's page (or one of its task pages) is open
         if (projectMatch?.params.projectId === deletingProject.id) {
-            navigate("/", { replace: true });
+            navigate("/projects", { replace: true });
         }
 
         // removes the selected project from the project list
@@ -276,14 +279,16 @@ function App() {
                         }
                     />
 
-                    {/* My Projects (placeholder until Phase 9.4) */}
+                    {/* My Projects */}
                     <Route
                         path="/projects"
                         element={
-                            <ComingSoon
-                                title="My Projects"
-                                message="Every project in one place, filtered by status."
-                                phase="9.4"
+                            <Projects
+                                projects={projectList}
+                                tasks={taskList}
+                                onNewProject={handleNewProject}
+                                onEditProject={handleEditProject}
+                                onDeleteProject={(project) => setDeletingProject(project)}
                             />
                         }
                     />

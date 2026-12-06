@@ -9,7 +9,7 @@
     - Calculate and display project progress.
     - Display project task statistics.
     - Display tasks associated with the selected project.
-    - Provide navigation back to the dashboard.
+    - Provide navigation back to the projects page.
 */
 
 // imports the router tools for links and reading the address
@@ -77,7 +77,7 @@ function ProjectDetails({ projects, tasks: allTasks }: ProjectDetailsProps) {
                     className="mb-6 flex w-fit items-center gap-2 text-sm text-slate-400 transition hover:text-white"
                 >
                     <ArrowLeft size={18} />
-                    Back to Dashboard
+                    Back to Projects
                 </Link>
 
                 {/* Project Heading */}

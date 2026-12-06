@@ -49,14 +49,14 @@ export interface Project {
     category: string;
     status: ProjectStatus;
 
-    //stored as "YYYY-MM-DD"
+    // stored as "YYYY-MM-DD"
     startDate: string;
 
     // stored as "YYYY-MM-DD"
     deadline: string;
 }
 
-// describes the informatoin that every task must contain
+// describes the information that every task must contain
 export interface Task {
     // unique identifier (UUID)
     id: string;
