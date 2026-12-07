@@ -11,6 +11,7 @@
     - Let the user change a task's status by dragging its card to another column.
     - Support dragging with the keyboard and describe each drag to screen readers.
     - Let the user show only the tasks in one stage.
+    - Mark blocked tasks, and ask before moving one out of Not Started.
 
     How It Works:
     - The columns come from TASK_STATUSES, so a new status would get its own column automatically.
@@ -45,8 +46,14 @@ import {
 // imports icons from the Lucide React library
 import { CalendarDays } from "lucide-react";
 
-// imports the shared priority badge
-import { PriorityBadge } from "../components/Badges";
+// imports the shared priority and blocked badges
+import { BlockedBadge, PriorityBadge } from "../components/Badges";
+
+// imports the warning dialog shown before moving a blocked task
+import WarningDialog from "../components/WarningDialog";
+
+// imports the dependency helper functions
+import { getBlockingTasks, isTaskBlocked } from "../utils/dependencies";
 
 // imports the date helper functions
 import { formatDate, getTodayISO } from "../utils/dates";
@@ -103,10 +110,13 @@ const boardKeyboardCoordinates: KeyboardCoordinateGetter = (
 interface TaskCardContentProps {
     task: Task;
     stages: Stage[];
+
+    // whether the task is waiting on unfinished tasks
+    blocked: boolean;
 }
 
 // defines what a task card shows, shared by the real card and the floating card while dragging
-function TaskCardContent({ task, stages }: TaskCardContentProps) {
+function TaskCardContent({ task, stages, blocked }: TaskCardContentProps) {
     // checks whether the task is past its due date and not yet completed
     const overdue = task.dueDate < getTodayISO() && task.status !== "Completed";
 
@@ -119,6 +129,13 @@ function TaskCardContent({ task, stages }: TaskCardContentProps) {
 
             {/* Task Stage */}
             <p className="mt-1 truncate text-xs text-slate-500">{getTaskStageName(task, stages)}</p>
+
+            {/* Blocked Label: only shown while the task waits on unfinished tasks */}
+            {blocked && (
+                <div className="mt-2">
+                    <BlockedBadge />
+                </div>
+            )}
 
             {/* Task Priority and Due Date */}
             <div className="mt-3 flex items-center justify-between gap-2">
@@ -142,10 +159,11 @@ interface BoardCardProps {
     task: Task;
     stages: Stage[];
     projectId: string;
+    blocked: boolean;
 }
 
 // defines a single task card on the board, which can be dragged to another column
-function BoardCard({ task, stages, projectId }: BoardCardProps) {
+function BoardCard({ task, stages, projectId, blocked }: BoardCardProps) {
     // makes the card draggable, using the task's ID to identify it
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
 
@@ -161,7 +179,7 @@ function BoardCard({ task, stages, projectId }: BoardCardProps) {
                 isDragging ? "opacity-40" : ""
             }`}
         >
-            <TaskCardContent task={task} stages={stages} />
+            <TaskCardContent task={task} stages={stages} blocked={blocked} />
         </Link>
     );
 }
@@ -172,10 +190,13 @@ interface BoardColumnProps {
     tasks: Task[];
     stages: Stage[];
     projectId: string;
+
+    // the IDs of the project's blocked tasks
+    blockedTaskIds: Set<string>;
 }
 
 // defines a single status column on the board
-function BoardColumn({ status, tasks, stages, projectId }: BoardColumnProps) {
+function BoardColumn({ status, tasks, stages, projectId, blockedTaskIds }: BoardColumnProps) {
     // makes the column a drop area, using its status to identify it
     // 'isOver' is true while a dragged card is above this column
     const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -203,7 +224,13 @@ function BoardColumn({ status, tasks, stages, projectId }: BoardColumnProps) {
             >
                 {/* generates one card for each task in this column */}
                 {tasks.map((task) => (
-                    <BoardCard key={task.id} task={task} stages={stages} projectId={projectId} />
+                    <BoardCard
+                        key={task.id}
+                        task={task}
+                        stages={stages}
+                        projectId={projectId}
+                        blocked={blockedTaskIds.has(task.id)}
+                    />
                 ))}
 
                 {/* displays a placeholder when the column is empty */}
@@ -234,6 +261,22 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
     // finds the task being dragged, for the floating card
     const activeTask = tasks.find((task) => task.id === activeTaskId);
 
+    // finds the IDs of the project's blocked tasks, using all of its tasks (not just the filtered ones)
+    const blockedTaskIds = new Set(
+        tasks.filter((task) => isTaskBlocked(task, tasks)).map((task) => task.id),
+    );
+
+    // stores a move waiting for the user to confirm it (null when nothing is waiting)
+    const [pendingMove, setPendingMove] = useState<{ task: Task; status: TaskStatus } | null>(
+        null,
+    );
+
+    // checks whether a move should be confirmed first:
+    // a blocked task shouldn't leave Not Started until the tasks it depends on are finished
+    function needsBlockedWarning(task: Task, newStatus: TaskStatus): boolean {
+        return blockedTaskIds.has(task.id) && newStatus !== "Not Started";
+    }
+
     // the pointer sensor starts a drag only after moving 5 pixels, so a normal click still opens the task
     // the keyboard sensor lets a focused card be picked up with Space and moved with the arrow keys
     const sensors = useSensors(
@@ -263,11 +306,25 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
         const taskId = String(active.id);
         const newStatus = over.id as TaskStatus;
 
-        // only saves a change when the card actually moved to a different column
+        // stops when the card didn't actually move to a different column
         const task = tasks.find((item) => item.id === taskId);
-        if (task && task.status !== newStatus) {
-            onChangeTaskStatus(taskId, newStatus);
+        if (!task || task.status === newStatus) return;
+
+        // asks first before moving a blocked task forward
+        if (needsBlockedWarning(task, newStatus)) {
+            setPendingMove({ task, status: newStatus });
+            return;
         }
+
+        onChangeTaskStatus(taskId, newStatus);
+    }
+
+    // moves the waiting task after the user confirms, then closes the dialog
+    function handleConfirmMove() {
+        if (!pendingMove) return;
+
+        onChangeTaskStatus(pendingMove.task.id, pendingMove.status);
+        setPendingMove(null);
     }
 
     // stores the chosen stage filter: "all", "none" (tasks without a stage), or a stage's ID
@@ -301,10 +358,21 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                 ? `${getTaskTitle(active.id)} is over the ${over.id} column.`
                 : `${getTaskTitle(active.id)} is not over a column.`,
 
-        onDragEnd: ({ active, over }) =>
-            over
-                ? `${getTaskTitle(active.id)} was moved to ${over.id}.`
-                : `${getTaskTitle(active.id)} was dropped outside the board. Its status did not change.`,
+        onDragEnd: ({ active, over }) => {
+            if (!over) {
+                return `${getTaskTitle(active.id)} was dropped outside the board. Its status did not change.`;
+            }
+
+            // a blocked task waits for the user to confirm the move
+            const task = tasks.find((item) => item.id === active.id);
+            const newStatus = over.id as TaskStatus;
+
+            if (task && task.status !== newStatus && needsBlockedWarning(task, newStatus)) {
+                return `${task.title} is blocked by unfinished tasks. Confirm whether to move it to ${newStatus}.`;
+            }
+
+            return `${getTaskTitle(active.id)} was moved to ${over.id}.`;
+        },
 
         onDragCancel: ({ active }) =>
             `Moving ${getTaskTitle(active.id)} was cancelled. Its status did not change.`,
@@ -365,6 +433,7 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                             tasks={column.tasks}
                             stages={stages}
                             projectId={project.id}
+                            blockedTaskIds={blockedTaskIds}
                         />
                     ))}
                 </div>
@@ -373,11 +442,28 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                 <DragOverlay>
                     {activeTask && (
                         <div className="rotate-2 cursor-grabbing rounded-xl border border-violet-500/60 bg-[#191A25] p-4 shadow-2xl shadow-black/50">
-                            <TaskCardContent task={activeTask} stages={stages} />
+                            <TaskCardContent
+                                task={activeTask}
+                                stages={stages}
+                                blocked={blockedTaskIds.has(activeTask.id)}
+                            />
                         </div>
                     )}
                 </DragOverlay>
             </DndContext>
+
+            {/* Blocked Task Warning: asks before a blocked task leaves Not Started */}
+            {pendingMove && (
+                <WarningDialog
+                    title="Start a Blocked Task?"
+                    message={`"${pendingMove.task.title}" is waiting on ${getBlockingTasks(pendingMove.task, tasks)
+                        .map((item) => item.title)
+                        .join(", ")}. Move it to ${pendingMove.status} anyway?`}
+                    confirmLabel="Move Anyway"
+                    onConfirm={handleConfirmMove}
+                    onCancel={() => setPendingMove(null)}
+                />
+            )}
         </section>
     );
 }
