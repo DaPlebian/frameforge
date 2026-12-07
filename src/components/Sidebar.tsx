@@ -18,6 +18,7 @@ import {
     CalendarDays,
     ChevronDown,
     FolderKanban,
+    FolderOpen,
     LayoutDashboard,
     ListTodo,
     Settings,
@@ -38,6 +39,7 @@ const navigationItems: SidebarLinkProps[] = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/projects", label: "My Projects", icon: FolderKanban },
     { to: "/tasks", label: "My Tasks", icon: ListTodo },
+    { to: "/assets", label: "Asset Library", icon: FolderOpen },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
 

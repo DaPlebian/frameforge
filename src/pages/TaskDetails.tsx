@@ -9,6 +9,7 @@
     - Find the task whose ID is in the address and display its title, project, and stage.
     - Display the task's description, unique ID, priority level, current status, start date, and due date.
     - Display the tasks this task depends on, the tasks it is blocking, and warn when it is blocked.
+    - List the assets used in this task, linking to each one.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
@@ -25,6 +26,7 @@ import {
     Eye,
     Flag,
     FolderKanban,
+    FolderOpen,
     Hash,
     Layers,
     Link2,
@@ -41,8 +43,14 @@ import { Link, Navigate, useParams } from "react-router";
 // imports the message shown when the task cannot be found
 import NotFound from "../components/NotFound";
 
-// imports the Project, Stage, Task, and TaskStatus types
-import type { Project, Stage, Task, TaskStatus } from "../data/projects";
+// imports the Asset, Project, Stage, Task, and TaskStatus types
+import type { Asset, Project, Stage, Task, TaskStatus } from "../data/projects";
+
+// imports the asset category icon
+import AssetCategoryIcon from "../components/AssetCategoryIcon";
+
+// imports the helper that finds an asset's newest version
+import { getLatestVersion } from "../utils/assets";
 
 // imports the task stage name and sorting helpers
 import { getTaskStageName, sortUnfinishedFirst } from "../utils/tasks";
@@ -75,6 +83,7 @@ interface TaskDetailsProps {
     projects: Project[];
     stages: Stage[];
     tasks: Task[];
+    assets: Asset[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (task: Task) => void;
 }
@@ -140,7 +149,15 @@ function DependencyList({
 }
 
 // defines the TaskDetails component
-function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: TaskDetailsProps) {
+function TaskDetails({
+    projects,
+    stages,
+    tasks,
+    assets,
+    onEditTask,
+    onDeleteTask,
+}: TaskDetailsProps) {
+
     // reads the project and task IDs from the address (e.g. /projects/3f2b.../tasks/9a4d...)
     const { projectId, taskId } = useParams();
 
@@ -179,6 +196,9 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
     // finds the dependencies that are not completed yet, and whether the task is blocked
     const blockingTasks = getBlockingTasks(task, tasks);
     const blocked = isTaskBlocked(task, tasks);
+
+    // finds the assets used in this task
+    const relatedAssets = assets.filter((asset) => asset.taskIds.includes(task.id));
 
     // summarizes the dependencies for the information grid (e.g. "Waiting on 1 of 2")
     let dependencySummary = "None";
@@ -387,6 +407,54 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
                         allTasks={tasks}
                     />
                 </div>
+            </section>
+
+            {/* RELATED ASSETS: The Files Used in This Task */}
+            <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
+                <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold">
+                    <FolderOpen size={18} className="text-slate-500" />
+                    Related Assets
+                </h3>
+
+                <p className="mb-4 text-xs text-slate-500">
+                    The files this task uses. Choose them from an asset's Edit form.
+                </p>
+
+                {/* displays the assets, or a message when there are none */}
+                {relatedAssets.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-white/10 px-4 py-3 text-xs text-slate-500">
+                        No assets are linked to this task yet.
+                    </p>
+                ) : (
+                    <ul className="grid grid-cols-2 gap-2">
+                        {relatedAssets.map((asset) => (
+                            <li key={asset.id}>
+                                <Link
+                                    to={`/projects/${asset.projectId}/assets/${asset.id}`}
+                                    className="group flex items-center gap-3 rounded-xl border border-white/5 px-3 py-3 transition hover:border-white/15 hover:bg-white/[0.03]"
+                                >
+                                    <AssetCategoryIcon
+                                        category={asset.category}
+                                        size={16}
+                                        className="h-9 w-9"
+                                    />
+
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium text-slate-200 transition group-hover:text-violet-300">
+                                            {asset.name}
+                                        </p>
+
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            {asset.category} · v{getLatestVersion(asset)?.number}
+                                        </p>
+                                    </div>
+
+                                    <StatusBadge status={asset.status} className="shrink-0" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </section>
         </div>
     );

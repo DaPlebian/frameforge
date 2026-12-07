@@ -61,6 +61,9 @@ import Projects from "./pages/Projects";
 // imports the tasks page
 import Tasks from "./pages/Tasks";
 
+// imports the asset library page
+import AssetLibrary from "./pages/AssetLibrary";
+
 // imports the project details page
 import ProjectDetails from "./pages/ProjectDetails";
 
@@ -562,6 +565,7 @@ function App() {
                                 projects={projectList}
                                 stages={stageList}
                                 tasks={taskList}
+                                assets={assetList}
                                 onEditTask={handleEditTask}
                                 onDeleteTask={(task) => setDeletingTask(task)}
                             />
@@ -594,6 +598,18 @@ function App() {
                                 onNewTask={handleNewTask}
                                 onEditTask={handleEditTask}
                                 onDeleteTask={(task) => setDeletingTask(task)}
+                            />
+                        }
+                    />
+
+                    {/* Asset Library */}
+                    <Route
+                        path="/assets"
+                        element={
+                            <AssetLibrary
+                                projects={projectList}
+                                stages={stageList}
+                                assets={assetList}
                             />
                         }
                     />
