@@ -18,7 +18,7 @@
 import { Link, useOutletContext } from "react-router";
 
 // imports icons from the Lucide React library
-import { CalendarDays, CheckCircle2, Circle, Clock3, ListTodo } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, ListTodo } from "lucide-react";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
@@ -29,8 +29,11 @@ import { countTasksByStatus, getCompletionPercentage } from "../utils/tasks";
 // imports the shared statistic card
 import StatCard from "../components/StatCard";
 
-// imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "../components/Badges";
+// imports the shared status, priority badges, and the task state icon
+import { PriorityBadge, StatusBadge, TaskStateIcon } from "../components/Badges";
+
+// imports the helper that checks whether a task is blocked
+import { isTaskBlocked } from "../utils/dependencies";
 
 // imports the type describing the information the project page shares with its tabs
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -130,11 +133,11 @@ function ProjectOverview() {
                         >
                             {/* Task Information */}
                             <div className="flex items-center gap-3">
-                                {task.status === "Completed" ? (
-                                    <CheckCircle2 size={18} className="text-green-400" />
-                                ) : (
-                                    <Circle size={18} className="text-slate-500" />
-                                )}
+                                <TaskStateIcon
+                                    status={task.status}
+                                    blocked={isTaskBlocked(task, tasks)}
+                                    size={18}
+                                />
 
                                 <div>
                                     <p className="text-sm font-medium text-slate-200 transition group-hover:text-violet-300">

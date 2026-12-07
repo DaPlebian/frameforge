@@ -18,7 +18,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 // imports icons from the Lucide React library
-import { CheckCircle2, Circle, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 // imports the Project, Stage, and Task types and the lists of task statuses and priorities
 import {
@@ -35,8 +35,11 @@ import { formatDate } from "../utils/dates";
 // imports the task project and stage name helpers
 import { getTaskProjectName, getTaskStageName } from "../utils/tasks";
 
-// imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "../components/Badges";
+// imports the shared status, priority badges, and the task state icon
+import { PriorityBadge, StatusBadge, TaskStateIcon } from "../components/Badges";
+
+// imports the helper that checks whether a task is blocked
+import { isTaskBlocked } from "../utils/dependencies";
 
 // defines the information this component receives from App.tsx
 interface TasksProps {
@@ -186,11 +189,11 @@ function Tasks({
                         >
                             {/* Task Name and Due Date: the name links to the task's details page */}
                             <div className="flex items-center gap-3">
-                                {task.status === "Completed" ? (
-                                    <CheckCircle2 size={18} className="text-green-400" />
-                                ) : (
-                                    <Circle size={18} className="text-slate-500" />
-                                )}
+                                <TaskStateIcon
+                                    status={task.status}
+                                    blocked={isTaskBlocked(task, tasks)}
+                                    size={18}
+                                />
 
                                 <div>
                                     <Link

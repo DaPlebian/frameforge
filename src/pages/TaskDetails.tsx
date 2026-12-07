@@ -8,6 +8,7 @@
     Responsibilities:
     - Find the task whose ID is in the address and display its title, project, and stage.
     - Display the task's description, unique ID, priority level, current status, start date, and due date.
+    - Display the tasks this task depends on, the tasks it is blocking, and warn when it is blocked.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
@@ -26,6 +27,8 @@ import {
     FolderKanban,
     Hash,
     Layers,
+    Link2,
+    Lock,
     Pencil,
     RotateCcw,
     Trash2,
@@ -41,14 +44,22 @@ import NotFound from "../components/NotFound";
 // imports the Project, Stage, Task, and TaskStatus types
 import type { Project, Stage, Task, TaskStatus } from "../data/projects";
 
-// imports the task stage name helper
-import { getTaskStageName } from "../utils/tasks";
+// imports the task stage name and sorting helpers
+import { getTaskStageName, sortUnfinishedFirst } from "../utils/tasks";
+
+// imports the dependency helper functions
+import {
+    getBlockingTasks,
+    getDependencies,
+    getDependents,
+    isTaskBlocked,
+} from "../utils/dependencies";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
-// imports the shared status and priority badges
-import { PriorityBadge, StatusBadge } from "../components/Badges";
+// imports the shared status, priority badges, and the task state icon
+import { PriorityBadge, StatusBadge, TaskStateIcon } from "../components/Badges";
 
 // maps every task status to the icon shown beside it
 const statusIcons: Record<TaskStatus, LucideIcon> = {
@@ -66,6 +77,66 @@ interface TaskDetailsProps {
     tasks: Task[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (task: Task) => void;
+}
+
+// defines the information a dependency list receives
+interface DependencyListProps {
+    title: string;
+    description: string;
+    emptyMessage: string;
+
+    // the tasks shown in this list
+    listedTasks: Task[];
+
+    // every task, so each listed task can be checked for being blocked
+    allTasks: Task[];
+}
+
+// defines a list of related tasks, where each task links to its details page
+function DependencyList({
+    title,
+    description,
+    emptyMessage,
+    listedTasks,
+    allTasks,
+}: DependencyListProps) {
+    return (
+        <div>
+            {/* List Heading */}
+            <h4 className="text-sm font-medium text-slate-200">{title}</h4>
+            <p className="mt-1 text-xs text-slate-500">{description}</p>
+
+            {/* displays the tasks, or a message when there are none */}
+            {listedTasks.length === 0 ? (
+                <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-3 text-xs text-slate-500">
+                    {emptyMessage}
+                </p>
+            ) : (
+                <ul className="mt-3 space-y-1">
+                    {listedTasks.map((item) => (
+                        <li key={item.id}>
+                            <Link
+                                to={`/projects/${item.projectId}/tasks/${item.id}`}
+                                className="group flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-white/5"
+                            >
+                                <TaskStateIcon
+                                    status={item.status}
+                                    blocked={isTaskBlocked(item, allTasks)}
+                                    size={16}
+                                />
+
+                                <span className="min-w-0 flex-1 truncate text-sm text-slate-200 transition group-hover:text-violet-300">
+                                    {item.title}
+                                </span>
+
+                                <StatusBadge status={item.status} className="shrink-0" />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
 }
 
 // defines the TaskDetails component
@@ -100,6 +171,23 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
 
     // selects the icon that matches the task's status
     const StatusIcon = statusIcons[task.status];
+
+    // finds the tasks this task waits on, and the tasks waiting on it, unfinished first
+    const dependencies = sortUnfinishedFirst(getDependencies(task, tasks));
+    const dependents = sortUnfinishedFirst(getDependents(task, tasks));
+
+    // finds the dependencies that are not completed yet, and whether the task is blocked
+    const blockingTasks = getBlockingTasks(task, tasks);
+    const blocked = isTaskBlocked(task, tasks);
+
+    // summarizes the dependencies for the information grid (e.g. "Waiting on 1 of 2")
+    let dependencySummary = "None";
+
+    if (blockingTasks.length > 0) {
+        dependencySummary = `Waiting on ${blockingTasks.length} of ${dependencies.length}`;
+    } else if (dependencies.length > 0) {
+        dependencySummary = `All ${dependencies.length} completed`;
+    }
 
     return (
         // main container for the task details page
@@ -149,6 +237,19 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
                         </button>
                     </div>
                 </div>
+
+                {/* Blocked Notice: only shown while the task waits on unfinished tasks */}
+                {blocked && (
+                    <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+                        <Lock size={18} className="mt-0.5 shrink-0" />
+
+                        <p>
+                            This task is blocked. It's waiting on {blockingTasks.length} unfinished{" "}
+                            {blockingTasks.length === 1 ? "task" : "tasks"}:{" "}
+                            {blockingTasks.map((item) => item.title).join(", ")}.
+                        </p>
+                    </div>
+                )}
             </section>
 
             {/* TASK DESCRIPTION: What the Task Involves */}
@@ -168,7 +269,7 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
                 )}
             </section>
 
-            {/* TASK INFORMATION: ID, Project, Priority, Status, and Dates */}
+            {/* TASK INFORMATION: ID, Project, Stage, Priority, Status, Dates, and Dependencies */}
             <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <h3 className="text-lg font-semibold">Task Information</h3>
 
@@ -247,6 +348,44 @@ function TaskDetails({ projects, stages, tasks, onEditTask, onDeleteTask }: Task
                             <p className="text-sm text-slate-200">{formattedDueDate}</p>
                         </div>
                     </div>
+
+                    {/* Task Dependencies Summary */}
+                    <div className="flex items-start gap-3">
+                        <Link2 size={18} className="mt-0.5 text-slate-500" />
+
+                        <div className="space-y-1">
+                            <p className="text-xs text-slate-500">Dependencies</p>
+                            <p className={`text-sm ${blocked ? "text-amber-400" : "text-slate-200"}`}>
+                                {dependencySummary}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* TASK DEPENDENCIES: What This Task Waits On, and What Waits On It */}
+            <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
+                <h3 className="mb-5 flex items-center gap-2 text-lg font-semibold">
+                    <Link2 size={18} className="text-slate-500" />
+                    Dependencies
+                </h3>
+
+                <div className="grid grid-cols-2 gap-8">
+                    <DependencyList
+                        title="Depends On"
+                        description="Tasks that must be completed before this one can start."
+                        emptyMessage="This task doesn't depend on any other tasks."
+                        listedTasks={dependencies}
+                        allTasks={tasks}
+                    />
+
+                    <DependencyList
+                        title="Blocking"
+                        description="Tasks waiting for this one to be completed."
+                        emptyMessage="No tasks are waiting on this one."
+                        listedTasks={dependents}
+                        allTasks={tasks}
+                    />
                 </div>
             </section>
         </div>

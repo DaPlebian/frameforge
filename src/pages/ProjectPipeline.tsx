@@ -24,10 +24,8 @@ import { Link, useOutletContext } from "react-router";
 // imports icons from the Lucide React library
 import {
     Check,
-    CheckCircle2,
     ChevronLeft,
     ChevronRight,
-    Circle,
     Pencil,
     Plus,
     Trash2,
@@ -40,8 +38,11 @@ import StageModal from "../components/StageModal";
 // imports the shared delete confirmation dialog
 import ConfirmDialog from "../components/ConfirmDialog";
 
-// imports the shared status badge
-import { StatusBadge } from "../components/Badges";
+// imports the shared status badge and the task state icon
+import { StatusBadge, TaskStateIcon } from "../components/Badges";
+
+// imports the helper the checks whether a task is blocked
+import { isTaskBlocked } from "../utils/dependencies";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
@@ -83,10 +84,13 @@ const lineEndStyles: Record<StageStatus, string> = {
 interface StageTaskListProps {
     tasks: Task[];
     projectId: string;
+
+    // the IDs of the project's blocked tasks
+    blockedTaskIds: Set<string>;
 }
 
 // defines a compact list of tasks, where each task links to its details page
-function StageTaskList({ tasks, projectId }: StageTaskListProps) {
+function StageTaskList({ tasks, projectId, blockedTaskIds }: StageTaskListProps) {
     // displays a message when there are no tasks to list
     if (tasks.length === 0) {
         return <p className="py-4 text-center text-xs text-slate-500">No tasks in this stage yet.</p>;
@@ -100,12 +104,12 @@ function StageTaskList({ tasks, projectId }: StageTaskListProps) {
                         to={`/projects/${projectId}/tasks/${task.id}`}
                         className="group flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-white/5"
                     >
-                        {/* Task Completion Icon */}
-                        {task.status === "Completed" ? (
-                            <CheckCircle2 size={16} className="shrink-0 text-green-400" />
-                        ) : (
-                            <Circle size={16} className="shrink-0 text-slate-500" />
-                        )}
+                        {/* Task Completion Icon: completed, blocked, or open */}
+                        <TaskStateIcon
+                            status={task.status}
+                            blocked={blockedTaskIds.has(task.id)}
+                            size={16}
+                        />
 
                         {/* Task Title (crossed out when completed) */}
                         <span
@@ -262,6 +266,12 @@ function ProjectPipeline({
     // finds the tasks that are not in any of this project's stages
     const unassignedTasks = sortUnfinishedFirst(
         tasks.filter((task) => !stages.some((stage) => stage.id === task.stageId)),
+    );
+
+    // finds the IDs of the project's blocked tasks, using of its tasks
+    // (a task's dependencies can be in other stages than its own)
+    const blockedTaskIds = new Set(
+        tasks.filter((task) => isTaskBlocked(task, tasks)).map((task) => task.id),
     );
 
     return (
@@ -429,7 +439,11 @@ function ProjectPipeline({
 
                             {/* Stage Tasks */}
                             <div className="border-t border-white/5 pt-3">
-                                <StageTaskList tasks={stageTasks} projectId={project.id} />
+                                <StageTaskList
+                                    tasks={stageTasks}
+                                    projectId={project.id}
+                                    blockedTaskIds={blockedTaskIds}
+                                />
                             </div>
                         </article>
                     ))}
@@ -450,7 +464,11 @@ function ProjectPipeline({
 
                             {/* Unassigned Tasks */}
                             <div className="border-t border-white/5 pt-3">
-                                <StageTaskList tasks={unassignedTasks} projectId={project.id} />
+                                <StageTaskList
+                                    tasks={unassignedTasks}
+                                    projectId={project.id}
+                                    blockedTaskIds={blockedTaskIds}
+                                />
                             </div>
                         </article>
                     )}

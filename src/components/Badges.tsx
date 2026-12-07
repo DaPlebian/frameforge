@@ -8,7 +8,12 @@
     Responsibilities:
     - Display project and task statuses with matching colors.
     - Display task priorities with matching colors.
+    - Display a task's state as an icon (completed, blocked, or open).
+    - Display a "Blocked" label for tasks waiting on unfinished tasks.
 */
+
+// imports icons from the Lucide React library
+import { CheckCircle2, Circle, Lock } from "lucide-react";
 
 // imports the status and priority types
 import type { ProjectStatus, TaskPriority, TaskStatus } from "../data/projects";
@@ -92,4 +97,54 @@ interface PriorityBadgeProps {
 // defines the PriorityBadge component and makes it available to other files
 export function PriorityBadge({ priority }: PriorityBadgeProps) {
     return <span className={`text-sm font-medium ${priorityStyles[priority]}`}>{priority}</span>;
+}
+
+/*
+    TaskStateIcon Component
+
+    Purpose:
+    Displays the icon in front of a task in a list:
+    a green check when completed, an amber lock when blocked, otherwise an empty circle.
+
+    Properties:
+    - status: The task's status.
+    - blocked: Whether the task is waiting on unfinished tasks.
+    - size: The icon's size in pixels.
+*/
+
+// defines the information TaskStateIcon receives
+interface TaskStateIconProps {
+    status: TaskStatus;
+    blocked: boolean;
+    size: number;
+}
+
+// defines the TaskStateIcon component and makes it available to other files
+export function TaskStateIcon({ status, blocked, size }: TaskStateIconProps) {
+    if (status === "Completed") {
+        return <CheckCircle2 size={size} aria-label="Completed" className="shrink-0 text-green-400" />;
+    }
+
+    if (blocked) {
+        return <Lock size={size} aria-label="Blocked" className="shrink-0 text-amber-400" />;
+    }
+
+    return <Circle size={size} className="shrink-0 text-slate-500" />;
+}
+
+/*
+    BlockedBadge Component
+
+    Purpose:
+    Displays a "Blocked" label for a task that is waiting on unfinished tasks.
+*/
+
+// defines the BlockedBadge component and makes it available to other files
+export function BlockedBadge() {
+    return (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-400">
+            <Lock size={12} />
+            Blocked
+        </span>
+    );
 }

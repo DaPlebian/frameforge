@@ -33,9 +33,9 @@ export function getBlockingTasks(task: Task, tasks: Task[]): Task[] {
     return getDependencies(task, tasks).filter((item) => item.status !== "Completed");
 }
 
-// checks whether a task is still waiting on any unfinished tasks
+// checks whether a task is blocked: not completed yet, and still waiting on unfinished tasks
 export function isTaskBlocked(task: Task, tasks: Task[]): boolean {
-    return getBlockingTasks(task, tasks).length > 0;
+    return task.status !== "Completed" && getBlockingTasks(task, tasks).length > 0;
 }
 
 // finds every task that waits on a task, directly or through other tasks
