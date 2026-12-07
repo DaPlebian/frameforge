@@ -29,11 +29,13 @@ import {
     Pencil,
     Plus,
     Trash2,
-    type LucideIcon,
 } from "lucide-react";
 
 // imports the stage modal used for adding and editing stages
 import StageModal from "../components/StageModal";
+
+// imports the small icon-only button used for the stage actions
+import IconButton from "../components/IconButton";
 
 // imports the shared delete confirmation dialog
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -130,43 +132,6 @@ function StageTaskList({ tasks, projectId, blockedTaskIds }: StageTaskListProps)
                 </li>
             ))}
         </ul>
-    );
-}
-
-// defines the information a stage action button needs
-interface StageActionButtonProps {
-    label: string;
-    icon: LucideIcon;
-    onClick: () => void;
-    disabled?: boolean;
-
-    // shows a red hover color for actions that delete something
-    danger?: boolean;
-}
-
-// defines a small icon button used on the stage cards
-function StageActionButton({
-    label,
-    icon: Icon,
-    onClick,
-    disabled = false,
-    danger = false,
-}: StageActionButtonProps) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            aria-label={label}
-            title={label}
-            className={`rounded-lg p-1.5 text-slate-500 transition disabled:cursor-not-allowed disabled:opacity-30 ${
-                danger
-                    ? "enabled:hover:bg-red-500/10 enabled:hover:text-red-400"
-                    : "enabled:hover:bg-white/5 enabled:hover:text-white"
-            }`}
-        >
-            <Icon size={15} />
-        </button>
     );
 }
 
@@ -375,27 +340,27 @@ function ProjectPipeline({
 
                                 {/* Stage Actions */}
                                 <div className="flex items-center">
-                                    <StageActionButton
+                                    <IconButton
                                         label="Move stage earlier"
                                         icon={ChevronLeft}
                                         onClick={() => onMoveStage(stage.id, -1)}
                                         disabled={index === 0}
                                     />
 
-                                    <StageActionButton
+                                    <IconButton
                                         label="Move stage later"
                                         icon={ChevronRight}
                                         onClick={() => onMoveStage(stage.id, 1)}
                                         disabled={index === stages.length - 1}
                                     />
 
-                                    <StageActionButton
+                                    <IconButton
                                         label="Edit stage"
                                         icon={Pencil}
                                         onClick={() => handleEditStage(stage)}
                                     />
 
-                                    <StageActionButton
+                                    <IconButton
                                         label="Delete stage"
                                         icon={Trash2}
                                         onClick={() => setDeletingStage(stage)}

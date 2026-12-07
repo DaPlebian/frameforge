@@ -19,8 +19,23 @@ import { useEffect, useState } from "react";
 // imports the router tools for choosing pages and reading the address
 import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
-// imports the Project, Stage, StageDetails, Task, and TaskStatus types
-import type { Asset, Project, Stage, StageDetails, Task, TaskStatus } from "./data/projects";
+// imports the data types
+import type {
+    Asset,
+    AssetDetails,
+    Project,
+    Stage,
+    StageDetails,
+    Task,
+    TaskStatus,
+    VersionDetails,
+} from "./data/projects";
+
+// imports the helper that returns today's date
+import { getTodayISO } from "./utils/dates";
+
+// imports the helper that finds an asset's newest version
+import { getLatestVersion } from "./utils/assets";
 
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
@@ -370,6 +385,48 @@ function App() {
         );
     }
 
+    // adds a new asset to a project, starting with its first version
+    function handleAddAsset(projectId: string, details: AssetDetails, firstVersion: VersionDetails) {
+        const today = getTodayISO();
+
+        const newAsset: Asset = {
+            ...details,
+            id: crypto.randomUUID(),
+            projectId,
+            versions: [{ ...firstVersion, number: 1, createdAt: today }],
+            // a new asset saved as Approved has its first version approved
+            approvedVersion: details.status === "Approved" ? 1 : null,
+            updatedAt: today,
+        };
+
+        setAssetList((currentAssets) => [...currentAssets, newAsset]);
+    }
+
+    // updates an asset's information without changing its ID, project, or versions
+    // saving it as Approved marks its newest version as the approved one
+    function handleUpdateAsset(assetId: string, details: AssetDetails) {
+        setAssetList((currentAssets) =>
+            currentAssets.map((asset) => {
+                if (asset.id !== assetId) return asset;
+
+                const latestNumber = getLatestVersion(asset)?.number ?? null;
+
+                return {
+                    ...asset,
+                    ...details,
+                    approvedVersion:
+                        details.status === "Approved" ? latestNumber : asset.approvedVersion,
+                    updatedAt: getTodayISO(),
+                };
+            }),
+        );
+    }
+
+    // deletes an asset, along with its version history
+    function handleDeleteAsset(assetId: string) {
+        setAssetList((currentAssets) => currentAssets.filter((asset) => asset.id !== assetId));
+    }
+
     return (
         // main container for the entire application
         <div className="min-h-screen bg-[#11121A] text-slate-100">
@@ -432,7 +489,16 @@ function App() {
                         />
 
                         {/* Assets Tab (/projects/:projectId/assets) */}
-                        <Route path="assets" element={<ProjectAssets />} />
+                        <Route
+                            path="assets"
+                            element={
+                                <ProjectAssets
+                                    onAddAsset={handleAddAsset}
+                                    onUpdateAsset={handleUpdateAsset}
+                                    onDeleteAsset={handleDeleteAsset}
+                                />
+                            }
+                        />
                     </Route>
 
                     {/* Task Details */}
@@ -548,7 +614,7 @@ function App() {
                 <ConfirmDialog
                     title="Delete Project?"
                     itemName={deletingProject.name}
-                    details="All of its tasks will also be deleted."
+                    details="All of its stages, tasks, and assets will also be deleted."
                     confirmLabel="Delete Project"
                     onConfirm={handleDeleteProject}
                     onCancel={() => setDeletingProject(null)}

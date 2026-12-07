@@ -182,6 +182,15 @@ export interface Asset {
     updatedAt: string;
 }
 
+// describes the parts of an asset the user fills in on the asset form
+export type AssetDetails = Pick<
+    Asset,
+    "name" | "description" | "category" | "creator" | "stageId" | "taskIds" | "status"
+>;
+
+// describes the parts of a version the user fills in: its file and what changed
+export type VersionDetails = Pick<AssetVersion, "fileLocation" | "note">;
+
 // creates the sample project IDs first, so the sample tasks can refer to them
 const sampleProjectIds = {
     shortFilm: crypto.randomUUID(),
