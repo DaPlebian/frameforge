@@ -1,9 +1,38 @@
 ==============================================================
-FRAMEFORGE - JSX AND TAILWIND CSS REFERENCE SHEET
+FRAMEFORGE - DEVELOPER REFERENCE SHEET
 ==============================================================
 
-This .txt file explains the basic HTML / JSX elements
-and Tailwind CSS utility classes used throughout App.tsx.
+This .txt file explains the HTML / JSX elements, Tailwind CSS
+classes, TypeScript, JavaScript, React, and React Router features
+used throughout FrameForge, plus the project's own patterns and
+conventions.
+
+Up to date through Phase 13 (Asset Library), December 2026.
+
+Contents:
+    PART 1:  JSX / HTML Elements
+    PART 2:  Tailwind CSS Class Structure
+    PART 3:  Layout and Positioning
+    PART 4:  Spacing
+    PART 5:  Text and Typography
+    PART 6:  Colors and Opacity
+    PART 7:  Borders and Corners
+    PART 8:  Effects and Animations
+    PART 9:  Responsive Design
+    PART 10: Special Tailwind Values
+    PART 11: State Prefixes
+    PART 12: React / JSX Syntax
+    PART 13: React Hooks and Patterns
+    PART 14: TypeScript Types
+    PART 15: JavaScript Operators and Syntax
+    PART 16: JavaScript Array, Set, and Map Methods
+    PART 17: React Router
+    PART 18: Drag and Drop (dnd-kit)
+    PART 19: Accessibility
+    PART 20: Data and Storage
+    PART 21: FrameForge Project Structure and Patterns
+    PART 22: Workflow and Troubleshooting
+    PART 23: FrameForge Comment Style
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -28,7 +57,7 @@ These tags define the structure and content of the webpage.
     Usually the largest heading.
 
 <h2>
-    Secondary heading.
+    Secondary heading (page titles in FrameForge).
 
 <h3>
     Smaller section heading.
@@ -39,6 +68,9 @@ These tags define the structure and content of the webpage.
 <section>
     Groups related content into a meaningful section.
     Useful for separating dashboard areas.
+
+<article>
+    A self-contained piece of content, such as an asset card.
 
 <header>
     Defines introductory content or a page header.
@@ -59,12 +91,12 @@ These tags define the structure and content of the webpage.
 
 <button>
     Creates a clickable button.
+    type="button" stops it from submitting a form it sits inside.
+    type="submit" submits the form (runs the form's onSubmit).
 
-<input>
-    Creates an input field for user information.
-
-<form>
-    Groups input fields and handles form submission.
+<a>
+    A link to another website.
+    Inside FrameForge, use the router's <Link> instead (see PART 17).
 
 <img>
     Displays an image.
@@ -72,6 +104,48 @@ These tags define the structure and content of the webpage.
 <svg>
     Displays scalable vector graphics.
     Icon libraries such as Lucide use SVG elements internally.
+
+-----
+
+Lists:
+
+<ul>
+    An unordered (bulleted) list.
+
+<ol>
+    An ordered (numbered) list, such as the version history.
+
+<li>
+    One item inside a <ul> or <ol>.
+
+-----
+
+Forms:
+
+<form>
+    Groups input fields and handles form submission.
+
+<input>
+    Creates an input field for user information.
+    type="text", type="date", and type="checkbox" are used in FrameForge.
+    Date inputs use the "YYYY-MM-DD" format, the same format
+    FrameForge stores dates in.
+
+<textarea>
+    A multi-line text box (used for descriptions).
+
+<select> and <option>
+    A dropdown menu and its choices.
+    A dropdown's value is always text, so "" is used for "nothing chosen".
+
+<label>
+    The name of a form field.
+    Wrapping a checkbox in a <label> makes the whole row clickable.
+
+<fieldset> and <legend>
+    Groups related fields (such as a checklist) under one heading.
+    The <legend> is the group's heading. When the fieldset has a
+    border, the browser draws the legend on the border line.
 
 IMPORTANT:
 JSX uses className instead of HTML's class attribute.
@@ -86,7 +160,7 @@ Each class applies a particular styling property.
 
 Example:
 
-<div className = "flex items-center rounded-xl bg-white">
+<div className="flex items-center rounded-xl bg-white">
 
 This means:
 - flex: use Flexbox layout.
@@ -94,26 +168,50 @@ This means:
 - rounded-xl: give the container rounded corners.
 - bg-white: make the background white.
 
+IMPORTANT:
+Tailwind finds the classes to include by reading the source code
+as plain text. Every class name must appear in full somewhere in
+the code. A class built from pieces will NOT work:
+
+    `bg-${color}-500`              (won't work)
+
+Instead, write the full class names in a lookup object:
+
+    const statusStyles: Record<TaskStatus, string> = {
+        Completed: "bg-green-500/10 text-green-400",
+        ...
+    };
+
 ==============================================================
 PART 3: LAYOUT AND POSITIONING
 ==============================================================
+
+Flexbox:
 
 flex
     Enables Flexbox layout.
     Places child elements in a flexible row by default.
 
+inline-flex
+    Like flex, but the element only takes up as much width as its content.
+    Commonly used for badges.
+
 flex-col
     Arranges child elements vertically.
+
+flex-wrap
+    Lets children move onto a new line when they don't fit
+    (used for the filter bars).
 
 flex-1
     Allows an element to grow and occupy available space.
 
-grid
-    Enables CSS Grid layout.
+shrink-0
+    Prevents an element from shrinking when space is tight.
 
-grid-cols-[i]
-    Creates a grid with [i] equal-width columns.
-    Usually done in batches of 2 or 4.
+min-w-0
+    Allows a flex child to shrink below its content's width.
+    Needed for truncate to work inside flex layouts.
 
 items-center
     Aligns children vertically in the center.
@@ -123,6 +221,9 @@ items-start
 
 items-end
     Aligns children to the bottom.
+
+items-stretch
+    Stretches children to the full height of the row.
 
 justify-between
     Places maximum available space between children.
@@ -141,8 +242,49 @@ space-y-[i]
     Adds vertical spacing between direct child elements.
     The number [i] controls the vertical spacing amount.
 
+-----
+
+Grid:
+
+grid
+    Enables CSS Grid layout.
+
+grid-cols-[i]
+    Creates a grid with [i] equal-width columns.
+    Example: grid-cols-3 creates three columns.
+
+col-span-[i]
+    Makes one grid item stretch across [i] columns.
+    Example: lg:col-span-2 on the asset page's left column.
+
+grid-cols-[2fr_1fr_150px]
+    A custom grid (see PART 10).
+
+-----
+
+Display:
+
+block
+    Makes an element take up the full available width.
+    Needed for truncate to work on inline elements such as <a> / <Link>.
+
+inline-block
+    Sits inline with text, but can have a width and height.
+
+hidden
+    Hides an element completely (from screen readers too).
+
+sr-only
+    Hides an element visually, but screen readers still read it.
+    See PART 19.
+
+-----
+
+Positioning:
+
 fixed
     Positions an element relative to the browser window.
+    Used for the sidebar and for modal backgrounds.
 
 relative
     Positions an element relative to its normal position.
@@ -150,22 +292,33 @@ relative
 
 absolute
     Positions an element relative to its nearest positioned ancestor.
+    Used for the pipeline's connecting lines.
 
-left-0
-    Places the element against the left edge.
+inset-0
+    Stretches a fixed or absolute element to all four edges.
+    Used for full-screen modal backgrounds.
 
-top-0
-    Places the element against the top edge.
+left-0, top-0, top-5
+    Places the element a distance from that edge.
 
 z-[i]
     Controls stacking order.
     Higher z-index [i] values appear above lower ones.
+    FrameForge uses z-20 for the sidebar and z-50 for modals.
 
-w-64
-    Sets the width to a predefined Tailwind size.
+-----
 
-w-full
-    Makes the element occupy 100% of its parent's width.
+Sizing:
+
+w-64, w-10, h-10, ...
+    Sets the width or height to a predefined Tailwind size.
+    1 unit = 0.25rem = 4px, so w-10 is 40px.
+
+w-full / h-full
+    100% of the parent's width or height.
+
+w-fit
+    Only as wide as the content (used for "Back to..." links).
 
 h-screen
     Sets height to 100% of the viewport height.
@@ -173,29 +326,29 @@ h-screen
 min-h-screen
     Sets minimum height to the viewport height.
 
-max-w-[i]x[i]
-    Sets the maximum width for the element.
+max-w-md, max-w-lg, max-w-7xl
+    Sets the maximum width for the element (modals use md and lg,
+    pages use 7xl).
+
+max-w-full
+    Never wider than the parent.
+
+max-h-[90vh]
+    Never taller than 90% of the window (used for modals).
+
+-----
+
+Overflow:
 
 overflow-hidden
     Hides content that extends beyond the element's boundaries.
 
-inline-flex
-    Like flex, but the element only takes up as much width as its content.
-    Commonly used for badges.
+overflow-y-auto
+    Adds a vertical scrollbar only when the content is too tall.
 
-shrink-0
-    Prevents an element from shrinking when space is tight.
-
-min-w-0
-    Allows a flex child to shrink below its content's width.
-    Needed for truncate to work inside flex layouts.
-
-inset-0
-    Stretches a fixed or absolute element to all four edges.
-    Used for full-screen modal backgrounds.
-
-block
-    Makes an element take up the full available width.
+overflow-x-auto
+    Adds a horizontal scrollbar only when the content is too wide
+    (used for the board's columns).
 
 ==============================================================
 PART 4: SPACING
@@ -217,17 +370,8 @@ px-5
 py-5
     Vertical padding (top and bottom).
 
-pt-5
-    Padding on the top.
-
-pb-5
-    Padding on the bottom.
-
-pl-5
-    Padding on the left.
-
-pr-5
-    Padding on the right.
+pt-5, pb-5, pl-5, pr-5
+    Padding on the top, bottom, left, or right.
 
 Margin:
 
@@ -235,64 +379,52 @@ mx-auto
     Automatically distributes horizontal margins.
     Commonly used to center a container.
 
-mt-5
-    Margin on the top.
+mt-5, mb-5, ml-5, mr-5
+    Margin on the top, bottom, left, or right.
 
-mb-5
-    Margin on the bottom.
+mt-auto
+    Takes up all the leftover space above an element, pushing it to
+    the bottom of a flex-col container (used for card footers, so
+    every card in a row lines up).
 
-ml-5
-    Margin on the left.
+ml-auto
+    Pushes an element to the far right of a flex row
+    (used for "Showing X of Y").
 
-mr-5
-    Margin on the right.
+Negative margins:
+
+-mt-3
+    A negative margin pulls an element closer to the one before it.
+
+-mb-px
+    Moves an element down by 1 pixel.
+    Used on the project tabs so the active tab's underline sits on
+    top of the line under the tab bar.
 
 The number controls the amount of spacing.
 Larger numbers generally mean more spacing.
+Decimals such as p-1.5 and gap-0.5 are allowed.
 
 ==============================================================
 PART 5: TEXT AND TYPOGRAPHY
 ==============================================================
 
-text-xs
-    Extra-small text.
-
-text-sm
-    Small text.
-
-text-base
-    Normal-sized text.
-
-text-lg
-    Large text.
-
-text-xl
-    Extra-large text.
+text-xs, text-sm, text-base, text-lg, text-xl
+    Extra-small, small, normal, large, and extra-large text.
 
 text-[i]xl
     Larger heading text.
     The number [i] is the scalar value by which it multiplies.
+    Example: text-3xl for page titles.
 
-font-normal
-    Normal font weight.
+font-normal, font-medium, font-semibold, font-bold
+    Font weights, from lightest to heaviest.
 
-font-medium
-    Medium font weight.
+font-mono
+    A fixed-width font, used for IDs and file paths.
 
-font-semibold
-    Semi-bold text.
-
-font-bold
-    Bold text.
-
-text-center
-    Centers text horizontally.
-
-text-left
-    Aligns text to the left.
-
-text-right
-    Aligns text to the right.
+text-center, text-left, text-right
+    Aligns text.
 
 tracking-tight
     Reduces spacing between letters.
@@ -305,10 +437,22 @@ uppercase
 
 truncate
     Prevents text from wrapping.
-    Adds an ellipsis when text overflows.
+    Adds an ellipsis ("...") when text overflows.
+    Only works on block-level elements, and inside flex or grid
+    layouts the parent may also need min-w-0 or minmax(0, ...).
+
+line-clamp-2
+    Shows at most 2 lines, then cuts off with "...".
+    Used for card descriptions.
 
 whitespace-nowrap
     Prevents text from wrapping onto a new line.
+
+whitespace-pre-line
+    Keeps the line breaks the user typed (used for descriptions).
+
+break-all
+    Lets very long words, such as file paths, break onto new lines.
 
 leading-relaxed
     Increases the spacing between lines of text.
@@ -322,7 +466,7 @@ bg-[color NAME]
 
 bg-[color NAME]-[i]
     Sets the background color to a specified color shade.
-    The number [i] determines the level of shade.
+    The number [i] determines the level of shade (50 to 950).
 
 text-white
     Makes text white.
@@ -337,14 +481,30 @@ text-violet-400
 border-white
     Makes the border white.
 
+FrameForge's color meanings:
+    violet  - the brand color, buttons, links, and active items
+    slate   - secondary text, "Not Started", "Planning", "Placeholder"
+    blue    - "In Progress", "Active", "In Production"
+    green   - "Completed", "Approved"
+    amber   - "Blocked" and warnings
+    orange  - "Revision Required"
+    red     - deleting and errors
+
 Opacity:
 
 bg-white/[i]
     White background at [i]% opacity.
     The higher the value, the more solid (less transparent) the element becomes.
 
-border-white/10
-    White border at 10% opacity.
+bg-white/[0.02]
+    Very low opacities need square brackets.
+
+bg-violet-500/10
+    Any color can be given an opacity. The common FrameForge badge
+    style is a 10% background with a 400-shade text color.
+
+opacity-50
+    Makes the whole element (and everything in it) 50% transparent.
 
 Custom Colors:
 
@@ -357,6 +517,22 @@ text-[#FFFFFF]
 The # followed by six hexadecimal characters represents
 a custom color value.
 
+FrameForge's custom colors:
+    #11121A - the page background (also input backgrounds)
+    #171822 - the sidebar
+    #191A25 - cards, panels, and modals
+
+Gradients:
+
+bg-linear-to-r from-green-500 to-violet-500
+    A background that fades from one color to another, left to right.
+    bg-linear-to-r sets the direction (Tailwind v4's name for
+    bg-gradient-to-r), from- sets the starting color, and to- sets
+    the ending color. Used for the pipeline's connecting lines.
+
+accent-violet-500
+    Colors checkboxes and other built-in form controls.
+
 ==============================================================
 PART 7: BORDERS AND CORNERS
 ==============================================================
@@ -368,20 +544,18 @@ border-[i]
     Sets the border width to [i] pixels.
     Example: border-2 creates a 2px border.
 
-border-t
-    Adds a border to the top.
-
-border-b
-    Adds a border to the bottom.
-
-border-r
-    Adds a border to the right.
-
-border-l
-    Adds a border to the left.
+border-t, border-b, border-r, border-l
+    Adds a border to the top, bottom, right, or left.
 
 border-white/10
     Adds a white border with 10% opacity.
+
+border-dashed
+    A dashed border, used for "nothing here yet" messages.
+
+border-transparent
+    An invisible border that still takes up space, so nothing moves
+    when it later becomes visible (used for the inactive tabs).
 
 rounded
     Slightly rounds the corners.
@@ -401,15 +575,19 @@ rounded-full
 PART 8: EFFECTS AND ANIMATIONS
 ==============================================================
 
-shadow
-    Adds a standard shadow.
-
-shadow-lg
-    Adds a larger shadow.
+shadow, shadow-lg, shadow-2xl
+    Adds a shadow, from standard to largest.
 
 shadow-violet-600/20
     Adds a violet-colored shadow with 20% opacity.
     You are able to combine color, shade, and opacity in one line of code.
+
+ring-2 ring-violet-500/30
+    Draws an outline ring around an element without changing its size.
+    Used to show which board card has keyboard focus.
+
+rotate-2
+    Tilts an element slightly (the card being dragged on the board).
 
 transition
     Smoothly animates changes to supported CSS properties.
@@ -418,20 +596,20 @@ transition-all
     Smoothly animates changes to all CSS properties
     that support transitions.
 
-hover
-    A prefix, not a class on its own.
-    Applies the class after it only while the mouse is over the element.
+Cursors:
 
-Example:
+cursor-pointer
+    The pointing hand: something is clickable.
 
-hover:bg-white/5
-    Adds a subtle background when hovered.
+cursor-not-allowed
+    A "no" symbol: something is disabled.
 
-hover:text-white
-    Changes text to white when hovered.
+cursor-grab / cursor-grabbing
+    An open or closed hand: something can be dragged.
 
-hover:border-violet-500/40
-    Changes the border color and opacity when hovered.
+touch-none
+    Stops a touch screen from scrolling when the user starts dragging
+    the element (needed for dragging board cards).
 
 ==============================================================
 PART 9: RESPONSIVE DESIGN
@@ -441,33 +619,34 @@ Responsive prefixes allow styling to change depending
 on the screen size.
 
 sm:
-    Applies at the small-screen breakpoint and above.
+    Applies at the small-screen breakpoint (640px) and above.
 
 md:
-    Applies at the medium-screen breakpoint and above.
+    Applies at the medium-screen breakpoint (768px) and above.
 
 lg:
-    Applies at the large-screen breakpoint and above.
+    Applies at the large-screen breakpoint (1024px) and above.
 
 xl:
-    Applies at the extra-large breakpoint and above.
+    Applies at the extra-large breakpoint (1280px) and above.
 
 Example:
 
-<div className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
 
 This creates:
 - 1 column on smaller screens.
 - 2 columns on medium screens.
-- 4 columns on large screens.
+- 3 columns on extra-large screens.
 
 ==============================================================
 PART 10: SPECIAL TAILWIND VALUES
 ==============================================================
 
 Arbitrary values allow custom CSS values inside classes.
+They go in square brackets, and underscores stand for spaces.
 
-Example:
+Examples:
 
 w-[300px]
     Sets width to exactly 300 pixels.
@@ -475,17 +654,92 @@ w-[300px]
 bg-[#11121A]
     Uses a custom hexadecimal background color.
 
-grid-cols-[2fr_1.5fr_1fr_1fr]
+grid-cols-[2fr_1.5fr_1fr_310px]
     Creates a custom grid with four columns.
+    fr means "a share of the leftover space", so 2fr gets twice
+    as much as 1fr. Fixed sizes like 310px are used for columns
+    that hold buttons or badges.
 
-h-[500px]
-    Sets height to exactly 500 pixels.
+grid-cols-[minmax(0,2fr)_150px]
+    minmax(0, 2fr) lets a column shrink below the width of its
+    content. Without it, a long name pushes the whole row wider
+    and truncate never cuts the text off.
+
+w-[calc(100%-2.5rem)]
+right-[calc(50%+1.25rem)]
+    calc() does arithmetic with mixed units. Used to start and end
+    the pipeline's lines at the edge of each stage circle.
+
+max-h-[90vh]
+    vh is a percentage of the window's height.
+
+pl-[30px]
+    Any CSS value works, as long as it has no spaces.
 
 These are useful when predefined Tailwind classes
 do not provide the exact value you need.
 
+TIP:
+When the same long class string is needed in several places (the
+heading and rows of a table, or several matching dropdowns), store it
+once in a constant and insert it with a template literal:
+
+    const listColumns = "grid grid-cols-[...] gap-4";
+    <div className={`${listColumns} px-6 py-4`}>
+
 ==============================================================
-PART 11: REACT / TYPESCRIPT SYNTAX
+PART 11: STATE PREFIXES
+==============================================================
+
+Prefixes apply a class only in a certain situation.
+They can be combined, such as enabled:hover:bg-white/5.
+
+hover:
+    Applies only while the mouse is over the element.
+    Examples: hover:bg-white/5, hover:text-white,
+    hover:border-violet-500/40
+
+focus:
+    Applies while the element is selected (e.g. a clicked input).
+    Example: focus:border-violet-500
+
+focus-visible:
+    Like focus:, but only when the user got there with the keyboard.
+    Mouse users don't see the outline; keyboard users do.
+
+disabled:
+    Applies while a button or input is disabled.
+    Example: disabled:opacity-50
+
+enabled:
+    Applies only while a button is NOT disabled.
+    Example: enabled:hover:bg-white/5 gives a hover effect that
+    disappears when the button is disabled.
+
+placeholder:
+    Styles an input's placeholder text.
+    Example: placeholder:text-slate-500
+
+last:
+    Applies only to the last item in a group.
+    Example: last:border-0 removes the border from the final row.
+
+group and group-hover:
+    Put "group" on a parent, and "group-hover:" on a child.
+    The child's style changes when the mouse is over the PARENT.
+    Example: hovering anywhere on a task row turns its title violet.
+
+Other Useful Classes:
+
+outline-none
+    Removes the browser's default focus outline.
+    Always replace it with another focus style, such as focus:border-...
+
+resize-none
+    Stops the user from resizing a textarea.
+
+==============================================================
+PART 12: REACT / JSX SYNTAX
 ==============================================================
 
 className
@@ -501,13 +755,49 @@ Example:
 project.name
     Accesses the name property of the project object.
 
-onClick
-    Defines what happens when an element is clicked.
+onClick, onChange, onSubmit
+    Define what happens when an element is clicked, changed,
+    or submitted.
 
 style={{ width: "50%" }}
     Applies inline CSS styling through a JavaScript object.
+    Used for values that change at runtime, such as progress bars.
+
+{" "}
+    Adds a space between pieces of JSX that sit on different lines.
 
 -----
+
+Components:
+
+function ProjectCard({ project }: ProjectCardProps) { return (...); }
+    A component is a function that returns JSX.
+    Its name must start with a capital letter.
+
+Props
+    The information a component receives, written like attributes:
+    <StatusBadge status={task.status} />
+
+Passing functions as props
+    onDelete={() => setDeletingAsset(asset)}
+    When the function already has the right shape, pass it directly:
+    onDelete={setDeletingAsset}
+
+Components stored in variables
+    const Icon = categoryIcons[category];
+    <Icon size={18} />
+    The variable must start with a capital letter. With a lowercase
+    name, React treats it as an HTML tag. That is why props are
+    renamed while destructuring: ({ icon: Icon })
+
+children
+    Whatever is written between a component's opening and closing
+    tags arrives as a prop called "children" (type: ReactNode).
+    Example: <InfoItem label="Creator">{asset.creator}</InfoItem>
+
+-----
+
+Lists:
 
 .map()
     Loops through an array and generates JSX for each item.
@@ -515,67 +805,721 @@ style={{ width: "50%" }}
 Example:
 
 {projects.map((project) => (
-    <ProjectCard key = {project.id} project = {project} />
+    <ProjectCard key={project.id} project={project} />
 ))}
-
------
 
 key
     Gives React a unique identifier for each item in a list.
+    Use the item's ID, never its position in the list.
+
+-----
+
+Showing things conditionally:
+
+&&
+    Shows something only when a condition is true.
+    {blocked && <BlockedBadge />}
 
 ? :
-    Conditioner (ternary) operator.
+    Conditional (ternary) operator.
     Selects between two values based on a condition.
 
 Example:
 
 {task.status === "Completed" ? "Done" : "Pending"}
 
+Chained ternary
+    a ? X : b ? Y : Z works like if / else if / else.
+    Three choices is about the limit for readability.
+
+Early return
+    if (!project) return <NotFound ... />;
+    Shows a different result and skips the rest of the component.
+
+Fragments: <> </>
+    Groups several elements without adding an extra <div>.
+
+-----
+
+Forms:
+
+Controlled inputs
+    value={title}
+    onChange={(event) => setTitle(event.target.value)}
+    The input always shows the state, and every keystroke updates it.
+
+Checkboxes use checked={...} instead of value={...}.
+
+event.preventDefault()
+    Called first in onSubmit, so the browser doesn't reload the page.
+
+required, min, autoFocus
+    Built-in browser form features: a required field, the earliest
+    allowed date, and putting the cursor in a field when it appears.
+
+-----
+
 import
     Brings code, components, functions, or libraries into a file.
 
-export default
-    Makes a component available for import into another file.
+import type
+    Imports only a type. It is removed when the app is built, which
+    also avoids circular-import problems between pages.
+
+export / export default
+    Makes something available for import into another file.
+    A file has at most one default export (imported without { }),
+    and any number of named exports (imported with { }).
 
 ==============================================================
-PART 12: STATE PREFIXES
+PART 13: REACT HOOKS AND PATTERNS
 ==============================================================
 
-Prefixes apply a class only in a certain situation.
+useState
+    Stores a value that can change, and re-renders when it does.
 
-focus:
-    Applies while the element is selected (e.g. a clicked input).
-    Example: focus:border-violet-500
+    const [view, setView] = useState<AssetView>("grid");
 
-disabled:
-    Applies while a button or input is disabled.
-    Example: disabled:opacity-50
+    The type in < > is needed when the starting value doesn't show
+    every possible type, such as useState<Task | null>(null).
 
-placeholder:
-    Styles an input's placeholder text.
-    Example: placeholder:text-slate-500
+Updating state from its current value
+    setTaskList((currentTasks) => [...currentTasks, newTask]);
+    Always pass a function when the new value depends on the old one.
 
-last:
-    Applies only to the last item in a group.
-    Example: last:border-0 removes the border from the final row.
+Never change state directly
+    React only notices a change when it receives a NEW array or object.
+    Use .map, .filter, and spread ([...list], { ...item }) to build
+    new ones. Never use .push(), .sort() on the original,
+    or item.name = ... on state.
 
-Other Useful Classes:
+useEffect
+    Runs code after React updates the page.
 
-outline-none
-    Removes the browser's default focus outline.
+    useEffect(() => {
+        saveData({ projects: projectList, ... });
+    }, [projectList, stageList, taskList, assetList]);
 
-resize-none
-    Stops the user from resizing a textarea.
+    The array lists what the effect depends on: the effect runs again
+    whenever one of them changes. Forgetting one (as happened with
+    stageList in 10.4) means changes to it won't be saved.
 
-cursor-pointer
-    Shows the pointing-hand cursor, signaling something is clickable.
+Rules of hooks
+    1. Only call hooks at the top level of a component.
+    2. Call every hook BEFORE any early return.
+    React identifies each hook by the order it is called in, so every
+    render must call the same hooks in the same order.
+
+-----
+
+Patterns used throughout FrameForge:
+
+Derived values are never stored
+    Anything that can be worked out from saved data is calculated
+    during each render instead of being stored: stage status,
+    completion percentage, whether a task is blocked, an asset's
+    newest version. Stored copies could fall out of sync.
+
+Lifting state up
+    The lists of projects, stages, tasks, and assets live in App.tsx.
+    Pages receive them as props (or through the Outlet context) and
+    send changes back through handler functions such as onAddAsset.
+
+Modal state
+    showXModal (is it open?), editingX (null when adding), and
+    deletingX (null when no delete dialog is open) work together.
 
 ==============================================================
-PART 13: FRAMEFORGE COMMENT STYLE
+PART 14: TYPESCRIPT TYPES
+==============================================================
+
+interface
+    Describes the shape of an object.
+
+    interface Stage {
+        id: string;
+        name: string;
+        order: number;
+    }
+
+type
+    Gives a name to any type, including unions.
+    type AssetView = "grid" | "list";
+
+Union types: |
+    "One of these." string | null means text or null.
+
+Literal types
+    Exact values as types: "grid" | "list" only allows those two strings.
+
+Optional properties: ?
+    details?: string means the prop may be left out.
+
+Default values
+    function IconButton({ danger = false }: IconButtonProps)
+
+as const and (typeof LIST)[number]
+    Turns a list into fixed values, then builds a type from it:
+
+    export const TASK_STATUSES = ["Not Started", "In Progress", ...] as const;
+    export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+    The list fills dropdowns, and the type rejects anything not in it.
+
+Record<Keys, Value>
+    An object that must have exactly these keys.
+    Record<TaskStatus, string> must have one entry per status, so
+    TypeScript reports an error if a new status is forgotten.
+
+Pick<Type, "a" | "b">
+    A new type with only some of another type's properties.
+    StageDetails = Pick<Stage, "name" | "description">
+
+Omit<Type, "a">
+    A new type with every property EXCEPT some.
+    Omit<Task, "id"> is a task before it has an ID.
+
+satisfies
+    Checks that a value matches a type without changing how it is
+    used. The project tabs' Outlet context uses it, so a missing
+    field (like assets) is reported straight away.
+
+as (type assertion)
+    Tells TypeScript "trust me, this value is this type".
+    event.target.value as TaskStatus
+    Use only when you know something TypeScript can't.
+
+unknown
+    A value whose type isn't known yet. It must be checked or
+    asserted before use. Used for data read from localStorage.
+
+Narrowing
+    After a check such as if (!asset) return, TypeScript knows the
+    value is defined for the rest of the function. The same goes for
+    else if (firstVersion), which rules out null.
+
+    Narrowing carries into ARROW functions declared afterwards
+    (const handleSave = () => {...}), but NOT into 'function'
+    declarations, because those are hoisted to the top of the
+    enclosing function, above the check.
+
+Annotating a callback's return type
+    currentAssets.map((asset): Asset => { ... })
+    Makes TypeScript check the returned object against Asset, so a
+    value like "Awaiting Review" is understood as an AssetStatus
+    instead of plain text.
+
+Types from libraries
+    LucideIcon        - any Lucide icon component
+    ReactNode         - anything React can display
+    FormEvent<HTMLFormElement> - a form submission event
+    UniqueIdentifier  - an ID used by dnd-kit
+
+==============================================================
+PART 15: JAVASCRIPT OPERATORS AND SYNTAX
+==============================================================
+
+Template literals: `...${...}...`
+    Text with values inserted.
+    `/projects/${project.id}/tasks/${task.id}`
+
+Destructuring
+    const { projectId, taskId } = useParams();
+    function Tasks({ projects, tasks }: TasksProps)
+
+    Renaming while destructuring:
+    ({ stages: allStages }) or ({ icon: Icon })
+
+Spread: ...
+    [...currentTasks, newTask]       a new array with one more item
+    { ...task, status: "Completed" } a copy of an object with one change
+    Later properties overwrite earlier ones, so in
+    { ...asset, ...details, updatedAt: today } the form's details
+    replace the old values, and updatedAt is set last.
+
+Optional chaining: ?.
+    task?.title gives undefined instead of an error when task is missing.
+    stages.find(...)?.name
+
+Nullish coalescing: ??
+    Uses the right side only when the left side is null or undefined.
+    initialTask?.title ?? ""
+
+Logical OR as a fallback: ||
+    Uses the right side when the left side is falsy
+    (false, 0, "", null, or undefined).
+    note.trim() || "First version."
+    Use ?? to keep "" or 0, and || to replace them.
+
+??=
+    Assigns only if the value is currently null or undefined.
+    upgradedTask.description ??= "";
+
+Arrow functions
+    (task) => task.id
+    (task) => { return task.id; }  (a block body needs "return")
+
+Early return
+    if (!task || task.status === newStatus) return;
+    Stops a function early instead of nesting the rest inside an if.
+
+let with if / else if
+    let summary = "None";
+    if (...) { summary = "..."; } else if (...) { summary = "..."; }
+
+try / catch / throw
+    try { ...risky code... } catch (error) { ...handle it... }
+    throw new Error("message") stops the code and jumps to the catch.
+
+-----
+
+Useful built-ins:
+
+crypto.randomUUID()
+    Creates a unique ID string (UUID) for new projects, tasks, etc.
+
+JSON.stringify(value) / JSON.parse(text)
+    Turns data into text for storage, and text back into data.
+
+Number("7") / String(7)
+    Converts text to a number, or a number to text.
+    Dropdown values are always text, so Number() is needed for math.
+
+Math.max(-1, ...numbers)
+    The largest number. Starting with -1 gives a result even for an
+    empty list.
+
+Math.round(number)
+    Rounds to the nearest whole number.
+
+"text".trim()
+    Removes spaces from the start and end.
+
+"text".toLowerCase()
+    Lowercase copy, used to make searches ignore capital letters.
+
+"text".includes("ex")
+    Whether the text contains other text.
+
+"text".startsWith("http")
+    Whether the text begins with other text.
+
+"7".padStart(2, "0")
+    Pads the start of the text to a length: "07".
+
+id.slice(0, 8)
+    The first 8 characters (used for short IDs like #3F2B8C1E).
+
+"a".localeCompare("b")
+    Compares text alphabetically; used inside .sort().
+
+Dates
+    FrameForge stores dates as "YYYY-MM-DD" text, which sorts and
+    compares correctly as plain text: "2026-12-03" < "2026-12-18".
+    Helpers in utils/dates.ts: getTodayISO, addDays, formatDate.
+
+==============================================================
+PART 16: JAVASCRIPT ARRAY, SET, AND MAP METHODS
+==============================================================
+
+None of these change the original array except .sort() and .reverse().
+
+.map(fn)
+    A new array with every item transformed.
+
+.filter(fn)
+    A new array with only the items that pass the test.
+
+.find(fn)
+    The first item that passes the test, or undefined.
+
+.findIndex(fn)
+    The position of the first item that passes, or -1.
+
+.some(fn)
+    true if AT LEAST ONE item passes the test.
+
+.every(fn)
+    true if EVERY item passes the test (also true for an empty list).
+
+.includes(value)
+    true if the array contains the value.
+    task.dependsOn.includes(otherTask.id)
+
+.forEach(fn)
+    Runs code for every item; returns nothing.
+
+.join(", ")
+    Joins the items into one piece of text.
+    ["Model", "Rig"].join(", ") gives "Model, Rig".
+
+.flatMap(fn)
+    Like .map, but joins the resulting lists into one list.
+
+.at(index)
+    Reads an item by position; negative numbers count from the end.
+    versions.at(-1) is the last version.
+
+.sort(compareFn)
+    CHANGES the original array, so sort a copy:
+    [...tasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    Swap a and b to reverse the order (newest first).
+
+.toReversed()
+    A reversed COPY; the original is unchanged (ES2023).
+
+Chaining
+    tasks.filter(...).map(...) runs one method on the other's result.
+
+-----
+
+Set
+    A collection where each value appears only once.
+
+    const visited = new Set<string>();
+    visited.add(id); visited.has(id);
+
+    Removing duplicates from a list:
+    [...new Set(assets.map((asset) => asset.creator))]
+
+Map
+    A collection of key -> value pairs, used during upgrades to
+    remember which new ID replaced each old ID.
+
+    const newIds = new Map<unknown, string>();
+    newIds.set(oldId, newId); newIds.get(oldId);
+
+Breadth-first search (getAllDependents)
+    Keeps a list of items still to check, and a Set of items already
+    seen so a loop can't run forever. Used to find every task that
+    waits on a task, directly or indirectly.
+
+==============================================================
+PART 17: REACT ROUTER
+==============================================================
+
+FrameForge uses React Router v8 (package "react-router").
+<BrowserRouter> wraps the app in main.tsx.
+
+<Routes> and <Route>
+    Choose the page that matches the address.
+
+    <Route path="/tasks" element={<Tasks ... />} />
+    <Route path="*" element={<NotFound ... />} />  (any other address)
+
+Address parameters
+    path="/projects/:projectId" matches /projects/3f2b...
+    const { projectId } = useParams();
+
+Nested routes
+    A layout route contains other routes. The layout shows the
+    shared parts (project header and tabs) and an <Outlet /> where
+    the matching child route appears.
+
+    <Route path="/projects/:projectId" element={<ProjectDetails .../>}>
+        <Route index element={<ProjectOverview />} />   (no extra path)
+        <Route path="pipeline" element={...} />
+        <Route path="assets/:assetId" element={...} />
+    </Route>
+
+<Outlet context={...} /> and useOutletContext
+    The layout shares information with whichever child is open:
+
+    <Outlet context={{ project, stages, tasks, assets } satisfies ProjectOutletContext} />
+    const { project, tasks } = useOutletContext<ProjectOutletContext>();
+
+<Link to="...">
+    Moves to another FrameForge page without reloading.
+
+<NavLink>
+    A Link that knows when its page is open:
+    className={({ isActive }) => isActive ? "..." : "..."}
+    "end" makes it active only for its exact address. Without "end",
+    it is also active for every address that continues after it.
+
+useNavigate
+    const navigate = useNavigate();
+    navigate("/tasks");
+    navigate("/projects", { replace: true });
+    replace swaps the current history entry, so Back doesn't return
+    to a page that no longer exists (used after deleting).
+
+<Navigate to="..." replace />
+    Moves to another address as soon as it is rendered.
+
+useMatch
+    Reads parameters from the address from anywhere, even outside
+    the matching route (App.tsx uses it to know which project or
+    task is open).
+    useMatch({ path: "/projects/:projectId", end: false })
+
+useLocation
+    The current address (location.pathname).
+
+Deployment note
+    Vercel needs vercel.json's rewrite so that refreshing on an
+    address like /tasks still loads the app.
+
+==============================================================
+PART 18: DRAG AND DROP (DND-KIT)
+==============================================================
+
+FrameForge's board uses @dnd-kit/core.
+
+<DndContext>
+    Wraps everything that can be dragged or dropped on.
+    Receives sensors, onDragStart, onDragEnd, and accessibility.
+
+useDraggable({ id })
+    Makes an element draggable. Returns setNodeRef, listeners,
+    attributes, and isDragging.
+
+useDroppable({ id })
+    Makes an element a drop target. Returns setNodeRef and isOver
+    (used to highlight the column under the card).
+    Board columns use the status as their ID.
+
+<DragOverlay>
+    A floating copy of the card that follows the pointer.
+    It avoids z-index problems, and stops the link from opening
+    when a card is dropped.
+
+Sensors
+    PointerSensor with activationConstraint: { distance: 5 }
+        The pointer must move 5px before a drag starts, so a normal
+        click still opens the task.
+    KeyboardSensor with custom keyboardCodes
+        Space starts and drops, Escape cancels. Enter is left alone
+        so it still opens the link.
+    A custom coordinateGetter moves the card one column per arrow press.
+
+onDragEnd({ active, over })
+    active.id is the dragged card; over.id is the column it was
+    dropped on (null when dropped outside).
+
+accessibility={{ announcements, screenReaderInstructions }}
+    The messages screen readers hear while dragging.
+
+Link cards need draggable={false} and the touch-none class.
+
+==============================================================
+PART 19: ACCESSIBILITY
+==============================================================
+
+aria-label="..."
+    Gives an element a name for screen readers when it has no
+    visible text (icon buttons, dropdowns without labels).
+
+title="..."
+    Shows a tooltip on hover.
+
+aria-hidden="true"
+    Hides decorative icons from screen readers.
+
+aria-pressed={true / false}
+    Marks a button as a toggle and says whether it is on
+    (the Grid / List switcher).
+
+role="alertdialog" and aria-labelledby="heading-id"
+    Marks a dialog that needs a response, named by its heading.
+
+sr-only
+    Visually hidden text that screen readers still read
+    (the list's "Actions" heading).
+
+<fieldset> and <legend>
+    Groups checkboxes under one spoken heading.
+
+focus-visible: styles
+    Show keyboard users where they are without bothering mouse users.
+
+target="_blank" rel="noreferrer"
+    Opens a link in a new tab. rel="noreferrer" stops the new page
+    from controlling or seeing the FrameForge tab.
+
+==============================================================
+PART 20: DATA AND STORAGE
+==============================================================
+
+localStorage
+    The browser's built-in storage. It only holds text, so data is
+    saved with JSON.stringify and read with JSON.parse.
+
+FrameForge's keys
+    frameforge-data         - everything: { version, projects, stages, tasks, assets }
+    frameforge-data-backup  - a copy of unreadable data, so it is never lost
+
+storage.ts
+    The only file that knows how data is stored (Phase 15 will
+    switch it to the backend without the rest of the app changing).
+    loadData()  - reads, checks, and upgrades the saved data, or
+                  returns the sample data the first time.
+    saveData()  - saves everything in the current format.
+
+Versions and migrations
+    CURRENT_VERSION (8 as of Phase 13) is increased whenever the
+    shape of saved data changes, and a matching step is added to
+    "migrations". Old data is upgraded one version at a time:
+
+    0 -> 1  removed project progress
+    1 -> 2  "To Do" became "Not Started"
+    2 -> 3  project "In Progress" became "Active"
+    3 -> 4  added start dates and task descriptions
+    4 -> 5  number IDs became UUIDs
+    5 -> 6  added production stages
+    6 -> 7  added task dependencies (dependsOn)
+    7 -> 8  added assets
+
+Sample data
+    Only loaded when nothing has been saved yet. Upgraded data gets
+    empty lists for new features (sample items would point at
+    sample IDs that don't exist in your data).
+
+Every address has its own storage
+    localhost:5173 (dev), localhost:4173 (preview), and the Vercel
+    site each keep separate data.
+
+Resetting to the sample data
+    DevTools (F12) -> Application -> Local Storage -> the address ->
+    right-click frameforge-data -> Delete -> refresh.
+    This replaces your own data with the samples.
+
+==============================================================
+PART 21: FRAMEFORGE PROJECT STRUCTURE AND PATTERNS
+==============================================================
+
+Folders:
+
+src/App.tsx
+    Owns all the data and the functions that change it, the routes,
+    and the app-wide modals (project and task).
+
+src/pages/
+    One file per page or tab: Dashboard, Projects, Tasks,
+    AssetLibrary, ProjectDetails (layout), ProjectOverview,
+    ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
+    TaskDetails, ComingSoon.
+
+src/components/
+    Pieces shared by several pages: Sidebar, Header, Badges,
+    StatCard, IconButton, AssetCategoryIcon, NotFound, the modals
+    (Project, Task, Stage, Asset), ConfirmDialog (red, deleting),
+    and WarningDialog (amber, "are you sure?").
+
+src/utils/
+    Helper functions with no JSX: dates, tasks, stages,
+    dependencies, assets.
+
+src/data/
+    projects.ts (types, status lists, sample data), templates.ts
+    (pipeline templates), storage.ts (saving and loading).
+
+docs/
+    This reference sheet.
+
+-----
+
+How the data is linked:
+
+    Stage.projectId    - the project a stage belongs to
+    Task.projectId     - the project a task belongs to
+    Task.stageId       - its stage, or null ("No Stage")
+    Task.dependsOn     - tasks (same project) that must finish first
+    Asset.projectId    - the project an asset belongs to
+    Asset.stageId      - its stage, or null
+    Asset.taskIds      - tasks (same project) that use the asset
+
+Each link is saved in ONE place and looked up from both ends.
+For example, a task's "Blocking" list and "Related Assets" are found
+by searching for other items that point at it.
+
+Deleting keeps the links tidy:
+    Deleting a project removes its stages, tasks, and assets.
+    Deleting a stage moves its tasks and assets to "No Stage".
+    Deleting a task removes it from dependsOn and taskIds lists.
+
+-----
+
+Rules FrameForge follows:
+
+    - A task is blocked when any task it depends on isn't Completed.
+      Blocked tasks get a warning before leaving Not Started,
+      rather than being refused.
+    - Dependencies can't form a loop: tasks that already wait on a
+      task can't be chosen as its dependencies.
+    - An asset's versions are kept oldest first; the last one is
+      the newest. Files are never edited; new files become new versions.
+    - Adding a version sets the asset to Awaiting Review.
+    - Approvals only move forward: approvedVersion records the most
+      recent approved version, and only newer versions can be approved.
+
+Where modals live:
+    Project and Task modals live in App.tsx, because many pages
+    open them. Stage and Asset modals live in the page that uses
+    them, which receives onAdd / onUpdate / onDelete props from App.
+
+==============================================================
+PART 22: WORKFLOW AND TROUBLESHOOTING
+==============================================================
+
+Commands (run in the frameforge folder):
+
+    npm run dev       - starts the development server (localhost:5173)
+    npm run build     - checks the TypeScript, then builds the app
+    npm run preview   - serves the built app (localhost:4173)
+    npm run lint      - checks the code with ESLint
+
+After each step:
+
+    npm run build
+    git add .
+    git commit -m "Phase X.Y: Short description"
+    git push
+
+When the Vercel project is connected to the GitHub repository,
+each push also rebuilds and updates the live site.
+
+VS Code:
+    Prettier formats each file when it is saved (4-space indents).
+    Ctrl+H finds and replaces text in the open file.
+
+Common problems:
+
+"... is declared but its value is never read"
+    Something is imported or created but not used. Either use it,
+    or remove it (often left behind after moving code).
+
+"... is possibly undefined"
+    TypeScript can't be sure a value exists. Check it first
+    (if (!value) return), use ?. / ??, or, inside a handler, make
+    the handler an arrow function declared after the check.
+
+"Found another Vite dev process for this project"
+    An old dev server is still running. Stop it with Ctrl+C in its
+    terminal, or end the process ID the message shows:
+    Stop-Process -Id <number>
+
+The built or live site shows old data
+    That address has its own saved data from an earlier version.
+    Reset it as described in PART 20.
+
+==============================================================
+PART 23: FRAMEFORGE COMMENT STYLE
 ==============================================================
 
 File Header:
-    /* FileName.tsx, Purpose:, Responsibilities: */
+    /*
+        FileName.tsx
+
+        Purpose:
+        One or two sentences.
+
+        Responsibilities:
+        - One line per job, starting with a verb.
+
+        How It Works:      (optional)
+        Note:              (optional)
+    */
 
 Logic Comment:
     // lowercase, starts with a verb, no period
@@ -595,4 +1539,12 @@ Behavior Inside JSX:
 Component Docs:
     ComponentName Component, Purpose:, Properties: (every prop)
 
+Props Interfaces:
+    // defines the information this component receives
+    // defines the information this component receives from App.tsx
+
+Components:
+    // defines the ComponentName component
+
 Every import and export gets a // comment above it.
+    // imports ... / // makes the X component available to other files
