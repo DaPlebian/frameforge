@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 
 // imports the Project, Stage, StageDetails, Task, and TaskStatus types
-import type { Project, Stage, StageDetails, Task, TaskStatus } from "./data/projects";
+import type { Asset, Project, Stage, StageDetails, Task, TaskStatus } from "./data/projects";
 
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
@@ -86,6 +86,9 @@ function App() {
     // stores and manages the current list of tasks, starting with the saved data
     const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
 
+    // stores and manages the current list of assets, starting with the saved data
+    const [assetList, setAssetList] = useState<Asset[]>(savedData.assets);
+
     // provides a function for moving to a different page
     const navigate = useNavigate();
 
@@ -120,10 +123,10 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // automatically saves all data whenever the projects, stages, or tasks change
+    // automatically saves all data whenever the projects, stages, tasks, or assets change
     useEffect(() => {
-        saveData({ projects: projectList, stages: stageList, tasks: taskList });
-    }, [projectList, stageList, taskList]);
+        saveData({ projects: projectList, stages: stageList, tasks: taskList, assets: assetList });
+    }, [projectList, stageList, taskList, assetList]);
 
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
@@ -246,6 +249,11 @@ function App() {
             currentTasks.filter((task) => task.projectId !== deletingProject.id),
         );
 
+        // removes all assets associated with the deleted project
+        setAssetList((currentAssets) =>
+            currentAssets.filter((asset) => asset.projectId !== deletingProject.id),
+        );
+
         // closes the confirmation dialog
         setDeletingProject(null);
     }
@@ -270,6 +278,15 @@ function App() {
                         : task,
                     ),
                 );
+
+        // keeps every asset, but removes the deleted task from the tasks they are used in
+        setAssetList((currentAssets) =>
+            currentAssets.map((asset) =>
+                asset.taskIds.includes(deletingTask.id)
+                    ? { ...asset, taskIds: asset.taskIds.filter((id) => id !== deletingTask.id) }
+                    : asset,
+            ),
+        );
 
         // closes the deletion confirmation dialog
         setDeletingTask(null);
@@ -334,7 +351,7 @@ function App() {
         });
     }
 
-    // deletes a stage and moves its tasks to Unassigned
+    // deletes a stage and moves its tasks and assets to Unassigned
     function handleDeleteStage(stageId: string) {
         // removes the stage from the stage list
         setStageList((currentStages) => currentStages.filter((stage) => stage.id !== stageId));
@@ -342,6 +359,13 @@ function App() {
         // keeps the stage's tasks, but removes them from the deleted stage
         setTaskList((currentTasks) =>
             currentTasks.map((task) => (task.stageId === stageId ? { ...task, stageId: null } : task)),
+        );
+
+        // keeps the stage's assets, but removes them from the deleted stage
+        setAssetList((currentAssets) =>
+            currentAssets.map((asset) =>
+                asset.stageId === stageId ? { ...asset, stageId: null } : asset,
+            ),
         );
     }
 

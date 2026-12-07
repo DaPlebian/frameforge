@@ -9,7 +9,8 @@
     - Define the structure of a project.
     - Define the structure of a production stage.
     - Define the structure of a task.
-    - Provide sample projects, stages, tasks.
+    - Define the structure of an asset and its versions.
+    - Provide sample projects, stages, tasks, and assets.
 
     Note:
     The sample data is only used the first time FrameForge runs,
@@ -43,6 +44,34 @@ export const TASK_PRIORITIES = ["Low", "Medium", "High"] as const;
 
 // defines the possible task priorities using the list above
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+// lists every kind of asset a project can contain
+export const ASSET_CATEGORIES = [
+    "3D Model",
+    "Texture",
+    "Animation",
+    "Audio",
+    "Concept Art",
+    "Storyboard",
+    "Script",
+    "Reference",
+    "Documentation",
+] as const;
+
+// defines the possible asset categories using the list above
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+
+// lists every possible asset status, in the order an asset usually moves through them
+export const ASSET_STATUSES = [
+    "Placeholder",
+    "In Production",
+    "Awaiting Review",
+    "Approved",
+    "Archived",
+] as const;
+
+// defines the possible asset statuses using the list above
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
 // describes the information that every project must contain
 export interface Project {
@@ -102,6 +131,55 @@ export interface Task {
 
     // stored as "YYYY-MM-DD"
     dueDate: string;
+}
+
+// describes one saved version of an asset (e.g. version 2 of a character model)
+export interface AssetVersion {
+    // 1 for the first version, 2 for the second, and so on
+    number: number;
+
+    // where this version's file is kept: a file path or a link
+    fileLocation: string;
+
+    // what changed in this version
+    note: string;
+
+    // stored as "YYYY-MM-DD"
+    createdAt: string;
+}
+
+// describes the information that every asset must contain
+export interface Asset {
+    // unique identifier (UUID)
+    id: string;
+
+    // the ID of the project this asset belongs to
+    projectId: string;
+
+    // the ID of the production stage this asset belongs to, or null if it has none
+    stageId: string | null;
+
+    // the IDs of the tasks (in the same project) this asset is used in
+    taskIds: string[];
+
+    name: string;
+    description: string;
+    category: AssetCategory;
+
+    // the name of the person who made the asset (becomes a user account in Phase 16)
+    creator: string;
+
+    // the status of the newest version
+    status: AssetStatus;
+
+    // every version, oldest first: the last one is the newest
+    versions: AssetVersion[];
+
+    // the number of the most recently approved version, or null if none has been approved
+    approvedVersion: number | null;
+
+    // stored as "YYYY-MM-DD"
+    updatedAt: string;
 }
 
 // creates the sample project IDs first, so the sample tasks can refer to them
@@ -248,5 +326,137 @@ export const sampleTasks: Task[] = [
         status: "Completed",
         startDate: "2026-11-21",
         dueDate: "2026-11-28",
+    },
+];
+
+// sample assets loaded when no saved assets exist
+export const sampleAssets: Asset[] = [
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        // the "Modeling" stage
+        stageId: sampleProjectStages.shortFilm[2].id,
+        // used in the character modeling task
+        taskIds: [sampleTaskIds.characterModel],
+        name: "Main Character Model",
+        description: "The high-poly 3D model of the film's main character.",
+        category: "3D Model",
+        creator: "Jordan Lee",
+        status: "Awaiting Review",
+        versions: [
+            {
+                number: 1,
+                fileLocation: "models/hero_v001.blend",
+                note: "Blockout of the main shapes and proportions.",
+                createdAt: "2026-11-24",
+            },
+            {
+                number: 2,
+                fileLocation: "models/hero_v002.blend",
+                note: "Added facial detail and clothing.",
+                createdAt: "2026-12-02",
+            },
+        ],
+        // version 2 is waiting for review, so version 1 is still the approved one
+        approvedVersion: 1,
+        updatedAt: "2026-12-02",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        // the "Pre-production" stage
+        stageId: sampleProjectStages.shortFilm[0].id,
+        taskIds: [],
+        name: "Character Concept Sheet",
+        description: "Front, side, and back views of the main character.",
+        category: "Concept Art",
+        creator: "Sam Patel",
+        status: "Approved",
+        versions: [
+            {
+                number: 1,
+                fileLocation: "concept/hero_sheet_v001.png",
+                note: "First complete character sheet.",
+                createdAt: "2026-11-05",
+            },
+        ],
+        approvedVersion: 1,
+        updatedAt: "2026-11-08",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        // the "Storyboarding" stage
+        stageId: sampleProjectStages.shortFilm[1].id,
+        taskIds: [],
+        name: "Opening Scene Storyboard",
+        description: "Storyboard panels for the film's opening sequence.",
+        category: "Storyboard",
+        creator: "Sam Patel",
+        status: "In Production",
+        versions: [
+            {
+                number: 1,
+                fileLocation: "storyboards/opening_v001.pdf",
+                note: "First pass of shots 1 to 12.",
+                createdAt: "2026-11-15",
+            },
+        ],
+        approvedVersion: null,
+        updatedAt: "2026-11-15",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.gamePrototype,
+        // the "Prototyping" stage
+        stageId: sampleProjectStages.gamePrototype[1].id,
+        taskIds: [],
+        name: "Player Footstep Sounds",
+        description: "Footstep sound effects for walking and running.",
+        category: "Audio",
+        creator: "Riley Chen",
+        status: "Placeholder",
+        versions: [
+            {
+                number: 1,
+                fileLocation: "audio/footsteps_temp.wav",
+                note: "Temporary sounds until the final ones are recorded.",
+                createdAt: "2026-12-01",
+            },
+        ],
+        approvedVersion: null,
+        updatedAt: "2026-12-01",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.environments,
+        // the "Production" stage
+        stageId: sampleProjectStages.environments[1].id,
+        taskIds: [],
+        name: "Forest Ground Texture",
+        description: "A tiling texture of moss, soil, and fallen leaves.",
+        category: "Texture",
+        creator: "Jordan Lee",
+        status: "Approved",
+        versions: [
+            {
+                number: 1,
+                fileLocation: "textures/forest_ground_v001.png",
+                note: "First version of the texture.",
+                createdAt: "2026-11-18",
+            },
+            {
+                number: 2,
+                fileLocation: "textures/forest_ground_v002.png",
+                note: "Removed the visible seams where the texture repeats.",
+                createdAt: "2026-11-27",
+            },
+        ],
+        approvedVersion: 2,
+        updatedAt: "2026-11-29",
     },
 ];

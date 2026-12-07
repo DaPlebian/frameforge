@@ -5,8 +5,8 @@
     Saves and loads all FrameForge data using the browser's localStorage.
 
     Responsibilities:
-    - Load saved projects, stages, and tasks, or the sample data if nothing is saved.
-    - Save projects, stages, and tasks.
+    - Load saved projects, stages, and tasks, and assets, or the sample data if nothing is saved.
+    - Save projects, stages, tasks, and assets.
     - Protect the app from missing or corrupted saved data.
     - Upgrade data saved by older versions of FrameForge.
 
@@ -18,9 +18,11 @@
 
 // imports the sample data and the Project, Stage, and Task types
 import {
+    sampleAssets,
     sampleProjects,
     sampleStages,
     sampleTasks,
+    type Asset,
     type Project,
     type Stage,
     type Task,
@@ -44,26 +46,29 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 
-// describes the projects, stages, and tasks the rest of the app works with
+// describes the projects, stages, tasks, and assets the rest of the app works with
 export interface FrameForgeData {
     projects: Project[];
     stages: Stage[];
     tasks: Task[];
+    assets: Asset[];
 }
 
 /*
     Describes data as it is saved in localStorage.
     Its projects and tasks are 'unknown' because data saved by an older version
     may not match the current interfaces until it is upgraded.
-    'stages' is optional because data saved before version 6 has none.
+    'stages' is optional because data saved before version 6 has none,
+    and 'assets' is optional because data saved before version 8 has none.
 */
 interface SavedData {
     version: number;
     projects: unknown[];
     stages?: unknown[];
     tasks: unknown[];
+    assets?: unknown[];
 }
 
 // a saved project or task whose fields can be read and changed during an upgrade
@@ -199,6 +204,13 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
         version: 7,
         tasks: data.tasks.map((task) => ({ ...(task as SavedRecord), dependsOn: [] })),
     }),
+
+    // version 7 -> 8: adds the asset library, starting with no assets
+    7: (data) => ({
+        ...data,
+        version: 8,
+        assets: [],
+    }),
 };
 
 // upgrades saved data one version at a time until it reaches the current version
@@ -209,11 +221,12 @@ function upgradedData(data: SavedData): FrameForgeData {
         upgraded = migrations[upgraded.version](upgraded);
     }
 
-    // the upgraded data now matches the current Project, Stage, and Task interfaces
+    // the upgraded data now matches the current Project, Stage, Task, and Asset interfaces
     return {
         projects: upgraded.projects as Project[],
         stages: (upgraded.stages ?? []) as Stage[],
         tasks: upgraded.tasks as Task[],
+        assets: (upgraded.assets ?? []) as Asset[],
     };
 }
 
@@ -226,11 +239,12 @@ function readSavedData(): SavedData | null {
         const data = JSON.parse(saved) as SavedData;
 
         // stops if the saved data is missing its project or task lists,
-        // or has a stage list that is not actually a list
+        // or has a stage or asset list that is not actually a list
         if (
             !Array.isArray(data.projects) ||
             !Array.isArray(data.tasks) ||
-            (data.stages !== undefined && !Array.isArray(data.stages))
+            (data.stages !== undefined && !Array.isArray(data.stages)) ||
+            (data.assets !== undefined && !Array.isArray(data.assets))
         ) {
             throw new Error("Saved data is missing its projects or tasks.");
         }
@@ -254,7 +268,7 @@ function readSavedData(): SavedData | null {
     return null;
 }
 
-// loads all saved projects and tasks, falling back to the sample data
+// loads all saved data, falling back to the sample data
 export function loadData(): FrameForgeData {
     try {
         const savedData = readSavedData();
@@ -276,16 +290,22 @@ export function loadData(): FrameForgeData {
         );
     }
 
-    return { projects: sampleProjects, stages: sampleStages, tasks: sampleTasks };
+    return {
+        projects: sampleProjects,
+        stages: sampleStages,
+        tasks: sampleTasks,
+        assets: sampleAssets,
+    };
 }
 
-// saves all projects, stages, and tasks in the current format
+// saves all projects, stages, tasks, and assets in the current format
 export function saveData(data: FrameForgeData): void {
     const savedData: SavedData = {
         version: CURRENT_VERSION,
         projects: data.projects,
         stages: data.stages,
         tasks: data.tasks,
+        assets: data.assets,
     };
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData));
