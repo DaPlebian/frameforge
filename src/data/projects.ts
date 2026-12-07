@@ -91,6 +91,9 @@ export interface Task {
     // the ID of the production stage this task belongs to, or null if it has none
     stageId: string | null;
 
+    // the IDs of the tasks (in the same project) that must be completed before this one
+    dependsOn: string[];
+
     priority: TaskPriority;
     status: TaskStatus;
 
@@ -168,20 +171,41 @@ export const sampleStages: Stage[] = [
     ...sampleProjectStages.portfolio,
 ];
 
+// creates the sample task IDs that other sample tasks depend on
+const sampleTaskIds = {
+    characterModel: crypto.randomUUID(),
+};
+
 // sample tasks loaded when no saved tasks exist
 export const sampleTasks: Task[] = [
     {
-        id: crypto.randomUUID(),
+        id: sampleTaskIds.characterModel,
         title: "Finish character modeling",
         description:
             "Complete the high-poly model of the main character and prepare it for retopology.",
         projectId: sampleProjectIds.shortFilm,
         // the "Modeling" stage
         stageId: sampleProjectStages.shortFilm[2].id,
+        dependsOn: [],
         priority: "High",
         status: "In Progress",
         startDate: "2026-11-20",
         dueDate: "2026-12-03",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        title: "Rig the main character",
+        description: "Build the skeleton and controls so the character is ready for animation.",
+        projectId: sampleProjectIds.shortFilm,
+        // the "Rigging" stage
+        stageId: sampleProjectStages.shortFilm[4].id,
+        // can't start until the character model is finished
+        dependsOn: [sampleTaskIds.characterModel],
+        priority: "High",
+        status: "Not Started",
+        startDate: "2026-12-04",
+        dueDate: "2026-12-12",
     },
 
     {
@@ -191,6 +215,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.gamePrototype,
         // the "Prototyping" stage
         stageId: sampleProjectStages.gamePrototype[1].id,
+        dependsOn: [],
         priority: "High",
         status: "Not Started",
         startDate: "2026-11-30",
@@ -204,6 +229,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.environments,
         // the "Production" stage
         stageId: sampleProjectStages.environments[1].id,
+        dependsOn: [],
         priority: "Medium",
         status: "In Progress",
         startDate: "2026-11-25",
@@ -217,6 +243,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.portfolio,
         // the "Planning" stage
         stageId: sampleProjectStages.portfolio[0].id,
+        dependsOn: [],
         priority: "Low",
         status: "Completed",
         startDate: "2026-11-21",

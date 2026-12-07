@@ -260,8 +260,16 @@ function App() {
             navigate(`/projects/${deletingTask.projectId}`, { replace: true });
         }
 
-        // removes the selected task using its ID
-        setTaskList((currentTasks) => currentTasks.filter((task) => task.id !== deletingTask.id));
+        // removes the selected task, and removes it from the dependencies of any task that waited on it
+        setTaskList((currentTasks) => 
+            currentTasks
+                .filter((task) => task.id !== deletingTask.id)
+                .map((task) =>
+                    task.dependsOn.includes(deletingTask.id)
+                        ? { ...task, dependsOn: task.dependsOn.filter((id) => id !== deletingTask.id) }
+                        : task,
+                    ),
+                );
 
         // closes the deletion confirmation dialog
         setDeletingTask(null);

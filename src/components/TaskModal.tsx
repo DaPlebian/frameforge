@@ -99,6 +99,10 @@ function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModal
             projectId,
             // saves the chosen stage, or null when "No stage" is selected
             stageId: stageId || null,
+            // keeps the task's dependencies, unless it moved to a different project
+            // (Phase 12.2 replaces this with a checklist for choosing item)
+            dependsOn:
+                initialTask && initialTask.projectId === projectId ? initialTask.dependsOn : [],
             priority,
             status,
             startDate,
