@@ -53,6 +53,7 @@ import ProjectDetails from "./pages/ProjectDetails";
 import ProjectOverview from "./pages/ProjectOverview";
 import ProjectPipeline from "./pages/ProjectPipeline";
 import ProjectBoard from "./pages/ProjectBoard";
+import ProjectAssets from "./pages/ProjectAssets";
 
 // imports the task details page
 import TaskDetails from "./pages/TaskDetails";
@@ -404,6 +405,7 @@ function App() {
                                 projects={projectList}
                                 stages={stageList}
                                 tasks={taskList}
+                                assets={assetList}
                             />
                         }
                     >
@@ -426,7 +428,11 @@ function App() {
                         {/* Board Tab (/projects/:projectId/board) */}
                         <Route
                             path="board"
-                            element={<ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />} />
+                            element={<ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />}
+                        />
+
+                        {/* Assets Tab (/projects/:projectId/assets) */}
+                        <Route path="assets" element={<ProjectAssets />} />
                     </Route>
 
                     {/* Task Details */}

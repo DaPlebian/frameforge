@@ -6,8 +6,8 @@
 
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
-    - Display the Overview, Pipeline, and Board tabs.
-    - Share the project, its stages, and its tasks with the open tab.
+    - Display the Overview, Pipeline, Board, and Assets tabs.
+    - Share the project, its stages, its tasks, and its assets with the open tab.
     - Provide navigation back to the projects page.
 
     How It Works:
@@ -18,8 +18,14 @@
 // imports the router tools for links, tabs, nested pages, and reading the address
 import { Link, NavLink, Outlet, useParams } from "react-router";
 
-// imports icons from the Lucide React library
-import { ArrowLeft, LayoutDashboard, SquareKanban, Workflow, type LucideIcon } from "lucide-react";
+import {
+    ArrowLeft,
+    FolderOpen,
+    LayoutDashboard,
+    SquareKanban,
+    Workflow,
+    type LucideIcon,
+} from "lucide-react";
 
 // imports the message shown when the project cannot be found
 import NotFound from "../components/NotFound";
@@ -30,8 +36,8 @@ import { StatusBadge } from "../components/Badges";
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "../utils/stages";
 
-// imports the Project, Stage, and Task types
-import type { Project, Stage, Task } from "../data/projects";
+// imports the Asset, Project, Stage, and Task types
+import type { Asset, Project, Stage, Task } from "../data/projects";
 
 // describes the information this page shares with its tabs through the <Outlet />
 // exported so the tab pages can use it with 'useOutletContext'
@@ -43,6 +49,9 @@ export interface ProjectOutletContext {
 
     // only this project's tasks
     tasks: Task[];
+
+    // only this project's assets
+    assets: Asset[];
 }
 
 // defines the information this component receives from App.tsx
@@ -50,6 +59,7 @@ interface ProjectDetailsProps {
     projects: Project[];
     stages: Stage[];
     tasks: Task[];
+    assets: Asset[];
 }
 
 // defines the information a project tab needs
@@ -81,13 +91,19 @@ function ProjectTab({ to, label, icon: Icon, end }: ProjectTabProps) {
 }
 
 // defines the ProjectDetails component
-function ProjectDetails({ projects, stages: allStages, tasks: allTasks }: ProjectDetailsProps) {
+function ProjectDetails({
+    projects,
+    stages: allStages,
+    tasks: allTasks,
+    assets: allAssets,
+}: ProjectDetailsProps) { 
     // reads the project's ID from the address (e.g. /projects/3f2b8c1e-...)
     const { projectId } = useParams();
 
-    // finds the project and the tasks that belong to it
+    // finds the project and the tasks and assets that belong to it
     const project = projects.find((item) => item.id === projectId);
     const tasks = allTasks.filter((task) => task.projectId === projectId);
+    const assets = allAssets.filter((asset) => asset.projectId === projectId);
 
     // displays a message when no project has this ID
     if (!project) {
@@ -150,11 +166,17 @@ function ProjectDetails({ projects, stages: allStages, tasks: allTasks }: Projec
                         label="Board"
                         icon={SquareKanban}
                     />
+
+                    <ProjectTab
+                        to={`/projects/${project.id}/assets`}
+                        label="Assets"
+                        icon={FolderOpen}
+                    />
                 </nav>
             </section>
 
             {/* TAB CONTENT: Displays the open tab's page */}
-            <Outlet context={{ project, stages, tasks } satisfies ProjectOutletContext} />
+            <Outlet context={{ project, stages, tasks, assets } satisfies ProjectOutletContext} />
         </div>
     );
 }

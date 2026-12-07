@@ -6,7 +6,7 @@
     throughout FrameForge.
 
     Responsibilities:
-    - Display project and task statuses with matching colors.
+    - Display project, task, and asset statuses with matching colors.
     - Display task priorities with matching colors.
     - Display a task's state as an icon (completed, blocked, or open).
     - Display a "Blocked" label for tasks waiting on unfinished tasks.
@@ -15,17 +15,20 @@
 // imports icons from the Lucide React library
 import { CheckCircle2, Circle, Lock } from "lucide-react";
 
-// imports the status and priority types
-import type { ProjectStatus, TaskPriority, TaskStatus } from "../data/projects";
+// imports the status and priority types, 
+import type { AssetStatus, ProjectStatus, TaskPriority, TaskStatus } from "../data/projects";
+
+// every status a badge can display: project, task, and asset statuses
+type BadgeStatus = ProjectStatus | TaskStatus | AssetStatus;
 
 /*
     Maps every status to its badge colors.
 
     'Record<Keys, Value>' describes an object that must have exactly these keys.
-    If a new status is added to ProjectStatus or TaskStatus without a color here,
+    If a new status is added to ProjectStatus, TaskStatus, or AssetStatus without a color here,
     TypeScript reports an error, so no status can be forgotten.
 */
-const statusStyles: Record<ProjectStatus | TaskStatus, string> = {
+const statusStyles: Record<BadgeStatus, string> = {
     // project statuses
     Planning: "bg-slate-500/10 text-slate-400",
     Active: "bg-blue-500/10 text-blue-400",
@@ -40,6 +43,12 @@ const statusStyles: Record<ProjectStatus | TaskStatus, string> = {
 
     // shared by projects and tasks
     Completed: "bg-green-500/10 text-green-400",
+
+    // asset statues ("Archived" is shared with projects)
+    Placeholder: "bg-slate-500/10 text-slate-400",
+    "In Production": "bg-blue-500/10 text-blue-400",
+    "Awaiting Review": "bg-violet-500/10 text-violet-400",
+    Approved: "bg-green-500/10 text-green-400",
 };
 
 // maps every priority to its text color
@@ -53,7 +62,7 @@ const priorityStyles: Record<TaskPriority, string> = {
     StatusBadge Component
 
     Purpose:
-    Displays a project's or task's current status.
+    Displays a project's, task's, or asset's current status.
     The badge color changes depending on the status.
 
     Properties:
@@ -63,7 +72,7 @@ const priorityStyles: Record<TaskPriority, string> = {
 
 // defines the information StatusBadge receives
 interface StatusBadgeProps {
-    status: ProjectStatus | TaskStatus;
+    status: BadgeStatus;
     className?: string;
 }
 
