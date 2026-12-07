@@ -9,6 +9,7 @@
     - Let the user switch between a grid of cards and a detailed list.
     - Show each asset's status, newest version, and approved version.
     - Let the user add, edit, and delete assets.
+    - Link each asset to its own page.
 
     How It Works:
     - The project's stages and assets come from ProjectDetails through 'useOutletContext'.
@@ -18,8 +19,8 @@
 // imports React's useState hook for remembering the chosen view, the asset modal, and the delete dialog
 import { useState } from "react";
 
-// imports the router tool for reading the information shared by ProjectDetails
-import { useOutletContext } from "react-router";
+// imports the router tool for links and reading the information shared by ProjectDetails
+import { Link, useOutletContext } from "react-router";
 
 // imports icons from the Lucide React library
 import { LayoutGrid, List, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
@@ -43,7 +44,12 @@ import { StatusBadge } from "../components/Badges";
 import { formatDate } from "../utils/dates";
 
 // imports the asset helper functions
-import { getAssetStageName, getLatestVersion, sortByRecentlyUpdated } from "../utils/assets";
+import {
+    getAssetStageName,
+    getLatestVersion,
+    hasOlderApprovedVersion,
+    sortByRecentlyUpdated,
+} from "../utils/assets";
 
 // imports the Asset, AssetDetails, Stage, and VersionDetails types
 import type { Asset, AssetDetails, Stage, VersionDetails } from "../data/projects";
@@ -97,10 +103,6 @@ interface AssetCardProps {
 function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
     const latestVersion = getLatestVersion(asset);
 
-    // true when an older version is approved but the newest one isn't (yet)
-    const hasOlderApprovedVersion =
-        asset.approvedVersion !== null && asset.approvedVersion !== latestVersion?.number;
-
     return (
         <article className="flex flex-col rounded-2xl border border-white/10 bg-[#191A25] p-5 transition hover:border-white/20">
             {/* Category Icon, Status, and Actions */}
@@ -114,8 +116,15 @@ function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
                 </div>
             </div>
 
-            {/* Asset Name, Category, and Stage */}
-            <h4 className="mt-4 truncate font-semibold">{asset.name}</h4>
+            {/* Asset Name (links to the asset's page), Category, and Stage */}
+            <h4 className="mt-4 truncate font-semibold">
+                <Link
+                    to={`/projects/${asset.projectId}/assets/${asset.id}`}
+                    className="transition hover:text-violet-300"
+                >
+                    {asset.name}
+                </Link>
+            </h4>
 
             <p className="mt-1 truncate text-xs text-slate-500">
                 {asset.category} · {getAssetStageName(asset, stages)}
@@ -129,7 +138,7 @@ function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
                 <div className="flex items-center gap-2">
                     <span className="font-semibold text-slate-200">v{latestVersion?.number}</span>
 
-                    {hasOlderApprovedVersion && (
+                    {hasOlderApprovedVersion(asset) && (
                         <span className="text-green-400">v{asset.approvedVersion} approved</span>
                     )}
                 </div>
@@ -182,7 +191,13 @@ function AssetList({ assets, stages, onEdit, onDelete }: AssetListProps) {
                         />
 
                         <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{asset.name}</p>
+                            <Link
+                                to={`/projects/${asset.projectId}/assets/${asset.id}`}
+                                className="block truncate text-sm font-medium transition hover:text-violet-300"
+                            >
+                                {asset.name}
+                            </Link>
+                            
                             <p className="mt-1 truncate text-xs text-slate-500">{asset.category}</p>
                         </div>
                     </div>

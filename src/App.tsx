@@ -69,6 +69,7 @@ import ProjectOverview from "./pages/ProjectOverview";
 import ProjectPipeline from "./pages/ProjectPipeline";
 import ProjectBoard from "./pages/ProjectBoard";
 import ProjectAssets from "./pages/ProjectAssets";
+import AssetPage from "./pages/AssetPage";
 
 // imports the task details page
 import TaskDetails from "./pages/TaskDetails";
@@ -427,6 +428,45 @@ function App() {
         setAssetList((currentAssets) => currentAssets.filter((asset) => asset.id !== assetId));
     }
 
+    // adds a new version to the end of an asset's history
+    // the new version needs to be reviewed, so the asset's status changes to Awaiting Review
+    function handleAddVersion(assetId: string, details: VersionDetails) {
+        setAssetList((currentAssets) =>
+            currentAssets.map((asset): Asset => {
+                if (asset.id !== assetId) return asset;
+
+                const today = getTodayISO();
+                const nextNumber = (getLatestVersion(asset)?.number ?? 0) + 1;
+
+                return {
+                    ...asset,
+                    versions: [...asset.versions, { ...details, number: nextNumber, createdAt: today }],
+                    status: "Awaiting Review",
+                    updatedAt: today,
+                };
+            }),
+        );
+    }
+
+    // approves one of an asset's versions
+    // approving the newest version also changes the asset's status to Approved
+    function handleApproveVersion(assetId: string, versionNumber: number) {
+        setAssetList((currentAssets) =>
+            currentAssets.map((asset): Asset => {
+                if (asset.id !== assetId) return asset;
+
+                const isNewest = versionNumber === getLatestVersion(asset)?.number;
+
+                return {
+                    ...asset,
+                    approvedVersion: versionNumber,
+                    status: isNewest ? "Approved" : asset.status,
+                    updatedAt: getTodayISO(),
+                };
+            }),
+        );
+    }
+
     return (
         // main container for the entire application
         <div className="min-h-screen bg-[#11121A] text-slate-100">
@@ -496,6 +536,19 @@ function App() {
                                     onAddAsset={handleAddAsset}
                                     onUpdateAsset={handleUpdateAsset}
                                     onDeleteAsset={handleDeleteAsset}
+                                />
+                            }
+                        />
+
+                        {/* Asset Page (/projects/:projectId/assets/:assetId) */}
+                        <Route
+                            path="assets/:assetId"
+                            element={
+                                <AssetPage
+                                    onUpdateAsset={handleUpdateAsset}
+                                    onDeleteAsset={handleDeleteAsset}
+                                    onAddVersion={handleAddVersion}
+                                    onApproveVersion={handleApproveVersion}
                                 />
                             }
                         />
