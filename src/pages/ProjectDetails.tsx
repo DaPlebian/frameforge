@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
-    - Display the Overview, Pipelinem and Board tabs.
+    - Display the Overview, Pipeline, and Board tabs.
     - Share the project, its stages, and its tasks with the open tab.
     - Provide navigation back to the projects page.
 

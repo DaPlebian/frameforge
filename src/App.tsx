@@ -508,6 +508,7 @@ function App() {
                     onSave={handleSaveTask}
                     projects={projectList}
                     stages={stageList}
+                    tasks={taskList}
                     initialTask={editingTask ?? undefined}
                 />
             )}

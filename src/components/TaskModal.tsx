@@ -8,12 +8,14 @@
     - Collect task information from the user.
     - Pre-fill the form when an existing task is being edited.
     - Allow the user to associate the task with a project and one of its production stages.
+    - Let the user choose the tasks this one depends on, without creating a loop.
     - Set the task's description, priority, status, start date, and due date.
     - Send the completed task information back to App.tsx.
 
     How It Works:
     - The project dropdown uses 'projects.map' to generate one option per project.
     - New tasks start with 'Medium' priority and 'Not Started' status.
+    - Tasks that already wait on this task are shown but can't be chosen as its dependencies.
 
     This component does not directly modify the task list.
     App.tsx is responsible for adding or updating the task.
@@ -34,6 +36,12 @@ import {
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "../utils/stages";
 
+// imports the helper that finds every task waiting on a task
+import { getAllDependents } from "../utils/dependencies";
+
+// imports the helper that sorts tasks with unfinished ones first
+import { sortUnfinishedFirst } from "../utils/tasks";
+
 // imports the helper that returns today's date
 import { getTodayISO } from "../utils/dates";
 
@@ -51,12 +59,15 @@ interface TaskModalProps {
     // provides every production stage, so the chosen project's stages can be listed
     stages: Stage[];
 
+    // provides every task, so the chosen project's tasks can be offered as dependencies
+    tasks: Task[];
+
     // existing task being edited (undefined when creating a new task)
     initialTask?: Task;
 }
 
 // defines the TaskModal component
-function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModalProps) {
+function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: TaskModalProps) {
     // stores the task information currently entered into the form
     const [title, setTitle] = useState(initialTask?.title ?? "");
 
@@ -69,6 +80,27 @@ function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModal
 
     // finds the chosen project's stages, in pipeline order, for the stage dropdown
     const projectStages = getProjectStages(stages, projectId);
+
+    // stores the IDs of the tasks this task depends on
+    const [dependsOn, setDependsOn] = useState<string[]>(initialTask?.dependsOn ?? []);
+
+    // finds the IDs of the tasks that already wait on this task (choosing one would create a loop)
+    // a new task has no ID yet, so nothing can be waiting on it
+    const loopTaskIds = initialTask ? getAllDependents(initialTask, tasks).map((task) => task.id) : [];
+
+    // finds the other tasks in the chosen project, unfinished first, to offer as dependencies
+    const dependencyOptions = sortUnfinishedFirst(
+        tasks.filter((task) => task.projectId === projectId && task.id !== initialTask?.id),
+    );
+
+    // adds a task to the dependencies, or removes it if it was already chosen
+    function toggleDependency(taskId: string) {
+        setDependsOn((currentIds) =>
+            currentIds.includes(taskId)
+                ? currentIds.filter((id) => id !== taskId)
+                : [...currentIds, taskId],
+        );
+    }
 
     const [priority, setPriority] = useState<Task["priority"]>(initialTask?.priority ?? "Medium");
 
@@ -99,10 +131,8 @@ function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModal
             projectId,
             // saves the chosen stage, or null when "No stage" is selected
             stageId: stageId || null,
-            // keeps the task's dependencies, unless it moved to a different project
-            // (Phase 12.2 replaces this with a checklist for choosing item)
-            dependsOn:
-                initialTask && initialTask.projectId === projectId ? initialTask.dependsOn : [],
+            // saves the tasks chosen in the "Depends On" checklist
+            dependsOn,
             priority,
             status,
             startDate,
@@ -186,9 +216,10 @@ function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModal
                     <select
                         value={projectId}
                         onChange={(event) => {
-                            // changes the project and clears the stage, since stages belong to one project
+                            // changes the project and clears the stage, since both belong to one project
                             setProjectId(event.target.value);
                             setStageId("");
+                            setDependsOn([]);
                         }}
                         required
                         disabled={projects.length === 0}
@@ -240,6 +271,64 @@ function TaskModal({ onClose, onSave, projects, stages, initialTask }: TaskModal
                         </p>
                     )}
                 </div>
+
+                {/* Task Dependencies */}
+                <fieldset className="mb-5">
+                    <legend className="mb-1 text-sm font-medium text-slate-300">Depends On</legend>
+
+                    <p className="mb-2 text-xs text-slate-500">
+                        Tasks that must be completed before this one can start.
+                    </p>
+
+                    {dependencyOptions.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-white/10 px-4 py-3 text-xs text-slate-500">
+                            This project has no other tasks to depend on.
+                        </p>
+                    ) : (
+                        <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-[#11121A] p-2">
+                            {/* generates one checkbox for each task in the project */}
+                            {dependencyOptions.map((task) => {
+                                // checks whether choosing this task would create a loop
+                                const createsLoop = loopTaskIds.includes(task.id);
+
+                                return (
+                                    <label
+                                        key={task.id}
+                                        className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm ${
+                                            createsLoop
+                                                ? "cursor-not-allowed opacity-50"
+                                                : "cursor-pointer hover:bg-white/5"
+                                        }`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={dependsOn.includes(task.id)}
+                                            onChange={() => toggleDependency(task.id)}
+                                            disabled={createsLoop}
+                                            className="h-4 w-4 shrink-0 accent-violet-500"
+                                        />
+
+                                        <span className="min-w-0 flex-1 truncate text-slate-200">
+                                            {task.title}
+                                        </span>
+
+                                        {/* explains why a task can't be chosen, or shows its status */}
+                                        <span className="shrink-0 text-xs text-slate-500">
+                                            {createsLoop ? "Waits on this task" : task.status}
+                                        </span>
+                                    </label>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {/* displays how many tasks are chosen */}
+                    {dependsOn.length > 0 && (
+                        <p className="mt-2 text-xs text-slate-500">
+                            {dependsOn.length} {dependsOn.length === 1 ? "task" : "tasks"} selected
+                        </p>
+                    )}
+                </fieldset>
 
                 {/* Task Priority */}
                 <div className="mb-5">
