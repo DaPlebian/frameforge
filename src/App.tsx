@@ -85,6 +85,9 @@ import AssetPage from "./pages/AssetPage";
 // imports the task details page
 import TaskDetails from "./pages/TaskDetails";
 
+// imports the calendar page
+import Calendar from "./pages/Calendar";
+
 // imports the message shown for unknown addresses
 import NotFound from "./components/NotFound";
 
@@ -803,13 +806,7 @@ function App() {
                     {/* Calendar (placeholder until Phase 14) */}
                     <Route
                         path="/calendar"
-                        element={
-                            <ComingSoon
-                                title="Calendar"
-                                message="Project deadlines and task due dates on a monthly calendar."
-                                phase="14"
-                            />
-                        }
+                        element={<Calendar projects={projectList} tasks={taskList} />}
                     />
 
                     {/* Settings (placeholder until Phase 16) */}
