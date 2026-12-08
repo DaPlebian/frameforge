@@ -8,6 +8,7 @@
     - Calculate and display the project's task statistics and progress.
     - Display the project's start date and deadline.
     - Display the tasks associated with the project.
+    - Display the project's most recent activity.
 
     How It Works:
     - ProjectDetails.tsx finds the project and shares it through its '<Outlet />'.
@@ -35,13 +36,16 @@ import { PriorityBadge, StatusBadge, TaskStateIcon } from "../components/Badges"
 // imports the helper that checks whether a task is blocked
 import { isTaskBlocked } from "../utils/dependencies";
 
+// imports the activity history list
+import ActivityFeed from "../components/ActivityFeed";
+
 // imports the type describing the information the project page shares with its tabs
 import type { ProjectOutletContext } from "./ProjectDetails";
 
 // defines the ProjectOverview component
 function ProjectOverview() {
-    // reads the project and its tasks from the project page
-    const { project, tasks } = useOutletContext<ProjectOutletContext>();
+    // reads the project, its tasks, and its activity history from the project page
+    const { project, tasks, activities } = useOutletContext<ProjectOutletContext>();
 
     // calculates the project's task statistics
     const completedTasks = countTasksByStatus(tasks, "Completed");
@@ -165,6 +169,21 @@ function ProjectOverview() {
                         </div>
                     )}
                 </div>
+            </section>
+
+            {/* RECENT ACTIVITY: The Latest Changes in This Project */}
+            <section>
+                {/* Section Heading */}
+                <div className="mb-5">
+                    <h3 className="text-xl font-semibold">Recent Activity</h3>
+
+                    <p className="mt-1 text-sm text-slate-500">
+                        The latest changes to this project.
+                    </p>
+                </div>
+
+                {/* the 10 newest entries (no project names needed: they're all from this project) */}
+                <ActivityFeed activities={activities.slice(0, 10)} />
             </section>
         </div>
     );

@@ -8,6 +8,7 @@
     - Calculate and display workspace statistics.
     - Display project cards and their progress.
     - Display the newest projects and the nearest upcoming deadlines.
+    - Display the most recent activity across all projects.
     - Link to the full projects and tasks pages.
 */
 
@@ -26,8 +27,11 @@ import {
     TriangleAlert,
 } from "lucide-react";
 
-// imports the Project and Task types
-import type { Project, Task } from "../data/projects";
+// imports the Activity, Project, and Task types
+import type { Activity, Project, Task } from "../data/projects";
+
+// imports the activity history list
+import ActivityFeed from "../components/ActivityFeed";
 
 // imports the date helper functions
 import { addDays, formatDate, getTodayISO } from "../utils/dates";
@@ -48,6 +52,7 @@ import ProjectCard from "../components/ProjectCard";
 interface DashboardProps {
     projects: Project[];
     tasks: Task[];
+    activities: Activity[];
     onNewProject: () => void;
     onEditProject: (project: Project) => void;
     onDeleteProject: (project: Project) => void;
@@ -57,6 +62,7 @@ interface DashboardProps {
 function Dashboard({
     projects,
     tasks,
+    activities,
     onNewProject,
     onEditProject,
     onDeleteProject,
@@ -291,6 +297,21 @@ function Dashboard({
                         </div>
                     )}
                 </div>
+            </section>
+
+            {/* RECENT ACTIVITY: The Latest Changes Across All Projects */}
+            <section>
+                {/* Section Heading */}
+                <div className="mb-5">
+                    <h3 className="text-xl font-semibold">Recent Activity</h3>
+
+                    <p className="mt-1 text-sm text-slate-500">
+                        The latest changes across your projects.
+                    </p>
+                </div>
+
+                {/* the 8 newest entries, each with its project's name */}
+                <ActivityFeed activities={activities.slice(0, 8)} projects={projects} />
             </section>
 
             {/* Footer */}

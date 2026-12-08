@@ -11,7 +11,8 @@
     - Define the structure of a task.
     - Define the structure of an asset and its versions.
     - Define the strucutre of a comment.
-    - Provide sample projects, stages, tasks, assets, and comments.
+    - Define the structure of  an activity history entry.
+    - Provide sample projects, stages, tasks, assets, comments, and activity.
 
     Note:
     The sample data is only used the first time FrameForge runs,
@@ -192,10 +193,10 @@ export type AssetDetails = Pick<
 // describes the parts of a version the user fills in: its file and what changed
 export type VersionDetails = Pick<AssetVersion, "fileLocation" | "note">;
 
-// the kinds of things a comment can be attatched to
+// the kinds of things a comment can be attached to
 export type CommentTarget = "task" | "asset";
 
-// describesa a comment left on a task or an asset
+// describes a comment left on a task or an asset
 export interface Comment {
     // unique identifier (UUID)
     id: string;
@@ -212,12 +213,37 @@ export interface Comment {
 
     text: string;
 
-    // the data and time it was posted, as an ISO timestamp (e.g. "2026-12-08T15:42:10.000Z")
+    // the date and time it was posted, as an ISO timestamp (e.g. "2026-12-08T15:42:10.000Z")
     createdAt: string;
 }
 
 // describes the parts of a comment the page provides (App adds the ID, author, and time)
 export type CommentDetails = Pick<Comment, "projectId" | "targetType" | "targetId" | "text">;
+
+// describes one entry in the activity history: something a person did, and when
+// e.g. "You moved Rig the main character to In Progress"
+export interface Activity {
+    // unique identifier (UUID)
+    id: string;
+
+    // the ID of the project it happened in
+    projectId: string;
+
+    // the name of the person who did it (becomes a user account in Phase 16)
+    author: string;
+
+    // what they did, written to come before the item's name (e.g. "moved", "approved version 2 of")
+    action: string;
+
+    // the name of the stage, task, asset, or project it happened to, as it was at that moment
+    targetName: string;
+
+    // anything that comes after the name (e.g. "to In Progress"), or "" when nothing does
+    detail: string;
+
+    // the date and time it happened, as an ISO timestamp
+    createdAt: string;
+}
 
 // creates the sample project IDs first, so the sample tasks can refer to them
 const sampleProjectIds = {
@@ -533,5 +559,68 @@ export const sampleComments: Comment[] = [
         author: "Sam Patel",
         text: "Version 2 looks great. Just checking the jacket folds before I approve it.",
         createdAt: "2026-12-03T10:30:00.000Z",
+    },
+];
+
+// sample activity loaded when no saved activity exists, newest first
+export const sampleActivities: Activity[] = [
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        author: "Sam Patel",
+        action: "commented on",
+        targetName: "Main Character Model",
+        detail: "",
+        createdAt: "2026-12-03T10:30:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        author: "Jordan Lee",
+        action: "added version 2 of",
+        targetName: "Main Character Model",
+        detail: "",
+        createdAt: "2026-12-02T18:10:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        author: "Jordan Lee",
+        action: "commented on",
+        targetName: "Finish character modeling",
+        detail: "",
+        createdAt: "2026-12-01T16:05:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        author: "Sam Patel",
+        action: "commented on",
+        targetName: "Finish character modeling",
+        detail: "",
+        createdAt: "2026-12-01T14:20:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.environments,
+        author: "Sam Patel",
+        action: "approved version 2 of",
+        targetName: "Forest Ground Texture",
+        detail: "",
+        createdAt: "2026-11-29T15:45:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        author: "Jordan Lee",
+        action: "moved",
+        targetName: "Finish character modeling",
+        detail: "to In Progress",
+        createdAt: "2026-11-20T09:00:00.000Z",
     },
 ];

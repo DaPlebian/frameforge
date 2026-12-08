@@ -11,6 +11,7 @@
     - Add, edit, reorder, and delete production stages.
     - Display the sidebar, the header, and the page that matches the current address.
     - Display the project and task modals and the delete confirmation dialogs.
+    - Record what the user does in the activity history.
 */
 
 // imports React's hooks for managing changing data
@@ -21,6 +22,7 @@ import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router"
 
 // imports the data types
 import type {
+    Activity,
     Asset,
     AssetDetails,
     Comment,
@@ -100,6 +102,9 @@ import ConfirmDialog from "./components/ConfirmDialog";
 // loads the saved data once, when the application first starts
 const savedData = loadData();
 
+// the most activity history entries kept, so the saved history doesn't grow forever
+const MAX_ACTIVITIES = 200;
+
 // main application component
 function App() {
     // stores and manages the current list of projects, starting with the saved data
@@ -116,6 +121,9 @@ function App() {
 
     // stores and manages the current list of comments, starting with the saved data
     const [commentList, setCommentList] = useState<Comment[]>(savedData.comments);
+
+    // stores and manages the activity history (newest first), starting with the saved data
+    const [activityList, setActivityList] = useState<Activity[]>(savedData.activities);
 
     // provides a function for moving to a different page
     const navigate = useNavigate();
@@ -151,7 +159,7 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // automatically saves all data whenever the projects, stages, tasks, or assets change
+    // automatically saves all data whenever any of it changes
     useEffect(() => {
         saveData({
             projects: projectList,
@@ -159,8 +167,9 @@ function App() {
             tasks: taskList,
             assets: assetList,
             comments: commentList,
+            activities: activityList,
         });
-    }, [projectList, stageList, taskList, assetList, commentList]);
+    }, [projectList, stageList, taskList, assetList, commentList, activityList]);
 
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
@@ -175,6 +184,24 @@ function App() {
         if (search && location.pathname !== "/tasks") {
             navigate("/tasks");
         }
+    }
+
+    // records something the current user did in the activity history
+    // new entries go first, and only the newest MAX_ACTIVITIES entries are kept
+    function logActivity(projectId: string, action: string, targetName: string, detail = "") {
+        const newActivity: Activity = {
+            id: crypto.randomUUID(),
+            projectId,
+            author: CURRENT_USER_NAME,
+            action,
+            targetName,
+            detail,
+            createdAt: getNowTimestamp(),
+        };
+
+        setActivityList((currentActivities) =>
+            [newActivity, ...currentActivities].slice(0, MAX_ACTIVITIES),
+        );
     }
 
     // opens the project modal to create a new project
@@ -212,6 +239,8 @@ function App() {
                     project.id === editingProject.id ? { ...project, ...projectData } : project,
                 ),
             );
+
+            logActivity(editingProject.id, "updated project", projectData.name);
         } else {
             // creates a new project with a unique ID (UUID)
             const newProject: Project = {
@@ -225,6 +254,8 @@ function App() {
             // creates the new project's stages from the chosen template
             const newStages = createStagesFromTemplate(templateId, newProject.id);
             setStageList((currentStages) => [...currentStages, ...newStages]);
+
+            logActivity(newProject.id, "created project", newProject.name);
         }
 
         // closes the modal and clears the editing selection
@@ -242,6 +273,13 @@ function App() {
                     task.id === editingTask.id ? { ...task, ...taskData } : task,
                 ),
             );
+
+            // records a status change as a move, and any other change as an update
+            if (taskData.status !== editingTask.status) {
+                logActivity(taskData.projectId, "moved", taskData.title, `to ${taskData.status}`);
+            } else {
+                logActivity(taskData.projectId, "updated task", taskData.title);
+            }
         } else {
             // creates a new task with a unique ID (UUID)
             const newTask: Task = {
@@ -251,6 +289,8 @@ function App() {
 
             // adds the new task to the existing task list
             setTaskList((currentTasks) => [...currentTasks, newTask]);
+
+            logActivity(newTask.projectId, "created task", newTask.title);
         }
 
         // closes the task modal and clears the editing selection
@@ -293,6 +333,11 @@ function App() {
             currentComments.filter((comment) => comment.projectId !== deletingProject.id),
         );
 
+        // removes the deleted project's activity history
+        setActivityList((currentActivities) =>
+            currentActivities.filter((activity) => activity.projectId !== deletingProject.id),
+        );
+
         // closes the confirmation dialog
         setDeletingProject(null);
     }
@@ -308,15 +353,18 @@ function App() {
         }
 
         // removes the selected task, and removes it from the dependencies of any task that waited on it
-        setTaskList((currentTasks) => 
+        setTaskList((currentTasks) =>
             currentTasks
                 .filter((task) => task.id !== deletingTask.id)
                 .map((task) =>
                     task.dependsOn.includes(deletingTask.id)
-                        ? { ...task, dependsOn: task.dependsOn.filter((id) => id !== deletingTask.id) }
+                        ? {
+                              ...task,
+                              dependsOn: task.dependsOn.filter((id) => id !== deletingTask.id),
+                          }
                         : task,
-                    ),
-                );
+                ),
+        );
 
         // keeps every asset, but removes the deleted task from the tasks they are used in
         setAssetList((currentAssets) =>
@@ -330,9 +378,13 @@ function App() {
         // removes the deleted task's comments
         setCommentList((currentComments) =>
             currentComments.filter(
-                (comment) => !(comment.targetType === "task" && comment.targetId === deletingTask.id),
+                (comment) =>
+                    !(comment.targetType === "task" && comment.targetId === deletingTask.id),
             ),
         );
+
+        // records the deletion (the task's earlier history is kept)
+        logActivity(deletingTask.projectId, "deleted task", deletingTask.title);
 
         // closes the deletion confirmation dialog
         setDeletingTask(null);
@@ -343,6 +395,12 @@ function App() {
         setTaskList((currentTasks) =>
             currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
         );
+
+        // records the move in the activity history
+        const movedTask = taskList.find((task) => task.id === taskId);
+        if (movedTask) {
+            logActivity(movedTask.projectId, "moved", movedTask.title, `to ${status}`);
+        }
     }
 
     // adds a new stage to the end of a project's pipeline
@@ -364,6 +422,8 @@ function App() {
 
             return [...currentStages, newStage];
         });
+
+        logActivity(projectId, "added stage", details.name);
     }
 
     // updates a stage's name and description without changing its ID, project, or position
@@ -371,6 +431,11 @@ function App() {
         setStageList((currentStages) =>
             currentStages.map((stage) => (stage.id === stageId ? { ...stage, ...details } : stage)),
         );
+
+        const updatedStage = stageList.find((stage) => stage.id === stageId);
+        if (updatedStage) {
+            logActivity(updatedStage.projectId, "updated stage", details.name);
+        }
     }
 
     // moves a stage one position earlier (-1) or later (1) by swapping places with its neighbor
@@ -399,12 +464,20 @@ function App() {
 
     // deletes a stage and moves its tasks and assets to Unassigned
     function handleDeleteStage(stageId: string) {
+        // records the deletion in the activity history
+        const deletedStage = stageList.find((stage) => stage.id === stageId);
+        if (deletedStage) {
+            logActivity(deletedStage.projectId, "deleted stage", deletedStage.name);
+        }
+
         // removes the stage from the stage list
         setStageList((currentStages) => currentStages.filter((stage) => stage.id !== stageId));
 
         // keeps the stage's tasks, but removes them from the deleted stage
         setTaskList((currentTasks) =>
-            currentTasks.map((task) => (task.stageId === stageId ? { ...task, stageId: null } : task)),
+            currentTasks.map((task) =>
+                task.stageId === stageId ? { ...task, stageId: null } : task,
+            ),
         );
 
         // keeps the stage's assets, but removes them from the deleted stage
@@ -416,7 +489,11 @@ function App() {
     }
 
     // adds a new asset to a project, starting with its first version
-    function handleAddAsset(projectId: string, details: AssetDetails, firstVersion: VersionDetails) {
+    function handleAddAsset(
+        projectId: string,
+        details: AssetDetails,
+        firstVersion: VersionDetails,
+    ) {
         const today = getTodayISO();
 
         const newAsset: Asset = {
@@ -430,6 +507,8 @@ function App() {
         };
 
         setAssetList((currentAssets) => [...currentAssets, newAsset]);
+
+        logActivity(projectId, "added asset", newAsset.name);
     }
 
     // updates an asset's information without changing its ID, project, or versions
@@ -450,10 +529,21 @@ function App() {
                 };
             }),
         );
+
+        const updatedAsset = assetList.find((asset) => asset.id === assetId);
+        if (updatedAsset) {
+            logActivity(updatedAsset.projectId, "updated asset", details.name);
+        }
     }
 
     // deletes an asset, along with its version history and comments
     function handleDeleteAsset(assetId: string) {
+        // records the deletion in the activity history
+        const deletedAsset = assetList.find((asset) => asset.id === assetId);
+        if (deletedAsset) {
+            logActivity(deletedAsset.projectId, "deleted asset", deletedAsset.name);
+        }
+
         setAssetList((currentAssets) => currentAssets.filter((asset) => asset.id !== assetId));
 
         setCommentList((currentComments) =>
@@ -475,12 +565,26 @@ function App() {
 
                 return {
                     ...asset,
-                    versions: [...asset.versions, { ...details, number: nextNumber, createdAt: today }],
+                    versions: [
+                        ...asset.versions,
+                        { ...details, number: nextNumber, createdAt: today },
+                    ],
                     status: "Awaiting Review",
                     updatedAt: today,
                 };
             }),
         );
+
+        // records the new version in the activity history
+        const changedAsset = assetList.find((asset) => asset.id === assetId);
+        if (changedAsset) {
+            const versionNumber = (getLatestVersion(changedAsset)?.number ?? 0) + 1;
+            logActivity(
+                changedAsset.projectId,
+                `added version ${versionNumber} of`,
+                changedAsset.name,
+            );
+        }
     }
 
     // adds a comment, signed by the current user and stamped with the current time
@@ -493,6 +597,14 @@ function App() {
         };
 
         setCommentList((currentComments) => [...currentComments, newComment]);
+
+        // records the comment in the activity history, using the name of what was commented on
+        const targetName =
+            details.targetType === "task"
+                ? taskList.find((task) => task.id === details.targetId)?.title
+                : assetList.find((asset) => asset.id === details.targetId)?.name;
+
+        logActivity(details.projectId, "commented on", targetName ?? "an item");
     }
 
     // deletes a comment
@@ -519,6 +631,16 @@ function App() {
                 };
             }),
         );
+
+        // records the approval in the activity history
+        const approvedAsset = assetList.find((asset) => asset.id === assetId);
+        if (approvedAsset) {
+            logActivity(
+                approvedAsset.projectId,
+                `approved version ${versionNumber} of`,
+                approvedAsset.name,
+            );
+        }
     }
 
     return (
@@ -541,6 +663,7 @@ function App() {
                             <Dashboard
                                 projects={projectList}
                                 tasks={taskList}
+                                activities={activityList}
                                 onNewProject={handleNewProject}
                                 onEditProject={handleEditProject}
                                 onDeleteProject={(project) => setDeletingProject(project)}
@@ -558,6 +681,7 @@ function App() {
                                 tasks={taskList}
                                 assets={assetList}
                                 comments={commentList}
+                                activities={activityList}
                             />
                         }
                     >

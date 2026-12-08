@@ -5,8 +5,9 @@
     Saves and loads all FrameForge data using the browser's localStorage.
 
     Responsibilities:
-    - Load saved projects, stages, tasks, assets, and comments, or the sample data if nothing is saved.
-    - Save projects, stages, tasks, assets, and comments.
+    - Load all saved data (projects, stages, tasks, assets, comments, and activity),
+      or the sample data if nothing is saved.
+    - Save all of that data.
     - Protect the app from missing or corrupted saved data.
     - Upgrade data saved by older versions of FrameForge.
 
@@ -18,11 +19,13 @@
 
 // imports the sample data and the data types
 import {
+    sampleActivities,
     sampleAssets,
     sampleComments,
     sampleProjects,
     sampleStages,
     sampleTasks,
+    type Activity,
     type Asset,
     type Comment,
     type Project,
@@ -48,15 +51,16 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     Increase this by 1 whenever the shape of a saved project or task changes,
     and add a matching upgrade step to 'migrations' below.
 */
-const CURRENT_VERSION = 9;
+const CURRENT_VERSION = 10;
 
-// describes the projects, stages, tasks, assets, and comments the rest of the app works with
+// describes all of the data the rest of the app works with
 export interface FrameForgeData {
     projects: Project[];
     stages: Stage[];
     tasks: Task[];
     assets: Asset[];
     comments: Comment[];
+    activities: Activity[];
 }
 
 /*
@@ -65,7 +69,8 @@ export interface FrameForgeData {
     may not match the current interfaces until it is upgraded.
     'stages' is optional because data saved before version 6 has none,
     'assets' is optional because data saved before version 8 has none,
-    and 'comments' is optional because data saved before version 9 has none.
+    'comments' is optional because data saved before version 9 has none,
+    and 'activities' is optional because data saved before version 10 has none.
 */
 interface SavedData {
     version: number;
@@ -74,6 +79,7 @@ interface SavedData {
     tasks: unknown[];
     assets?: unknown[];
     comments?: unknown[];
+    activities?: unknown[];
 }
 
 // a saved project or task whose fields can be read and changed during an upgrade
@@ -223,6 +229,13 @@ const migrations: Record<number, (data: SavedData) => SavedData> = {
         version: 9,
         comments: [],
     }),
+
+    // version 9 -> 10: adds the activity history, starting empty
+    9: (data) => ({
+        ...data,
+        version: 10,
+        activities: [],
+    }),
 };
 
 // upgrades saved data one version at a time until it reaches the current version
@@ -240,6 +253,7 @@ function upgradedData(data: SavedData): FrameForgeData {
         tasks: upgraded.tasks as Task[],
         assets: (upgraded.assets ?? []) as Asset[],
         comments: (upgraded.comments ?? []) as Comment[],
+        activities: (upgraded.activities ?? []) as Activity[],
     };
 }
 
@@ -252,13 +266,14 @@ function readSavedData(): SavedData | null {
         const data = JSON.parse(saved) as SavedData;
 
         // stops if the saved data is missing its project or task lists,
-        // or has a stage, asset, or comment list that is not actually a list
+        // or has a stage, asset, comment, or activity list that is not actually a list
         if (
             !Array.isArray(data.projects) ||
             !Array.isArray(data.tasks) ||
             (data.stages !== undefined && !Array.isArray(data.stages)) ||
             (data.assets !== undefined && !Array.isArray(data.assets)) ||
-            (data.comments !== undefined && !Array.isArray(data.comments))
+            (data.comments !== undefined && !Array.isArray(data.comments)) ||
+            (data.activities !== undefined && !Array.isArray(data.activities))
         ) {
             throw new Error("Saved data is missing its projects or tasks.");
         }
@@ -310,6 +325,7 @@ export function loadData(): FrameForgeData {
         tasks: sampleTasks,
         assets: sampleAssets,
         comments: sampleComments,
+        activities: sampleActivities,
     };
 }
 
@@ -322,6 +338,7 @@ export function saveData(data: FrameForgeData): void {
         tasks: data.tasks,
         assets: data.assets,
         comments: data.comments,
+        activities: data.activities,
     };
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData));
