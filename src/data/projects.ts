@@ -10,7 +10,8 @@
     - Define the structure of a production stage.
     - Define the structure of a task.
     - Define the structure of an asset and its versions.
-    - Provide sample projects, stages, tasks, and assets.
+    - Define the strucutre of a comment.
+    - Provide sample projects, stages, tasks, assets, and comments.
 
     Note:
     The sample data is only used the first time FrameForge runs,
@@ -191,6 +192,33 @@ export type AssetDetails = Pick<
 // describes the parts of a version the user fills in: its file and what changed
 export type VersionDetails = Pick<AssetVersion, "fileLocation" | "note">;
 
+// the kinds of things a comment can be attatched to
+export type CommentTarget = "task" | "asset";
+
+// describesa a comment left on a task or an asset
+export interface Comment {
+    // unique identifier (UUID)
+    id: string;
+
+    // the ID of the project the commented task or asset belongs to
+    projectId: string;
+
+    // what the comment is attached to: its kind, and its ID
+    targetType: CommentTarget;
+    targetId: string;
+
+    // the name of the person who wrote it (becomes a user account in Phase 16)
+    author: string;
+
+    text: string;
+
+    // the data and time it was posted, as an ISO timestamp (e.g. "2026-12-08T15:42:10.000Z")
+    createdAt: string;
+}
+
+// describes the parts of a comment the page provides (App adds the ID, author, and time)
+export type CommentDetails = Pick<Comment, "projectId" | "targetType" | "targetId" | "text">;
+
 // creates the sample project IDs first, so the sample tasks can refer to them
 const sampleProjectIds = {
     shortFilm: crypto.randomUUID(),
@@ -338,10 +366,15 @@ export const sampleTasks: Task[] = [
     },
 ];
 
+// creates the sample asset IDs that the sample comments refer to
+const sampleAssetIds = {
+    characterModel: crypto.randomUUID(),
+};
+
 // sample assets loaded when no saved assets exist
 export const sampleAssets: Asset[] = [
     {
-        id: crypto.randomUUID(),
+        id: sampleAssetIds.characterModel,
         projectId: sampleProjectIds.shortFilm,
         // the "Modeling" stage
         stageId: sampleProjectStages.shortFilm[2].id,
@@ -467,5 +500,38 @@ export const sampleAssets: Asset[] = [
         ],
         approvedVersion: 2,
         updatedAt: "2026-11-29",
+    },
+];
+
+// sample comments loaded when no saved comments exist
+export const sampleComments: Comment[] = [
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        targetType: "task",
+        targetId: sampleTaskIds.characterModel,
+        author: "Sam Patel",
+        text: "The silhouette reads really well now. Could we soften the shoulders a little before retopology?",
+        createdAt: "2026-12-01T14:20:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        targetType: "task",
+        targetId: sampleTaskIds.characterModel,
+        author: "Jordan Lee",
+        text: "Good call. I'll adjust them in the next pass.",
+        createdAt: "2026-12-01T16:05:00.000Z",
+    },
+
+    {
+        id: crypto.randomUUID(),
+        projectId: sampleProjectIds.shortFilm,
+        targetType: "asset",
+        targetId: sampleAssetIds.characterModel,
+        author: "Sam Patel",
+        text: "Version 2 looks great. Just checking the jacket folds before I approve it.",
+        createdAt: "2026-12-03T10:30:00.000Z",
     },
 ];

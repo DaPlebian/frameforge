@@ -8,6 +8,7 @@
     - Get today's date in FrameForge's storage format.
     - Add days to a stored date.
     - Format stored dates for display.
+    - Create and format timestamps (a date and a time).
 
     Note:
     FrameForge stores every date as a "YYYY-MM-DD" string (e.g. "2026-12-18").
@@ -52,5 +53,21 @@ export function formatDate(isoDate: string, style: "short" | "long" = "short"): 
         month: style,
         day: "numeric",
         year: "numeric",
+    });
+}
+
+// returns the current date and time as an ISO timestamp (e.g. "2026-12-08T15:42:10:000Z")
+export function getNowTimestamp(): string {
+    return new Date().toISOString();
+}
+
+// formats an ISO timestamp for display in the user's local tme (e.g. "Dec 8, 2026. 3:42 PM")
+export function formatDateTime(timestamp: string): string {
+    return new Date(timestamp).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
     });
 }

@@ -10,6 +10,7 @@
     - Display the task's description, unique ID, priority level, current status, start date, and due date.
     - Display the tasks this task depends on, the tasks it is blocking, and warn when it is blocked.
     - List the assets used in this task, linking to each one.
+    - Display the task's comments and let the user add new ones.
     - Allow the task to be edited or deleted.
     - Provide navigation back to the parent project page.
 */
@@ -43,8 +44,20 @@ import { Link, Navigate, useParams } from "react-router";
 // imports the message shown when the task cannot be found
 import NotFound from "../components/NotFound";
 
-// imports the Asset, Project, Stage, Task, and TaskStatus types
-import type { Asset, Project, Stage, Task, TaskStatus } from "../data/projects";
+// imports the data types
+import type {
+    Asset,
+    Comment,
+    CommentDetails,
+    Project,
+    Stage,
+    Task,
+    TaskStatus,
+} from "../data/projects";
+
+// imports the comment section and the helper that finds a task's comments
+import CommentSection from "../components/CommentSection";
+import { getComments } from "../utils/comments";
 
 // imports the asset category icon
 import AssetCategoryIcon from "../components/AssetCategoryIcon";
@@ -84,8 +97,11 @@ interface TaskDetailsProps {
     stages: Stage[];
     tasks: Task[];
     assets: Asset[];
+    comments: Comment[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (task: Task) => void;
+    onAddComment: (details: CommentDetails) => void;
+    onDeleteComment: (commentId: string) => void;
 }
 
 // defines the information a dependency list receives
@@ -154,8 +170,11 @@ function TaskDetails({
     stages,
     tasks,
     assets,
+    comments,
     onEditTask,
     onDeleteTask,
+    onAddComment,
+    onDeleteComment,
 }: TaskDetailsProps) {
 
     // reads the project and task IDs from the address (e.g. /projects/3f2b.../tasks/9a4d...)
@@ -456,6 +475,15 @@ function TaskDetails({
                     </ul>
                 )}
             </section>
+
+            {/* COMMENTS: The Task's Discussion */}
+            <CommentSection
+                comments={getComments(comments, "task", task.id)}
+                onAddComment={(text) =>
+                    onAddComment({ projectId: task.projectId, targetType: "task", targetId: task.id, text })
+                }
+                onDeleteComment={onDeleteComment}
+            />
         </div>
     );
 }

@@ -23,6 +23,8 @@ import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router"
 import type {
     Asset,
     AssetDetails,
+    Comment,
+    CommentDetails,
     Project,
     Stage,
     StageDetails,
@@ -31,8 +33,11 @@ import type {
     VersionDetails,
 } from "./data/projects";
 
-// imports the helper that returns today's date
-import { getTodayISO } from "./utils/dates";
+// imports the helper that returns today's date and the current time
+import { getNowTimestamp, getTodayISO } from "./utils/dates";
+
+// imports the name of the current user
+import { CURRENT_USER_NAME } from "./data/user";
 
 // imports the helper that finds an asset's newest version
 import { getLatestVersion } from "./utils/assets";
@@ -109,6 +114,9 @@ function App() {
     // stores and manages the current list of assets, starting with the saved data
     const [assetList, setAssetList] = useState<Asset[]>(savedData.assets);
 
+    // stores and manages the current list of comments, starting with the saved data
+    const [commentList, setCommentList] = useState<Comment[]>(savedData.comments);
+
     // provides a function for moving to a different page
     const navigate = useNavigate();
 
@@ -145,8 +153,14 @@ function App() {
 
     // automatically saves all data whenever the projects, stages, tasks, or assets change
     useEffect(() => {
-        saveData({ projects: projectList, stages: stageList, tasks: taskList, assets: assetList });
-    }, [projectList, stageList, taskList, assetList]);
+        saveData({
+            projects: projectList,
+            stages: stageList,
+            tasks: taskList,
+            assets: assetList,
+            comments: commentList,
+        });
+    }, [projectList, stageList, taskList, assetList, commentList]);
 
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
@@ -274,6 +288,11 @@ function App() {
             currentAssets.filter((asset) => asset.projectId !== deletingProject.id),
         );
 
+        // removes all comments on the deleted project's tasks and assets
+        setCommentList((currentComments) =>
+            currentComments.filter((comment) => comment.projectId !== deletingProject.id),
+        );
+
         // closes the confirmation dialog
         setDeletingProject(null);
     }
@@ -305,6 +324,13 @@ function App() {
                 asset.taskIds.includes(deletingTask.id)
                     ? { ...asset, taskIds: asset.taskIds.filter((id) => id !== deletingTask.id) }
                     : asset,
+            ),
+        );
+
+        // removes the deleted task's comments
+        setCommentList((currentComments) =>
+            currentComments.filter(
+                (comment) => !(comment.targetType === "task" && comment.targetId === deletingTask.id),
             ),
         );
 
@@ -426,9 +452,15 @@ function App() {
         );
     }
 
-    // deletes an asset, along with its version history
+    // deletes an asset, along with its version history and comments
     function handleDeleteAsset(assetId: string) {
         setAssetList((currentAssets) => currentAssets.filter((asset) => asset.id !== assetId));
+
+        setCommentList((currentComments) =>
+            currentComments.filter(
+                (comment) => !(comment.targetType === "asset" && comment.targetId === assetId),
+            ),
+        );
     }
 
     // adds a new version to the end of an asset's history
@@ -448,6 +480,25 @@ function App() {
                     updatedAt: today,
                 };
             }),
+        );
+    }
+
+    // adds a comment, signed by the current user and stamped with the current time
+    function handleAddComment(details: CommentDetails) {
+        const newComment: Comment = {
+            ...details,
+            id: crypto.randomUUID(),
+            author: CURRENT_USER_NAME,
+            createdAt: getNowTimestamp(),
+        };
+
+        setCommentList((currentComments) => [...currentComments, newComment]);
+    }
+
+    // deletes a comment
+    function handleDeleteComment(commentId: string) {
+        setCommentList((currentComments) =>
+            currentComments.filter((comment) => comment.id !== commentId),
         );
     }
 
@@ -506,6 +557,7 @@ function App() {
                                 stages={stageList}
                                 tasks={taskList}
                                 assets={assetList}
+                                comments={commentList}
                             />
                         }
                     >
@@ -552,6 +604,8 @@ function App() {
                                     onDeleteAsset={handleDeleteAsset}
                                     onAddVersion={handleAddVersion}
                                     onApproveVersion={handleApproveVersion}
+                                    onAddComment={handleAddComment}
+                                    onDeleteComment={handleDeleteComment}
                                 />
                             }
                         />
@@ -566,7 +620,10 @@ function App() {
                                 stages={stageList}
                                 tasks={taskList}
                                 assets={assetList}
+                                comments={commentList}
                                 onEditTask={handleEditTask}
+                                onAddComment={handleAddComment}
+                                onDeleteComment={handleDeleteComment}
                                 onDeleteTask={(task) => setDeletingTask(task)}
                             />
                         }

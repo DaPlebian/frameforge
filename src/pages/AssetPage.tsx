@@ -11,6 +11,7 @@
     - List the tasks the asset is used in, linking to each one.
     - Allow the asset to be edited or deleted.
     - Provide navigation back to the Assets tab.
+    - Display the asset's comments and let the user add new ones.
 
     How It Works:
     - This page is nested inside ProjectDetails, so the project header and tabs stay visible.
@@ -57,8 +58,17 @@ import { isTaskBlocked } from "../utils/dependencies";
 import { formatDate } from "../utils/dates";
 import { sortUnfinishedFirst } from "../utils/tasks";
 
-// imports the AssetDetails, AssetVersion, and VersionDetails types
-import type { AssetDetails, AssetVersion, VersionDetails } from "../data/projects";
+// imports the AssetDetails, AssetVersion, CommentDetails, and VersionDetails types
+import type {
+    AssetDetails,
+    AssetVersion,
+    CommentDetails,
+    VersionDetails,
+} from "../data/projects";
+
+// imports the comment section and the helper that finds an asset's comments
+import CommentSection from "../components/CommentSection";
+import { getComments } from "../utils/comments";
 
 // imports the type of the information shared by ProjectDetails
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -265,12 +275,21 @@ interface AssetPageProps {
     onDeleteAsset: (assetId: string) => void;
     onAddVersion: (assetId: string, details: VersionDetails) => void;
     onApproveVersion: (assetId: string, versionNumber: number) => void;
+    onAddComment: (details: CommentDetails) => void;
+    onDeleteComment: (commentId: string) => void;
 }
 
 // defines the AssetPage component
-function AssetPage({ onUpdateAsset, onDeleteAsset, onAddVersion, onApproveVersion }: AssetPageProps) {
-    // reads the project and its stages, tasks, and assets from ProjectDetails
-    const { project, stages, tasks, assets } = useOutletContext<ProjectOutletContext>();
+function AssetPage({
+    onUpdateAsset,
+    onDeleteAsset,
+    onAddVersion,
+    onApproveVersion,
+    onAddComment,
+    onDeleteComment,
+}: AssetPageProps) {
+    // reads the project and its stages, tasks, assets, and comments from ProjectDetails
+    const { project, stages, tasks, assets, comments } = useOutletContext<ProjectOutletContext>();
 
     // reads the asset's ID from the address
     const { assetId } = useParams();
@@ -451,6 +470,20 @@ function AssetPage({ onUpdateAsset, onDeleteAsset, onAddVersion, onApproveVersio
                             ))}
                         </ol>
                     </section>
+
+                    {/* COMMENTS: The Asset's Discussion */}
+                    <CommentSection
+                        comments={getComments(comments, "asset", asset.id)}
+                        onAddComment={(text) =>
+                            onAddComment({
+                                projectId: project.id,
+                                targetType: "asset",
+                                targetId: asset.id,
+                                text,
+                            })
+                        }
+                        onDeleteComment={onDeleteComment}
+                    />
                 </div>
 
                 <div className="space-y-6">

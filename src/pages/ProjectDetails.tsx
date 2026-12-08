@@ -7,7 +7,7 @@
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
     - Display the Overview, Pipeline, Board, and Assets tabs.
-    - Share the project, its stages, its tasks, and its assets with the open tab.
+    - Share the project, its stages, tasks, assets, and comments with the open tab.
     - Provide navigation back to the projects page.
 
     How It Works:
@@ -36,8 +36,8 @@ import { StatusBadge } from "../components/Badges";
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "../utils/stages";
 
-// imports the Asset, Project, Stage, and Task types
-import type { Asset, Project, Stage, Task } from "../data/projects";
+// imports the Asset, Comment, Project, Stage, and Task types
+import type { Asset, Comment, Project, Stage, Task } from "../data/projects";
 
 // describes the information this page shares with its tabs through the <Outlet />
 // exported so the tab pages can use it with 'useOutletContext'
@@ -52,6 +52,9 @@ export interface ProjectOutletContext {
 
     // only this project's assets
     assets: Asset[];
+
+    // only the comments on this project's tasks and assets
+    comments: Comment[];
 }
 
 // defines the information this component receives from App.tsx
@@ -60,6 +63,7 @@ interface ProjectDetailsProps {
     stages: Stage[];
     tasks: Task[];
     assets: Asset[];
+    comments: Comment[];
 }
 
 // defines the information a project tab needs
@@ -96,6 +100,7 @@ function ProjectDetails({
     stages: allStages,
     tasks: allTasks,
     assets: allAssets,
+    comments: allComments,
 }: ProjectDetailsProps) { 
     // reads the project's ID from the address (e.g. /projects/3f2b8c1e-...)
     const { projectId } = useParams();
@@ -104,6 +109,7 @@ function ProjectDetails({
     const project = projects.find((item) => item.id === projectId);
     const tasks = allTasks.filter((task) => task.projectId === projectId);
     const assets = allAssets.filter((asset) => asset.projectId === projectId);
+    const comments = allComments.filter((comment) => comment.projectId === projectId);
 
     // displays a message when no project has this ID
     if (!project) {
@@ -176,7 +182,7 @@ function ProjectDetails({
             </section>
 
             {/* TAB CONTENT: Displays the open tab's page */}
-            <Outlet context={{ project, stages, tasks, assets } satisfies ProjectOutletContext} />
+            <Outlet context={{ project, stages, tasks, assets, comments } satisfies ProjectOutletContext} />
         </div>
     );
 }
