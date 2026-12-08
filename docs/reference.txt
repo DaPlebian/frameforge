@@ -7,7 +7,8 @@ classes, TypeScript, JavaScript, React, and React Router features
 used throughout FrameForge, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 13 (Asset Library), December 2026.
+Up to date through Phase 14.3 (Comments, Activity History, and
+Analytics), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -28,11 +29,12 @@ Contents:
     PART 16: JavaScript Array, Set, and Map Methods
     PART 17: React Router
     PART 18: Drag and Drop (dnd-kit)
-    PART 19: Accessibility
-    PART 20: Data and Storage
-    PART 21: FrameForge Project Structure and Patterns
-    PART 22: Workflow and Troubleshooting
-    PART 23: FrameForge Comment Style
+    PART 19: Charts (Recharts)
+    PART 20: Accessibility
+    PART 21: Data and Storage
+    PART 22: FrameForge Project Structure and Patterns
+    PART 23: Workflow and Troubleshooting
+    PART 24: FrameForge Comment Style
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -242,6 +244,11 @@ space-y-[i]
     Adds vertical spacing between direct child elements.
     The number [i] controls the vertical spacing amount.
 
+divide-y divide-white/5
+    Draws a line BETWEEN each pair of child elements, with none
+    above the first or below the last (the activity feed).
+    An easier option than border-b plus last:border-0 on every item.
+
 -----
 
 Grid:
@@ -276,7 +283,7 @@ hidden
 
 sr-only
     Hides an element visually, but screen readers still read it.
-    See PART 19.
+    See PART 20.
 
 -----
 
@@ -453,6 +460,10 @@ whitespace-pre-line
 
 break-all
     Lets very long words, such as file paths, break onto new lines.
+
+break-words
+    Wraps a very long word or link only when it doesn't fit,
+    instead of pushing the element wider (comment text).
 
 leading-relaxed
     Increases the spacing between lines of text.
@@ -759,6 +770,17 @@ onClick, onChange, onSubmit
     Define what happens when an element is clicked, changed,
     or submitted.
 
+onKeyDown
+    Runs every time a key is pressed while the element has focus.
+    event.key says which key ("Enter", "Escape", ...), and
+    event.ctrlKey / event.metaKey say whether Ctrl or the Mac's
+    Command key is held down. CommentSection posts on Ctrl+Enter:
+
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        postComment();
+    }
+
 style={{ width: "50%" }}
     Applies inline CSS styling through a JavaScript object.
     Used for values that change at runtime, such as progress bars.
@@ -807,6 +829,14 @@ Example:
 {projects.map((project) => (
     <ProjectCard key={project.id} project={project} />
 ))}
+
+When something must be worked out first, use a block body with an
+explicit return:
+
+{activities.map((activity) => {
+    const projectName = projects?.find(...)?.name;
+    return <li key={activity.id}>...</li>;
+})}
 
 key
     Gives React a unique identifier for each item in a list.
@@ -857,6 +887,11 @@ required, min, autoFocus
     Built-in browser form features: a required field, the earliest
     allowed date, and putting the cursor in a field when it appears.
 
+One function, two ways in
+    The Post button (onSubmit) and Ctrl+Enter (onKeyDown) both call
+    the same postComment() function, so the "is it empty? post it,
+    clear the box" rules live in one place.
+
 -----
 
 import
@@ -898,11 +933,19 @@ useEffect
 
     useEffect(() => {
         saveData({ projects: projectList, ... });
-    }, [projectList, stageList, taskList, assetList]);
+    }, [projectList, stageList, taskList, assetList, commentList, activityList]);
 
     The array lists what the effect depends on: the effect runs again
     whenever one of them changes. Forgetting one (as happened with
     stageList in 10.4) means changes to it won't be saved.
+
+State is a snapshot
+    Inside a handler, taskList holds the tasks as they were when
+    the screen was drawn. Calling setTaskList(...) asks React to draw
+    again with new data, but it does NOT change taskList in the
+    middle of the function. So a .find() before or after setTaskList
+    gives the same (old) task, which is what activity entries need
+    for a task's title and project.
 
 Rules of hooks
     1. Only call hooks at the top level of a component.
@@ -921,13 +964,25 @@ Derived values are never stored
     newest version. Stored copies could fall out of sync.
 
 Lifting state up
-    The lists of projects, stages, tasks, and assets live in App.tsx.
+    All the lists (projects, stages, tasks, assets, comments, and
+    activities) live in App.tsx.
     Pages receive them as props (or through the Outlet context) and
     send changes back through handler functions such as onAddAsset.
 
 Modal state
     showXModal (is it open?), editingX (null when adding), and
     deletingX (null when no delete dialog is open) work together.
+
+Reusable components that don't know where they are
+    CommentSection only hands back the comment's text. Each page wraps
+    onAddComment to add what is being commented on:
+
+    onAddComment={(text) =>
+        onAddComment({ projectId: task.projectId, targetType: "task",
+                       targetId: task.id, text })
+    }
+
+    That is what lets the same component work on tasks and assets.
 
 ==============================================================
 PART 14: TYPESCRIPT TYPES
@@ -957,6 +1012,23 @@ Optional properties: ?
 
 Default values
     function IconButton({ danger = false }: IconButtonProps)
+    function logActivity(projectId: string, action: string,
+                         targetName: string, detail = "")
+    A parameter with a default can be left out, and TypeScript works
+    out its type from the default (here, string).
+
+Unused parameters: _name
+    tickFormatter={(_label, index) => ...}
+    Starting a parameter's name with _ tells TypeScript it is unused
+    on purpose, so noUnusedParameters doesn't report it.
+
+Name clashes with browser types
+    Browsers already have global types called Comment, KeyboardEvent,
+    Event, Text, Image, and Location. Importing your own (or React's)
+    version replaces the browser's inside that file, so always import
+    it where it is used. If you forget, TypeScript silently uses the
+    browser's version. The clue is an error listing properties you
+    have never heard of, such as "missing data, length, ownerDocument".
 
 as const and (typeof LIST)[number]
     Turns a list into fixed values, then builds a type from it:
@@ -1013,6 +1085,8 @@ Types from libraries
     LucideIcon        - any Lucide icon component
     ReactNode         - anything React can display
     FormEvent<HTMLFormElement> - a form submission event
+    KeyboardEvent<HTMLTextAreaElement> - a key press in a textarea
+                        (import it from "react", not the browser's)
     UniqueIdentifier  - an ID used by dnd-kit
 
 ==============================================================
@@ -1063,6 +1137,11 @@ Early return
     if (!task || task.status === newStatus) return;
     Stops a function early instead of nesting the rest inside an if.
 
+!( a && b )
+    "Not (both of these)". Keeps every comment that is NOT on this
+    particular asset:
+    comments.filter((c) => !(c.targetType === "asset" && c.targetId === assetId))
+
 let with if / else if
     let summary = "None";
     if (...) { summary = "..."; } else if (...) { summary = "..."; }
@@ -1095,6 +1174,9 @@ Math.round(number)
 "text".trim()
     Removes spaces from the start and end.
 
+"Sam Patel".charAt(0).toUpperCase()
+    The first letter, as a capital: "S" (the avatar circles).
+
 "text".toLowerCase()
     Lowercase copy, used to make searches ignore capital letters.
 
@@ -1117,6 +1199,20 @@ Dates
     FrameForge stores dates as "YYYY-MM-DD" text, which sorts and
     compares correctly as plain text: "2026-12-03" < "2026-12-18".
     Helpers in utils/dates.ts: getTodayISO, addDays, formatDate.
+
+Timestamps (a date AND a time)
+    Comments and activity store full ISO timestamps:
+    "2026-12-08T15:42:10.000Z"
+
+    getNowTimestamp()  - new Date().toISOString(), the current moment
+    formatDateTime(ts) - "Dec 8, 2026, 3:42 PM" in the viewer's time
+
+    The Z means UTC: every moment is recorded on the same clock, so
+    entries sort correctly wherever they were written.
+    toLocaleString converts back to the viewer's own time zone.
+    Day-only dates (due dates) stay as local calendar days on
+    purpose: "due December 18" means December 18 everywhere.
+    ISO timestamps also sort correctly as plain text.
 
 ==============================================================
 PART 16: JAVASCRIPT ARRAY, SET, AND MAP METHODS
@@ -1167,6 +1263,16 @@ None of these change the original array except .sort() and .reverse().
 
 .toReversed()
     A reversed COPY; the original is unchanged (ES2023).
+
+.slice(start, end)
+    A COPY of part of the list.
+    activities.slice(0, 8)     the first 8 (the newest, in the feed)
+    projects.slice(-4)         the last 4
+
+Adding to the front and capping the length
+    [newActivity, ...currentActivities].slice(0, MAX_ACTIVITIES)
+    Puts the new entry first, then keeps only the newest 200, so
+    the saved history never grows forever.
 
 Chaining
     tasks.filter(...).map(...) runs one method on the other's result.
@@ -1303,7 +1409,77 @@ accessibility={{ announcements, screenReaderInstructions }}
 Link cards need draggable={false} and the touch-none class.
 
 ==============================================================
-PART 19: ACCESSIBILITY
+PART 19: CHARTS (RECHARTS)
+==============================================================
+
+FrameForge's Analytics tab uses Recharts 3 (npm install recharts).
+Charts are written as React components and drawn as SVG.
+
+How a chart is put together
+    <BarChart data={rows}> holds the data. The pieces inside it read
+    it BY KEY NAME: dataKey="label" uses each row's label, and
+    dataKey="value" uses each row's value. There is no loop: Recharts
+    draws one bar and one tick per row.
+
+    <BarChart data={rows} layout="vertical" responsive
+              style={{ width: "100%", height: rows.length * 40 }}>
+        <XAxis type="number" hide domain={[0, 100]} />
+        <YAxis type="category" dataKey="label" width={130} />
+        <Tooltip content={...} />
+        <Bar dataKey="value" fill="#8b5cf6" barSize={16} radius={[0, 4, 4, 0]} />
+    </BarChart>
+
+layout="vertical"
+    Makes the BARS horizontal. The name refers to the categories,
+    stacked vertically down the side, so the Y axis holds the labels
+    (type="category") and the X axis holds the numbers (type="number").
+
+responsive + style
+    The chart follows normal CSS sizing: width "100%" fills its card.
+    Its height is worked out from the number of rows.
+
+domain
+    What a full-length bar means: [0, 100] for percentages, or a
+    function for counts: [0, (dataMax: number) => Math.max(dataMax, 1)]
+    (the longest bar fills the width; Math.max stops an all-zero chart
+    from having a range of 0 to 0).
+
+A second axis for the values
+    Recharts draws NOTHING for a bar of 0, not even its label. So the
+    values go in their own column, using a second Y axis on the right:
+    yAxisId="values" orientation="right"
+    tickFormatter={(_label, index) => `${rows[index].value}${unit}`}
+
+Custom tooltip
+    <Tooltip content={({ active, payload }) => ...} />
+    active   - whether the mouse is over a row
+    payload?.[0]?.payload - the hovered row's original data
+    Return your own JSX (styled like the rest of FrameForge), or null.
+
+radius={[0, 4, 4, 0]}
+    Corner rounding, in the order top-left, top-right, bottom-right,
+    bottom-left: only the END of each bar is rounded.
+
+Colors are hex codes, not Tailwind classes
+    Recharts sets SVG "fill" attributes, which Tailwind classes don't
+    reach. #8b5cf6 = violet-500, #94a3b8 = slate-400, #e2e8f0 = slate-200.
+
+Chart design choices
+    - One color per chart: the label beside each bar says what it is,
+      and bar LENGTH is what you compare. Several colors would add
+      nothing and rely on telling hues apart.
+    - Every row shows its value, so nothing is only readable by hovering.
+    - Map over the full status list (TASK_STATUSES), so a status with
+      0 tasks still gets a row.
+    - An empty project shows a message instead of a chart of zeros.
+
+Build warning
+    "Some chunks are larger than 500 kB" appeared after adding
+    Recharts. It is only a warning; Phase 18 can split the code with
+    lazy loading.
+
+==============================================================
+PART 20: ACCESSIBILITY
 ==============================================================
 
 aria-label="..."
@@ -1338,7 +1514,7 @@ target="_blank" rel="noreferrer"
     from controlling or seeing the FrameForge tab.
 
 ==============================================================
-PART 20: DATA AND STORAGE
+PART 21: DATA AND STORAGE
 ==============================================================
 
 localStorage
@@ -1346,7 +1522,8 @@ localStorage
     saved with JSON.stringify and read with JSON.parse.
 
 FrameForge's keys
-    frameforge-data         - everything: { version, projects, stages, tasks, assets }
+    frameforge-data         - everything: { version, projects, stages, tasks,
+                              assets, comments, activities }
     frameforge-data-backup  - a copy of unreadable data, so it is never lost
 
 storage.ts
@@ -1357,7 +1534,7 @@ storage.ts
     saveData()  - saves everything in the current format.
 
 Versions and migrations
-    CURRENT_VERSION (8 as of Phase 13) is increased whenever the
+    CURRENT_VERSION (10 as of Phase 14) is increased whenever the
     shape of saved data changes, and a matching step is added to
     "migrations". Old data is upgraded one version at a time:
 
@@ -1369,11 +1546,24 @@ Versions and migrations
     5 -> 6  added production stages
     6 -> 7  added task dependencies (dependsOn)
     7 -> 8  added assets
+    8 -> 9  added comments
+    9 -> 10 added the activity history
 
 Sample data
     Only loaded when nothing has been saved yet. Upgraded data gets
     empty lists for new features (sample items would point at
     sample IDs that don't exist in your data).
+
+    When two pieces of sample data point at each other (a sample
+    comment on a sample asset), create the ID first in a shared
+    object (sampleTaskIds, sampleAssetIds) and use it on BOTH sides.
+    A crypto.randomUUID() on one side means they never match.
+
+Derived data is never stored
+    Analytics (counts, percentages, overdue tasks) are worked out each
+    time the tab is drawn. Nothing about them is saved, and no storage
+    version was needed. "Overdue" depends on today's date, so a
+    stored number would be wrong tomorrow.
 
 Every address has its own storage
     localhost:5173 (dev), localhost:4173 (preview), and the Vercel
@@ -1385,7 +1575,7 @@ Resetting to the sample data
     This replaces your own data with the samples.
 
 ==============================================================
-PART 21: FRAMEFORGE PROJECT STRUCTURE AND PATTERNS
+PART 22: FRAMEFORGE PROJECT STRUCTURE AND PATTERNS
 ==============================================================
 
 Folders:
@@ -1398,21 +1588,23 @@ src/pages/
     One file per page or tab: Dashboard, Projects, Tasks,
     AssetLibrary, ProjectDetails (layout), ProjectOverview,
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
-    TaskDetails, ComingSoon.
+    ProjectAnalysis (the Analytics tab), TaskDetails, ComingSoon.
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
     StatCard, IconButton, AssetCategoryIcon, NotFound, the modals
     (Project, Task, Stage, Asset), ConfirmDialog (red, deleting),
-    and WarningDialog (amber, "are you sure?").
+    WarningDialog (amber, "are you sure?"), CommentSection,
+    ActivityFeed, and HorizontalBarChart.
 
 src/utils/
     Helper functions with no JSX: dates, tasks, stages,
-    dependencies, assets.
+    dependencies, assets, comments, analytics.
 
 src/data/
     projects.ts (types, status lists, sample data), templates.ts
-    (pipeline templates), storage.ts (saving and loading).
+    (pipeline templates), storage.ts (saving and loading),
+    user.ts (CURRENT_USER_NAME = "You", until accounts in Phase 16).
 
 docs/
     This reference sheet.
@@ -1428,15 +1620,24 @@ How the data is linked:
     Asset.projectId    - the project an asset belongs to
     Asset.stageId      - its stage, or null
     Asset.taskIds      - tasks (same project) that use the asset
+    Comment.projectId  - the project its task or asset belongs to
+    Comment.targetType + targetId
+                       - what it is on: "task" or "asset", and its ID
+    Activity.projectId - the project the entry belongs to
 
 Each link is saved in ONE place and looked up from both ends.
 For example, a task's "Blocking" list and "Related Assets" are found
 by searching for other items that point at it.
 
 Deleting keeps the links tidy:
-    Deleting a project removes its stages, tasks, and assets.
+    Deleting a project removes its stages, tasks, assets, comments,
+    and activity history.
     Deleting a stage moves its tasks and assets to "No Stage".
-    Deleting a task removes it from dependsOn and taskIds lists.
+    Deleting a task removes it from dependsOn and taskIds lists,
+    and removes its comments.
+    Deleting an asset removes its comments.
+    Deleting a task, stage, or asset KEEPS its activity entries (and
+    records the deletion), because history describes what happened.
 
 -----
 
@@ -1452,6 +1653,17 @@ Rules FrameForge follows:
     - Adding a version sets the asset to Awaiting Review.
     - Approvals only move forward: approvedVersion records the most
       recent approved version, and only newer versions can be approved.
+    - App fills in a comment's or activity entry's author and time.
+      Pages can't choose who wrote something or when.
+    - Only your own comments (author === CURRENT_USER_NAME) can be
+      deleted.
+    - Comments are shown oldest first, like a conversation. Activity
+      is stored and shown newest first.
+    - Activity entries store NAMES as text (action, targetName,
+      detail), not IDs, so history still reads correctly after
+      something is renamed or deleted.
+    - Activity is recorded by logActivity() in App's handlers.
+      Moving a stage and deleting a comment are not recorded.
 
 Where modals live:
     Project and Task modals live in App.tsx, because many pages
@@ -1459,7 +1671,7 @@ Where modals live:
     them, which receives onAdd / onUpdate / onDelete props from App.
 
 ==============================================================
-PART 22: WORKFLOW AND TROUBLESHOOTING
+PART 23: WORKFLOW AND TROUBLESHOOTING
 ==============================================================
 
 Commands (run in the frameforge folder):
@@ -1499,12 +1711,27 @@ Common problems:
     terminal, or end the process ID the message shows:
     Stop-Process -Id <number>
 
+Type 'Comment' is missing the following properties from type
+'Comment': data, length, ownerDocument, ...
+    The file uses Comment without importing it, so TypeScript fell
+    back to the browser's built-in Comment type. Add
+    "type Comment" to the file's import from "./projects".
+    (See "Name clashes with browser types" in PART 14.)
+
+Sample comments don't show on a sample asset
+    The asset's id and the comment's targetId must come from the
+    same shared variable (sampleAssetIds), and the data must be reset
+    after fixing it.
+
+"Some chunks are larger than 500 kB"
+    A size warning from the build, not an error (see PART 19).
+
 The built or live site shows old data
     That address has its own saved data from an earlier version.
-    Reset it as described in PART 20.
+    Reset it as described in PART 21.
 
 ==============================================================
-PART 23: FRAMEFORGE COMMENT STYLE
+PART 24: FRAMEFORGE COMMENT STYLE
 ==============================================================
 
 File Header:

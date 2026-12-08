@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
-    - Display the Overview, Pipeline, Board, and Assets tabs.
+    - Display the Overview, Pipeline, Board, Assets, and Analytics tabs.
     - Share the project, its stages, tasks, assets, comments, and activity with the open tab.
     - Provide navigation back to the projects page.
 
@@ -20,6 +20,7 @@ import { Link, NavLink, Outlet, useParams } from "react-router";
 
 import {
     ArrowLeft,
+    ChartColumn,
     FolderOpen,
     LayoutDashboard,
     SquareKanban,
@@ -183,6 +184,12 @@ function ProjectDetails({
                         to={`/projects/${project.id}/assets`}
                         label="Assets"
                         icon={FolderOpen}
+                    />
+
+                    <ProjectTab
+                        to={`/projects/${project.id}/analytics`}
+                        label="Analytics"
+                        icon={ChartColumn}
                     />
                 </nav>
             </section>

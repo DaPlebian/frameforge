@@ -79,6 +79,7 @@ import ProjectOverview from "./pages/ProjectOverview";
 import ProjectPipeline from "./pages/ProjectPipeline";
 import ProjectBoard from "./pages/ProjectBoard";
 import ProjectAssets from "./pages/ProjectAssets";
+import ProjectAnalytics from "./pages/ProjectAnalysis";
 import AssetPage from "./pages/AssetPage";
 
 // imports the task details page
@@ -733,6 +734,10 @@ function App() {
                                 />
                             }
                         />
+
+                        {/* Analytics Tab (/projects/:projectId/analytics) */}
+                        <Route path="analytics" element={<ProjectAnalytics />} />
+
                     </Route>
 
                     {/* Task Details */}
