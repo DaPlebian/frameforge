@@ -8,10 +8,11 @@
     - Create the connection pool every query goes through.
     - Read the database's address from the DATABASE_URL setting in .env.
     - Make dates and times come back as the same text the front end uses.
+    - Provide a helper for running several queries as one transaction.
 */
 
-// imports the connection pool and the type converters from the "pg" PostgreSQL library
-import { Pool, types } from "pg";
+// imports the connection pool, the type converters, and the connection type from the "pg" PostgreSQL library
+import { Pool, types, type PoolClient } from "pg";
 
 // stops straight away with a clear message if the database address is missing
 if (!process.env.DATABASE_URL) {
@@ -27,3 +28,25 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (value) => parseTimestamp(value)
 
 // a pool keeps a few database connections open and shares them between requests
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// runs several queries as one transaction: either all of their changes are saved, or none are
+export async function withTransaction<Result>(
+    work: (client: PoolClient) => Promise<Result>,
+): Promise<Result> {
+    // borrows one connection, because every query in a transaction must use the same one
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+        const result = await work(client);
+        await client.query("COMMIT");
+        return result;
+    } catch (error) {
+        // undoes every change since BEGIN, then passes the error on to the route
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        // always returns the connection to the pool, whether or not there was an error
+        client.release();
+    }
+}

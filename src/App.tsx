@@ -7,6 +7,7 @@
 
     Responsibilities:
     - Load all data from the server when the app starts, and store it in React state.
+    - Save changes to projects, stages, and tasks on the server before showing them.
     - Create, edit, and delete projects and tasks.
     - Add, edit, reorder, and delete production stages.
     - Display the sidebar, the header, and the page that matches the current address.
@@ -47,8 +48,22 @@ import { getLatestVersion } from "./utils/assets";
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
 
-// imports the function that loads FrameForge's data from the server, and the loading states
-import { fetchData, type LoadStatus } from "./data/api";
+// imports the functions that load and save FrameForge's data on the server, and the loading states
+import {
+    createProject,
+    createStage,
+    createTask,
+    deleteProject,
+    deleteStage,
+    deleteTask,
+    fetchData,
+    saveStagePositions,
+    updateProject,
+    updateStage,
+    updateTask,
+    updateTaskStatus,
+    type LoadStatus,
+} from "./data/api";
 
 // imports the helper that creates a project's stages from a template
 import { createStagesFromTemplate } from "./data/templates";
@@ -106,6 +121,9 @@ import ConfirmDialog from "./components/ConfirmDialog";
 // imports the message shown while the data loads, or if loading fails
 import LoadScreen from "./components/LoadScreen";
 
+// imports the message shown when a change couldn't be saved
+import ErrorToast from "./components/ErrorToast";
+
 // the most activity history entries kept, so the saved history doesn't grow forever
 const MAX_ACTIVITIES = 200;
 
@@ -134,6 +152,9 @@ function App() {
 
     // counts the attempts to load the data; increasing it makes the app load again
     const [loadAttempt, setLoadAttempt] = useState(0);
+
+    // stores the message shown when a change couldn't be saved, or null when there is none
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     // provides a function for moving to a different page
     const navigate = useNavigate();
@@ -225,6 +246,22 @@ function App() {
         }
     }
 
+    // sends a change to the server, and shows an error message if it couldn't be saved
+    // returns true if the change was saved, so the caller knows whether to show it
+    async function saveToServer(save: () => Promise<void>): Promise<boolean> {
+        try {
+            await save();
+            setSaveError(null);
+            return true;
+        } catch (error) {
+            console.error("Could not save the changes:", error);
+            setSaveError(
+                "Your change couldn't be saved. Check that the server is running, then try again.",
+            );
+            return false;
+        }
+    }
+
     // records something the current user did in the activity history
     // new entries go first, and only the newest MAX_ACTIVITIES entries are kept
     function logActivity(projectId: string, action: string, targetName: string, detail = "") {
@@ -269,13 +306,21 @@ function App() {
 
     // saves a newly created project or updates an existing project
     // new projects also receive the stages of the chosen template
-    function handleSaveProject(projectData: Omit<Project, "id">, templateId: string) {
+    // if saving fails, the modal stays open so nothing the user typed is lost
+    async function handleSaveProject(projectData: Omit<Project, "id">, templateId: string) {
         // checks whether the user is editing an existing project
         if (editingProject) {
+            // combines the project's ID with its new details
+            const updatedProject: Project = { ...editingProject, ...projectData };
+
+            // saves the change on the server first, and stops if that fails
+            const saved = await saveToServer(() => updateProject(updatedProject));
+            if (!saved) return;
+
             // updates the matching project without changing its ID
             setProjectList((currentProjects) =>
                 currentProjects.map((project) =>
-                    project.id === editingProject.id ? { ...project, ...projectData } : project,
+                    project.id === updatedProject.id ? updatedProject : project,
                 ),
             );
 
@@ -287,11 +332,15 @@ function App() {
                 id: crypto.randomUUID(),
             };
 
-            // adds the new project to the existing list
-            setProjectList((currentProjects) => [...currentProjects, newProject]);
-
             // creates the new project's stages from the chosen template
             const newStages = createStagesFromTemplate(templateId, newProject.id);
+
+            // saves the project and its stages together, and stops if that fails
+            const saved = await saveToServer(() => createProject(newProject, newStages));
+            if (!saved) return;
+
+            // adds the new project and its stages to the existing lists
+            setProjectList((currentProjects) => [...currentProjects, newProject]);
             setStageList((currentStages) => [...currentStages, ...newStages]);
 
             logActivity(newProject.id, "created project", newProject.name);
@@ -303,14 +352,20 @@ function App() {
     }
 
     // saves a newly created task or updates an existing task
-    function handleSaveTask(taskData: Omit<Task, "id">) {
+    // if saving fails, the modal stays open so nothing the user typed is lost
+    async function handleSaveTask(taskData: Omit<Task, "id">) {
         // checks whether an existing task is being edited
         if (editingTask) {
+            // combines the task's ID with its new details
+            const updatedTask: Task = { ...editingTask, ...taskData };
+
+            // saves the change on the server first, and stops if that fails
+            const saved = await saveToServer(() => updateTask(updatedTask));
+            if (!saved) return;
+
             // updates the selected task while preserving its ID
             setTaskList((currentTasks) =>
-                currentTasks.map((task) =>
-                    task.id === editingTask.id ? { ...task, ...taskData } : task,
-                ),
+                currentTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
             );
 
             // records a status change as a move, and any other change as an update
@@ -326,6 +381,10 @@ function App() {
                 id: crypto.randomUUID(),
             };
 
+            // saves the new task on the server first, and stops if that fails
+            const saved = await saveToServer(() => createTask(newTask));
+            if (!saved) return;
+
             // adds the new task to the existing task list
             setTaskList((currentTasks) => [...currentTasks, newTask]);
 
@@ -338,9 +397,13 @@ function App() {
     }
 
     // deletes the project selected for deletion
-    function handleDeleteProject() {
+    async function handleDeleteProject() {
         // makes sure a project has actually been selected
         if (!deletingProject) return;
+
+        // deletes the project on the server first, and stops if that fails
+        const saved = await saveToServer(() => deleteProject(deletingProject.id));
+        if (!saved) return;
 
         // returns to the dashboard if the deleted project's page (or one of its task pages) is open
         if (projectMatch?.params.projectId === deletingProject.id) {
@@ -382,9 +445,13 @@ function App() {
     }
 
     // deletes the selected task from the task list
-    function handleDeleteTask() {
+    async function handleDeleteTask() {
         // checks whether a task has been selected
         if (!deletingTask) return;
+
+        // deletes the task on the server first, and stops if that fails
+        const saved = await saveToServer(() => deleteTask(deletingTask.id));
+        if (!saved) return;
 
         // returns to the project page if the deleted task's page is open
         if (taskMatch?.params.taskId === deletingTask.id) {
@@ -430,7 +497,11 @@ function App() {
     }
 
     // changes a task's status (used by the Board tab when a card is dropped in another column)
-    function handleChangeTaskStatus(taskId: string, status: TaskStatus) {
+    async function handleChangeTaskStatus(taskId: string, status: TaskStatus) {
+        //saves the new status on the server first, and stops if that task fails
+        const saved = await saveToServer(() => updateTaskStatus(taskId, status));
+        if (!saved) return;
+
         setTaskList((currentTasks) =>
             currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
         );
@@ -443,66 +514,87 @@ function App() {
     }
 
     // adds a new stage to the end of a project's pipeline
-    function handleAddStage(projectId: string, details: StageDetails) {
-        setStageList((currentStages) => {
-            // finds the highest position in this project's pipeline (-1 when it has no stages)
-            const lastOrder = Math.max(
-                -1,
-                ...getProjectStages(currentStages, projectId).map((stage) => stage.order),
-            );
+    async function handleAddStage(projectId: string, details: StageDetails) {
+        // finds the highest position in this project's pipeline (-1 when it has no stages)
+        const lastOrder = Math.max(
+            -1,
+            ...getProjectStages(stageList, projectId).map((stage) => stage.order),
+        );
 
-            // creates the new stage one position after the last one
-            const newStage: Stage = {
-                ...details,
-                id: crypto.randomUUID(),
-                projectId,
-                order: lastOrder + 1,
-            };
+        // creates the new stage one position after the last one
+        const newStage: Stage = {
+            ...details,
+            id: crypto.randomUUID(),
+            projectId,
+            order: lastOrder + 1,
+        };
 
-            return [...currentStages, newStage];
-        });
+        // saves the new stage on the server first, and stops if that fails
+        const saved = await saveToServer(() => createStage(newStage));
+        if (!saved) return;
+
+        setStageList((currentStages) => [...currentStages, newStage]);
 
         logActivity(projectId, "added stage", details.name);
     }
 
     // updates a stage's name and description without changing its ID, project, or position
-    function handleUpdateStage(stageId: string, details: StageDetails) {
+    async function handleUpdateStage(stageId: string, details: StageDetails) {
+        // finds the stage being updated
+        const stage = stageList.find((item) => item.id === stageId);
+        if (!stage) return;
+
+        // saves the new details on the server first, and stops if that fails
+        const updatedStage: Stage = { ...stage, ...details };
+        const saved = await saveToServer(() => updateStage(updatedStage));
+        if (!saved) return;
+
         setStageList((currentStages) =>
-            currentStages.map((stage) => (stage.id === stageId ? { ...stage, ...details } : stage)),
+            currentStages.map((item) => (item.id === stageId ? updatedStage : item)),
         );
 
-        const updatedStage = stageList.find((stage) => stage.id === stageId);
-        if (updatedStage) {
-            logActivity(updatedStage.projectId, "updated stage", details.name);
-        }
+        logActivity(stage.projectId, "updated stage", details.name);
     }
 
     // moves a stage one position earlier (-1) or later (1) by swapping places with its neighbor
-    function handleMoveStage(stageId: string, direction: -1 | 1) {
-        setStageList((currentStages) => {
-            // finds the stage being moved
-            const movingStage = currentStages.find((stage) => stage.id === stageId);
-            if (!movingStage) return currentStages;
+    async function handleMoveStage(stageId: string, direction: -1 | 1) {
+        // finds the stage being moved
+        const movingStage = stageList.find((stage) => stage.id === stageId);
+        if (!movingStage) return;
 
-            // finds the stage next to it, in the direction it is moving
-            const projectStages = getProjectStages(currentStages, movingStage.projectId);
-            const position = projectStages.findIndex((stage) => stage.id === stageId);
-            const neighbor: Stage | undefined = projectStages[position + direction];
+        // finds the stage next to it, in the direction it is moving
+        const projectStages = getProjectStages(stageList, movingStage.projectId);
+        const position = projectStages.findIndex((stage) => stage.id === stageId);
+        const neighbor: Stage | undefined = projectStages[position + direction];
 
-            // stops if the stage is already first or last
-            if (!neighbor) return currentStages;
+        // stops if the stage is already first or last
+        if (!neighbor) return;
 
-            // swaps the two stages' positions
-            return currentStages.map((stage) => {
+        // saves the swapped positions on the server first, and stops if that fails
+        const saved = await saveToServer(() =>
+            saveStagePositions([
+                { id: movingStage.id, order: neighbor.order },
+                { id: neighbor.id, order: movingStage.order },
+            ]),
+        );
+        if (!saved) return;
+
+        // swaps the two stages' positions
+        setStageList((currentStages) =>
+            currentStages.map((stage) => {
                 if (stage.id === movingStage.id) return { ...stage, order: neighbor.order };
                 if (stage.id === neighbor.id) return { ...stage, order: movingStage.order };
                 return stage;
-            });
-        });
+            }),
+        );
     }
 
     // deletes a stage and moves its tasks and assets to Unassigned
-    function handleDeleteStage(stageId: string) {
+    async function handleDeleteStage(stageId: string) {
+        // deletes the stage on the server first, and stops if that fails
+        const saved = await saveToServer(() => deleteStage(stageId));
+        if (!saved) return;
+
         // records the deletion in the activity history
         const deletedStage = stageList.find((stage) => stage.id === stageId);
         if (deletedStage) {
@@ -913,6 +1005,9 @@ function App() {
                     onCancel={() => setDeletingProject(null)}
                 />
             )}
+
+            {/* Save Error Message */}
+            {saveError && <ErrorToast message={saveError} onDismiss={() => setSaveError(null)} />}
 
             {/* Delete Task Confirmation Dialog */}
             {deletingTask && (
