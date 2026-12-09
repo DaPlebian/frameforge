@@ -11,4 +11,12 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
     // React handles the React components, while Tailwind handles the styling
     plugins: [react(), tailwindcss()],
+
+    // settings for the development server (npm run dev)
+    server: {
+        // forwards every request starting with /api to the FrameForge API server
+        proxy: {
+            "/api": "http://localhost:3001",
+        },
+    },
 });
