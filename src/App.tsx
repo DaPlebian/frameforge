@@ -6,7 +6,8 @@
     arranges the layout around the current page.
 
     Responsibilities:
-    - Load all data from the server when the app starts, and store it in React state.
+    - Check who is signed in, and show the sign-in page to anyone who isn't.
+    - Load the signed-in user's data from the server, and store it in React state.
     - Save every change on the server before showing it.
     - Create, edit, and delete projects and tasks.
     - Add, edit, reorder, and delete production stages.
@@ -34,6 +35,7 @@ import type {
     StageDetails,
     Task,
     TaskStatus,
+    User,
     VersionDetails,
 } from "./data/projects";
 
@@ -60,8 +62,10 @@ import {
     deleteProject,
     deleteStage,
     deleteTask,
+    fetchCurrentUser,
     fetchData,
     saveStagePositions,
+    signOut,
     updateAsset,
     updateProject,
     updateStage,
@@ -127,6 +131,9 @@ import ConfirmDialog from "./components/ConfirmDialog";
 // imports the message shown while the data loads, or if loading fails
 import LoadScreen from "./components/LoadScreen";
 
+// imports the sign-in page shown to anyone who isn't signed in
+import AuthPage from "./pages/AuthPage";
+
 // imports the message shown when a change couldn't be saved
 import ErrorToast from "./components/ErrorToast";
 
@@ -135,6 +142,9 @@ const MAX_ACTIVITIES = 200;
 
 // main application component
 function App() {
+    // stores the signed-in user (null until FrameForge knows who it is)
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
+
     // stores and manages the current list of projects (empty until the server's data arrives)
     const [projectList, setProjectList] = useState<Project[]>([]);
 
@@ -196,18 +206,29 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // loads all data from the server when the app starts, and again after each "Try Again"
+    // checks who is signed in and loads their data when the app starts,
+    // and again after each "Try Again" or sign-in
     useEffect(() => {
         // becomes true if this load is no longer wanted (see the cleanup function below)
         let ignore = false;
 
         async function loadAllData() {
             try {
+                // finds out who is signed in first; nothing loads until someone signs in
+                const user = await fetchCurrentUser();
+                if (ignore) return;
+
+                if (!user) {
+                    setLoadStatus("signedOut");
+                    return;
+                }
+
                 const data = await fetchData();
 
                 // skips the results if a newer load has replaced this one
                 if (ignore) return;
 
+                setCurrentUser(user);
                 setProjectList(data.projects);
                 setStageList(data.stages);
                 setTaskList(data.tasks);
@@ -236,10 +257,36 @@ function App() {
         window.scrollTo(0, 0);
     }, [location.pathname]);
 
-    // loads the data again after a failed attempt
-    function handleRetryLoad() {
+    // loads everything again (after a failed attempt, or after signing in)
+    function reloadData() {
         setLoadStatus("loading");
         setLoadAttempt((currentAttempt) => currentAttempt + 1);
+    }
+
+    // signs the user out, then clears their data and shows the sign-in page
+    async function handleSignOut() {
+        try {
+            await signOut();
+        } catch (error) {
+            console.error("Could not sign out:", error);
+            setSaveError("Couldn't sign out. Check that the server is running, then try again.");
+            return;
+        }
+
+        // nothing of the signed-out user's is kept in memory
+        setCurrentUser(null);
+        setProjectList([]);
+        setStageList([]);
+        setTaskList([]);
+        setAssetList([]);
+        setCommentList([]);
+        setActivityList([]);
+        setTaskSearch("");
+        setSaveError(null);
+
+        // the next person to sign in starts on the dashboard
+        navigate("/", { replace: true });
+        setLoadStatus("signedOut");
     }
 
     // updates the search text and opens the tasks page, where the results are shown
@@ -766,21 +813,30 @@ function App() {
     }
 
 
+    // shows only the sign-in page to anyone who isn't signed in
+    if (loadStatus === "signedOut") {
+        return <AuthPage onSignedIn={reloadData} />;
+    }
+
     return (
         // main container for the entire application
         <div className="min-h-screen bg-[#11121A] text-slate-100">
-            {/* SIDEBAR: Logo and Main Navigation */}
-            <Sidebar />
+            {/* SIDEBAR: Logo, Main Navigation, and the Signed-In User */}
+            <Sidebar user={currentUser} onSignOut={handleSignOut} />
 
             {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
             <main className="ml-64 min-h-screen">
-                {/* TOP BAR: Search, Notifications, and Profile Controls */}
-                <Header search={taskSearch} onSearchChange={handleSearchChange} />
+                {/* TOP BAR: Search, Notifications, and the Signed-In User */}
+                <Header
+                    search={taskSearch}
+                    onSearchChange={handleSearchChange}
+                    user={currentUser}
+                />
 
                 {/* MAIN PAGE CONTENT: a loading or error message until the data has loaded,
                     then the page that matches the current address */}
                 {loadStatus !== "ready" ? (
-                    <LoadScreen status={loadStatus} onRetry={handleRetryLoad} />
+                    <LoadScreen status={loadStatus} onRetry={reloadData} />
                 ) : (
                     <Routes>
                         {/* Dashboard */}
@@ -788,6 +844,7 @@ function App() {
                             path="/"
                             element={
                                 <Dashboard
+                                userName={currentUser?.name ?? ""}
                                     projects={projectList}
                                     tasks={taskList}
                                     activities={activityList}

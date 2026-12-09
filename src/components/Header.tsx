@@ -2,24 +2,32 @@
     Header.tsx
 
     Purpose:
-    Displays the top bar with the task search, notifications, and profile.
+    Displays the top bar with the task search, notifications, and the signed-in user.
 
     Properties:
     - search: The text currently entered into the search bar.
     - onSearchChange: Runs whenever the search text changes.
+    - user: The signed-in user, or null while FrameForge is still checking.
 */
 
 // imports icons from the Lucide React library
 import { Bell, Search, X } from "lucide-react";
 
+// imports the User type
+import type { User } from "../data/projects";
+
+// imports the helper that turns a name into initials
+import { getInitials } from "../utils/users";
+
 // defines the information this component receives
 interface HeaderProps {
     search: string;
     onSearchChange: (search: string) => void;
+    user: User | null;
 }
 
 // defines the Header component
-function Header({ search, onSearchChange }: HeaderProps) {
+function Header({ search, onSearchChange, user }: HeaderProps) {
     return (
         <header className="flex h-20 items-center justify-between border-b border-white/10 px-10">
             {/* Search Bar */}
@@ -52,12 +60,15 @@ function Header({ search, onSearchChange }: HeaderProps) {
             <div className="flex items-center gap-5">
                 <Bell size={19} className="text-slate-400" />
 
-                <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-bold">
-                        U
+                {/* Signed-In User (once FrameForge knows who it is) */}
+                {user && (
+                    <div className="flex items-center gap-2">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-bold">
+                            {getInitials(user.name)}
+                        </div>
+                        <span className="text-sm text-slate-300">{user.name}</span>
                     </div>
-                    <span className="text-sm text-slate-300">User</span>
-                </div>
+                )}
             </div>
         </header>
     );

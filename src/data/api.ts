@@ -8,8 +8,8 @@
     - Load all of FrameForge's data from the server.
     - Save every change: projects, stages, tasks, assets, versions, and comments.
     - Return the activity entries the server records for those changes.
-    - Turn a failed request into an error the app can show, using the server's own
-      explanation when it sends one.
+    - Sign in, create accounts, sign out, and find out who is signed in.
+    - Turn a failed request into an error the app can show, using the server's own explanation.
 */
 
 // imports the data types
@@ -25,10 +25,16 @@ import type {
     Stage,
     Task,
     TaskStatus,
+    User,
 } from "./projects";
 
-// describes where loading the data is up to
-export type LoadStatus = "loading" | "ready" | "error";
+// describes where loading the data is up to ("signedOut" means nobody is signed in)
+export type LoadStatus = "loading" | "ready" | "error" | "signedOut";
+
+// describes what the server sends back from the account routes
+interface UserReply {
+    user:User | null;
+}
 
 // describes what the server sends back after a new comment is saved
 export interface SavedComment {
@@ -194,4 +200,37 @@ export function createComment(details: CommentDetails) {
 // deletes one of the current user's comments
 export function deleteComment(commentId: string) {
     return sendChange("DELETE", `/api/comments/${commentId}`);
+}
+
+// asks the server who is signed in (null when nobody is)
+export async function fetchCurrentUser(): Promise<User | null> {
+    const response = await fetch("/api/auth/me");
+
+    if (!response.ok) {
+        throw await readError(response);
+    }
+
+    const reply: UserReply = await response.json();
+    return reply.user;
+}
+
+// signs in; the server answers with the user and gives the browser a session cookie
+export async function signIn(email: string, password: string) {
+    const reply = await sendChange<UserReply>("POST", "/api/auth/signin", { email, password });
+    return reply.user;
+}
+
+// creates an account and signs the new user in
+export async function signUp(name: string, email: string, password: string) {
+    const reply = await sendChange<UserReply>("POST", "/api/auth/signup", {
+        name,
+        email,
+        password,
+    });
+    return reply.user;
+}
+
+// signs the current user out, which ends their session on the server
+export function signOut() {
+    return sendChange("POST", "/api/auth/signout");
 }

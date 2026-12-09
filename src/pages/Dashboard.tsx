@@ -48,8 +48,12 @@ import { PriorityBadge } from "../components/Badges";
 // imports the project card
 import ProjectCard from "../components/ProjectCard";
 
+// imports the helper that finds a person's first name
+import { getFirstName } from "../utils/users"; 
+
 // defines the information this component receives from App.tsx
 interface DashboardProps {
+    userName: string;
     projects: Project[];
     tasks: Task[];
     activities: Activity[];
@@ -60,6 +64,7 @@ interface DashboardProps {
 
 // defines the Dashboard component
 function Dashboard({
+    userName,
     projects,
     tasks,
     activities,
@@ -121,7 +126,9 @@ function Dashboard({
                 <div>
                     <p className="mb-2 text-sm text-violet-400">{todayHeading}</p>
 
-                    <h2 className="text-3xl font-bold tracking-tight">Welcome back!</h2>
+                    <h2 className="text-3xl font-bold tracking-tight">
+                        Welcome back, {getFirstName(userName)}!
+                    </h2>
 
                     <p className="mt-2 text-sm text-slate-400">
                         Here's what's happening with your creative projects.

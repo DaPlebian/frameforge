@@ -3,11 +3,16 @@
 
     Purpose:
     Displays the application sidebar with the FrameForge logo,
-    the main navigation, and the user profile placeholder.
+    the main navigation, and the signed-user.
 
     Responsibilities:
     - Link to every main page of the application.
     - Highlight the link for the page that is currently open.
+    - Show who is signed in, with a button for signing out.
+
+    Properties:
+    - user: The signed-in user, or null while FrameForge is still checking.
+    - onSignOut: Called when the user clicks the sign out button.
 */
 
 // imports the router's navigation link, which knows when its page is open
@@ -16,15 +21,30 @@ import { NavLink } from "react-router";
 // imports icons and the icon type from the Lucide React library
 import {
     CalendarDays,
-    ChevronDown,
     FolderKanban,
     FolderOpen,
     LayoutDashboard,
     ListTodo,
+    LogOut,
     Settings,
     Sparkles,
     type LucideIcon,
 } from "lucide-react";
+
+// imports the User type
+import type { User } from "../data/projects";
+
+// imports the helper that turns a name into initials
+import { getInitials } from "../utils/users";
+
+// imports the small icon-only button
+import IconButton from "./IconButton";
+
+// defines the information this component receives from App.tsx
+interface SidebarProps {
+    user: User | null;
+    onSignOut: () => void;
+}
 
 // defines the information each sidebar link receives
 interface SidebarLinkProps {
@@ -64,7 +84,7 @@ function SidebarLink({ to, label, icon: Icon, end }: SidebarLinkProps) {
 }
 
 // defines the Sidebar component
-function Sidebar() {
+function Sidebar({ user, onSignOut }: SidebarProps) {
     return (
         <aside className="fixed left-0 top-0 z-20 flex h-screen w-64 flex-col border-r border-white/10 bg-[#171822] px-5 py-6">
             {/* Application Logo and Name */}
@@ -97,19 +117,21 @@ function Sidebar() {
             <div className="border-t border-white/10 pt-5">
                 <SidebarLink to="/settings" label="Settings" icon={Settings} />
 
-                {/* User Profile Placeholder */}
-                <div className="mt-5 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500 text-sm font-bold">
-                        U
-                    </div>
+                {/* Signed-In User and Sign Out Button */}
+                {user && (
+                    <div className="mt-5 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500 text-sm font-bold">
+                            {getInitials(user.name)}
+                        </div>
 
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">User Account</p>
-                        <p className="text-xs text-slate-500">Free Workspace</p>
-                    </div>
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{user.name}</p>
+                            <p className="truncate text-xs text-slate-500">{user.email}</p>
+                        </div>
 
-                    <ChevronDown size={16} className="text-slate-500" />
-                </div>
+                        <IconButton label="Sign out" icon={LogOut} onClick={onSignOut} />
+                    </div>
+                )}
             </div>
         </aside>
     );
