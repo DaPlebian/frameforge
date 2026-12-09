@@ -9,6 +9,7 @@
     - Save every change: projects, stages, tasks, assets, versions, and comments.
     - Return the activity entries the server records for those changes.
     - Sign in, create accounts, sign out, and find out who is signed in.
+    - Change the signed-in user's name, email, and password, and sign them out elsewhere.
     - Add, change, and remove project members.
     - Turn a failed request into an error the app can show, using the server's own explanation.
 */
@@ -37,6 +38,11 @@ export type LoadStatus = "loading" | "ready" | "error" | "signedOut";
 // describes what the server sends back from the account routes
 interface UserReply {
     user: User | null;
+}
+
+// describes what the server sends back after other sessions are ended
+interface EndedSessions {
+    endedCount: number;
 }
 
 // describes what the server sends back after a member is added or their role changes
@@ -250,6 +256,31 @@ export async function signUp(name: string, email: string, password: string) {
 // signs the current user out, which ends their session on the server
 export function signOut() {
     return sendChange("POST", "/api/auth/signout");
+}
+
+// changes the signed-in user's name and email
+// the server answers with the updated user
+export async function updateProfile(name: string, email: string) {
+    const reply = await sendChange<{ user: User }>("PATCH", "/api/auth/me", { name, email });
+    return reply.user;
+}
+
+// changes the signed-in user's password
+// returns how many other browsers were signed out
+export async function changePassword(currentPassword: string, newPassword: string) {
+    const reply = await sendChange<EndedSessions>("PUT", "/api/auth/password", {
+        currentPassword,
+        newPassword,
+    });
+
+    return reply.endedCount;
+}
+
+// signs the signed-in user out of every other browser
+// returns how many were signed out
+export async function signOutOtherSessions() {
+    const reply = await sendChange<EndedSessions>("DELETE", "/api/auth/sessions");
+    return reply.endedCount;
 }
 
 // adds someone with a FrameForge account to a project

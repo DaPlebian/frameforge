@@ -8,6 +8,7 @@
     - Start a session when someone signs in, and give their browser a cookie for it.
     - Find the signed-in user from the cookie a request carries.
     - End a session when someone signs out.
+    - End every other session of a user, to sign them out everywhere else.
     - Turn away requests from anyone who isn't signed in.
 
     How It Works:
@@ -117,6 +118,19 @@ export async function endSession(request: Request, response: Response) {
     }
 
     response.clearCookie(SESSION_COOKIE, { path: "/" });
+}
+
+// ends all of a user's sessions except the one on this request, and returns how many it ended
+export async function endOtherSessions(request: Request, userId: string):
+Promise<number> {
+    const token = readCookie(request, SESSION_COOKIE) ?? "";
+
+    const result = await pool.query(
+        "DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2",
+        [userId, hashToken(token)],
+    );
+
+    return result.rowCount ?? 0;
 }
 
 // runs before the routes it protects: turns away anyone who isn't signed in,

@@ -2,13 +2,15 @@
     auth.ts
 
     Purpose:
-    The API routes for accounts: signing up, signing in, and signing out.
+    The API routes for accounts: signing up, signing in, signing out, and account settings.
 
     Responsibilities:
     - Create an account with a hashed password, and sign the new user in.
     - Sign a user in when their email and password match.
     - Sign a user out by ending their session.
     - Tell the app who is signed in.
+    - Change the signed-in user's name, email, or password.
+    - Sign the signed-in user out of every other browser.
 */
 
 // imports the tool for grouping related routes
@@ -20,11 +22,15 @@ import { pool } from "../db.ts";
 // imports the functions that hash and check passwords
 import { hashPassword, verifyPassword } from "../passwords.ts";
 
-// imports the functions that start, find, and end sessions
-import { endSession, getSessionUser, startSession } from "../sessions.ts";
+import {
+    endOtherSessions,
+    endSession,
+    getSessionUser,
+    requireSignIn,
+    startSession,
+} from "../sessions.ts";
 
-// imports the functions that check the data the app sends
-import { readSignIn, readSignUp } from "../validation.ts";
+import { readPasswordChange, readProfile, readSignIn, readSignUp } from "../validation.ts";
 
 // imports the account type shared with the front end
 import type { User } from "../../../src/data/projects.ts";
@@ -95,4 +101,65 @@ authRoutes.post("/signout", async (request, response) => {
 // GET /api/auth/me: tells the app who is signed in ({ user: null } when nobody is)
 authRoutes.get("/me", async (request, response) => {
     response.json({ user: await getSessionUser(request) });
+});
+
+// PATCH /api/auth/me: changes the signed-in user's name and email
+// (requireSignIn runs first, because only this route and the ones below need a signed-in user)
+authRoutes.patch("/me", requireSignIn, async (request, response) => {
+    const { name, email } = readProfile(request.body);
+    const userId = response.locals.user.id;
+
+    // the new email can't belong to someone else (keeping your own is fine)
+    const taken = await pool.query("SELECT 1 FROM users WHERE email = $1 AND id <> $2", [
+        email,
+        userId,
+    ]);
+
+    if (taken.rowCount) {
+        response.status(409).json({ error: "Another account already uses this email." });
+        return;
+    }
+
+    const result = await pool.query<User>(
+        `UPDATE users SET name = $2, email = $3 WHERE id = $1
+         RETURNING id, name, email`,
+        [userId, name, email],
+    );
+
+    response.json({ user: result.rows[0] });
+});
+
+// PUT /api/auth/password: changes the signed-in user's password, after checking the current one,
+// then signs them out of every other browser
+authRoutes.put("/password", requireSignIn, async (request, response) => {
+    const { currentPassword, newPassword } = readPasswordChange(request.body);
+    const userId = response.locals.user.id;
+
+    const result = await pool.query<{ passwordHash: string }>(
+        `SELECT password_hash AS "passwordHash" FROM users WHERE id = $1`,
+        [userId],
+    );
+
+    // 400, not 401: the user IS signed in, and a 401 would send them to the sign-in page
+    if (!(await verifyPassword(currentPassword, result.rows[0].passwordHash))) {
+        response.status(400).json({ error: "Your current password is incorrect." });
+        return;
+    }
+
+    await pool.query("UPDATE users SET password_hash = $2 WHERE id = $1", [
+        userId,
+        await hashPassword(newPassword),
+    ]);
+
+    // anyone signed in elsewhere with the old password is signed out
+    const endedCount = await endOtherSessions(request, userId);
+
+    response.json({ endedCount });
+});
+
+// DELETE /api/auth/sessions: signs the signed-in user out of every other browser
+authRoutes.delete("/sessions", requireSignIn, async (request, response) => {
+    const endedCount = await endOtherSessions(request, response.locals.user.id);
+
+    response.json({ endedCount });
 });

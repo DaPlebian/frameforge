@@ -8,8 +8,8 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 16.5 (Accounts, Members, and Assignees),
-December 2026.
+Up to date through Phase 16 (Accounts, Members, Assignees, and
+Settings), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -132,7 +132,13 @@ Forms:
 
 <input>
     Creates an input field for user information.
-    type="text", type="date", and type="checkbox" are used in FrameForge.
+    type="text", type="email", type="password", type="date", and
+    type="checkbox" are used in FrameForge.
+    type="password" hides what is typed. minLength={8} makes the
+    browser refuse anything shorter (the server checks again).
+    autoComplete="current-password" / "new-password" tells the
+    browser's password manager which box is which, so it fills in
+    the saved password or offers to save a new one.
     Date inputs use the "YYYY-MM-DD" format, the same format
     FrameForge stores dates in.
 
@@ -1691,6 +1697,17 @@ Signing in (since Phase 16)
     Signing out (or a 401 reply) runs showSignIn(), which empties
     every list, so the next person never sees the last one's data.
 
+Changing your own account (Settings, since Phase 16.6)
+    Saving a new name or email calls setCurrentUser(user) with the
+    user the server sends back. Every component that reads
+    CurrentUserContext (header, sidebar, Settings) shows the new name
+    at once, without reloading. App also updates the user's rows in
+    the member list. Comments and activity keep the name they were
+    written under, because they store it as text.
+    Errors still use the red toast (saveToServer); the page only
+    shows the green "saved" messages, and only clears a form once
+    saving worked, so nothing typed is lost.
+
 Saving waits for the server ("pessimistic" saving)
     Each handler works out the change, saves it, and only changes
     the screen once the server has said yes:
@@ -1753,7 +1770,7 @@ src/pages/
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
     ProjectAnalysis (the Analytics tab), ProjectMembers (the
     Members tab), TaskDetails, Calendar, AuthPage (sign in and
-    sign up), ComingSoon.
+    sign up), Settings (your name, email, and password).
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
@@ -1786,7 +1803,8 @@ server/
     src/db.ts             - the connection pool and withTransaction
     src/load-data.ts      - reads everything for GET /api/data
     src/routes/           - one file per kind of data, plus
-                            auth.ts (sign up / in / out) and
+                            auth.ts (sign up / in / out, and the
+                            Settings page's account changes) and
                             members.ts (adding and removing members)
     src/passwords.ts      - hashes and checks passwords
     src/sessions.ts       - session cookies and requireSignIn
@@ -2110,7 +2128,10 @@ Status codes
     200 OK              - done; the reply has data (an activity entry)
     201 Created         - something new was saved
     204 No Content      - done; nothing to send back
-    400 Bad Request     - the data sent was wrong (validation.ts)
+    400 Bad Request     - the data sent was wrong (validation.ts), or
+                          a wrong CURRENT password in Settings (400,
+                          not 401: the user is signed in, and a 401
+                          would send them to the sign-in page)
     404 Not Found       - no item with that ID, or no such address
     401 Unauthorized    - not signed in (or the session expired),
                           or a wrong email or password
@@ -2171,6 +2192,14 @@ Middleware
     A "declare global { namespace Express { interface Locals ... } }"
     block in sessions.ts tells TypeScript that locals.user is a User.
 
+    Middleware can guard a whole router (in index.ts):
+        app.use("/api/tasks", requireSignIn, taskRoutes);
+    or just one route, between the address and the handler:
+        authRoutes.patch("/me", requireSignIn, async (request, response) => { ... });
+    The auth router can't be guarded as a whole, because signing in
+    and signing up have to work while signed out, so only its
+    Settings routes use requireSignIn.
+
 Passwords (passwords.ts)
     A password is never stored, only a hash of it. scrypt (built
     into Node's crypto module) turns the password plus a random
@@ -2184,6 +2213,9 @@ Passwords (passwords.ts)
     time wherever they differ, so timing gives nothing away.
     A wrong email and a wrong password get the SAME message, so
     nobody can find out which emails have accounts.
+    Changing a password (PUT /api/auth/password) needs the CURRENT
+    password too, so someone using a computer you left signed in
+    can't lock you out of your own account.
 
 Sessions and cookies (sessions.ts)
     Signing in creates a long random token (randomBytes(32)).
@@ -2195,6 +2227,13 @@ Sessions and cookies (sessions.ts)
         sameSite   only sent with requests from FrameForge's own pages
         secure     only sent over HTTPS (once deployed, Phase 18)
     Signing out deletes the session's row and clears the cookie.
+
+    Signing out everywhere else (endOtherSessions):
+        DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2
+    deletes every session of the user EXCEPT this browser's one, and
+    rowCount says how many browsers were signed out. Changing your
+    password does this too, so anyone who signed in with the old
+    password is thrown out.
 
 Roles and permissions (permissions.ts)
     Every change checks the user's role at the START of its
@@ -2268,6 +2307,9 @@ Reading: SELECT
     SELECT id, title FROM tasks WHERE project_id = $1 ORDER BY due_date;
     LIMIT 200          only the first 200 rows
     LIMIT $2           the number can be a parameter too
+    <>                 "not equal": WHERE email = $1 AND id <> $2
+                       finds ANOTHER account with this email (keeping
+                       your own email in Settings isn't a clash)
     ORDER BY x DESC    largest (or newest) first
 
 Changing: INSERT, UPDATE, DELETE

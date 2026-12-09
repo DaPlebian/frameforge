@@ -368,21 +368,27 @@ function checkEmail(value: unknown): string {
     return email;
 }
 
-// checks the details for a new account
-export function readSignUp(body: unknown): SignUpDetails {
-    const details = checkObject(body, "The sign-up details");
-    const password = checkText(details.password, "Password");
+// checks a password someone is choosing (for a new account, or a password change)
+function checkNewPassword(value: unknown, name: string): string {
+    const password = checkText(value, name);
 
     if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
         throw new ValidationError(
-            `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters long.`,
+            `${name} must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters long.`,
         );
     }
+
+    return password;
+}
+
+// checks the details for a new account
+export function readSignUp(body: unknown): SignUpDetails {
+    const details = checkObject(body, "The sign-up details");
 
     return {
         name: checkText(details.name, "Name").trim(),
         email: checkEmail(details.email),
-        password,
+        password: checkNewPassword(details.password, "Password"),
     };
 }
 
@@ -394,6 +400,35 @@ export function readSignIn(body: unknown): SignInDetails {
         email: checkEmail(details.email),
         password: checkText(details.password, "Password"),
     };
+}
+
+// describes what someone sends to change their name and email
+export type ProfileDetails = Pick<SignUpDetails, "name" | "email">;
+
+// checks a new name and email for the signed-in user
+export function readProfile(body:unknown): ProfileDetails {
+    const details = checkObject(body, "The profile details");
+
+    return {
+        name: checkText(details.name, "Name").trim(),
+        email: checkEmail(details.email),
+    };
+}
+
+// describes what someone sends to change their password
+export interface PasswordChange {
+    currentPassword: string;
+    newPassword: string;
+}
+
+// checks a password change: the current password (to prove it's really them) and the new one
+export function readPasswordChange(body: unknown): PasswordChange {
+    const details = checkObject(body, "The password change");
+
+    return {
+        currentPassword: checkText(details.currentPassword, "Current password"),
+        newPassword: checkNewPassword(details.newPassword, "New password"),
+    }
 }
 
 // describes what an administrator sends to add someone to a project

@@ -11,6 +11,7 @@
     - Save every change on the server before showing it.
     - Create, edit, and delete projects and tasks.
     - Add, edit, reorder, and delete production stages.
+    - Change the signed-in user's account details from the Settings page.
     - Display the sidebar, the header, and the page that matches the current address.
     - Display the project and task modals and the delete confirmation dialogs.
     - Add the activity entries the server records to the activity history.
@@ -56,6 +57,7 @@ import {
     addMember,
     approveAssetVersion,
     changeMemberRole,
+    changePassword,
     createAsset,
     createComment,
     createProject,
@@ -71,7 +73,9 @@ import {
     removeMember,
     saveStagePositions,
     signOut,
+    signOutOtherSessions,
     updateAsset,
+    updateProfile,
     updateProject,
     updateStage,
     updateTask,
@@ -122,8 +126,8 @@ import Calendar from "./pages/Calendar";
 // imports the message shown for unknown addresses
 import NotFound from "./components/NotFound";
 
-// imports the placeholder for pages that have not been built yet
-import ComingSoon from "./pages/ComingSoon";
+// imports the settings page
+import Settings from "./pages/Settings";
 
 // imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
@@ -901,6 +905,27 @@ function App() {
         addActivity(activity);
     }
 
+    // changes the signed-in user's name and email
+    // returns whether it worked, so the page knows whether to show "saved"
+    async function handleUpdateProfile(name: string, email: string): Promise<boolean> {
+        const user = await saveToServer(() => updateProfile(name, email));
+        if (user === null) return false;
+        
+        setCurrentUser(user);
+
+        // the member lists show each member's name and email, so the user's own rows change too
+        // (comments and activity keep the name they were written under)
+        setMemberList((currentMembers) =>
+            currentMembers.map((member) =>
+                member.userId === user.id
+                    ? { ...member, name: user.name, email: user.email }
+                    : member,
+            ),
+        );
+
+        return true;
+    }
+
     // shows only the sign-in page to anyone who isn't signed in
     if (loadStatus === "signedOut") {
         return <AuthPage onSignedIn={reloadData} />;
@@ -1097,14 +1122,20 @@ function App() {
                                 element={<Calendar projects={projectList} tasks={taskList} />}
                             />
 
-                            {/* Settings (placeholder until Phase 16) */}
+                            {/* Settings */}
                             <Route
                                 path="/settings"
                                 element={
-                                    <ComingSoon
-                                        title="Settings"
-                                        message="Account, team, and workspace preferences."
-                                        phase="16"
+                                    <Settings
+                                        projects={projectList}
+                                        members={memberList}
+                                        onUpdateProfile={handleUpdateProfile}
+                                        onChangePassword={(currentPassword, newPassword) =>
+                                            saveToServer(() =>
+                                                changePassword(currentPassword, newPassword),
+                                            )
+                                        }
+                                        onSignOutOthers={() => saveToServer(signOutOtherSessions)}
                                     />
                                 }
                             />
