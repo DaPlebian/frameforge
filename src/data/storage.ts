@@ -28,6 +28,7 @@ import {
     type Activity,
     type Asset,
     type Comment,
+    type FrameForgeData,
     type Project,
     type Stage,
     type Task,
@@ -52,16 +53,6 @@ const OLD_TASKS_KEY = "frameforge-tasks";
     and add a matching upgrade step to 'migrations' below.
 */
 const CURRENT_VERSION = 10;
-
-// describes all of the data the rest of the app works with
-export interface FrameForgeData {
-    projects: Project[];
-    stages: Stage[];
-    tasks: Task[];
-    assets: Asset[];
-    comments: Comment[];
-    activities: Activity[];
-}
 
 /*
     Describes data as it is saved in localStorage.

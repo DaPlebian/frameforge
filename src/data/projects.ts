@@ -245,6 +245,16 @@ export interface Activity {
     createdAt: string;
 }
 
+// describes all of FrameForge's data together (what the server sends when the app loads)
+export interface FrameForgeData {
+    projects: Project[];
+    stages: Stage[];
+    tasks: Task[];
+    assets: Asset[];
+    comments: Comment[];
+    activities: Activity[];
+}
+
 // creates the sample project IDs first, so the sample tasks can refer to them
 const sampleProjectIds = {
     shortFilm: crypto.randomUUID(),

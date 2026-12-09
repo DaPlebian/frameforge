@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Create the Express application.
-    - Define the API's routes.
+    - Define the API's routes: a health check, and loading all data.
     - Listen for requests on the port set in .env.
 */
 
@@ -15,6 +15,9 @@ import express from "express";
 
 // imports the database connection pool
 import { pool } from "./db.ts";
+
+// imports the function that reads all of FrameForge's data
+import { loadAllData } from "./load-data.ts";
 
 // the port the server listens on (3001 unless .env says otherwise)
 const PORT = Number(process.env.PORT ?? 3001);
@@ -37,6 +40,18 @@ app.get("/api/health", async (_request, response) => {
 
         // 503 means "service unavailable": the server is running, but the database is not reachable
         response.status(503).json({ status: "error", database: "unreachable" });
+    }
+});
+
+// sends all of FrameForge's data, which the app loads when it starts
+app.get("/api/data", async (_request, response) => {
+    try {
+        response.json(await loadAllData());
+    } catch (error) {
+        console.error("Loading data failed:", error);
+
+        // 500 means "internal server error": something went wrong on the server's side
+        response.status(500).json({ error: "Could not load data from the database." });
     }
 });
 

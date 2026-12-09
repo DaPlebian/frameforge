@@ -6,7 +6,7 @@
     arranges the layout around the current page.
 
     Responsibilities:
-    - Store projects, stages, and tasks in React state and save them through the storage module.
+    - Load all data from the server when the app starts, and store it in React state.
     - Create, edit, and delete projects and tasks.
     - Add, edit, reorder, and delete production stages.
     - Display the sidebar, the header, and the page that matches the current address.
@@ -47,8 +47,8 @@ import { getLatestVersion } from "./utils/assets";
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
 
-// imports the functions that load and save FrameForge's data
-import { loadData, saveData } from "./data/storage";
+// imports the function that loads FrameForge's data from the server, and the loading states
+import { fetchData, type LoadStatus } from "./data/api";
 
 // imports the helper that creates a project's stages from a template
 import { createStagesFromTemplate } from "./data/templates";
@@ -103,31 +103,37 @@ import TaskModal from "./components/TaskModal";
 // imports the shared delete confirmation dialog
 import ConfirmDialog from "./components/ConfirmDialog";
 
-// loads the saved data once, when the application first starts
-const savedData = loadData();
+// imports the message shown while the data loads, or if loading fails
+import LoadScreen from "./components/LoadScreen";
 
 // the most activity history entries kept, so the saved history doesn't grow forever
 const MAX_ACTIVITIES = 200;
 
 // main application component
 function App() {
-    // stores and manages the current list of projects, starting with the saved data
-    const [projectList, setProjectList] = useState<Project[]>(savedData.projects);
+    // stores and manages the current list of projects (empty until the server's data arrives)
+    const [projectList, setProjectList] = useState<Project[]>([]);
 
-    // stores and manages the current list of production stages, starting with the saved data
-    const [stageList, setStageList] = useState<Stage[]>(savedData.stages);
+    // stores and manages the current list of production stages
+    const [stageList, setStageList] = useState<Stage[]>([]);
 
-    // stores and manages the current list of tasks, starting with the saved data
-    const [taskList, setTaskList] = useState<Task[]>(savedData.tasks);
+    // stores and manages the current list of tasks
+    const [taskList, setTaskList] = useState<Task[]>([]);
 
-    // stores and manages the current list of assets, starting with the saved data
-    const [assetList, setAssetList] = useState<Asset[]>(savedData.assets);
+    // stores and manages the current list of assets
+    const [assetList, setAssetList] = useState<Asset[]>([]);
 
-    // stores and manages the current list of comments, starting with the saved data
-    const [commentList, setCommentList] = useState<Comment[]>(savedData.comments);
+    // stores and manages the current list of comments
+    const [commentList, setCommentList] = useState<Comment[]>([]);
 
-    // stores and manages the activity history (newest first), starting with the saved data
-    const [activityList, setActivityList] = useState<Activity[]>(savedData.activities);
+    // stores and manages the activity history (newest first)
+    const [activityList, setActivityList] = useState<Activity[]>([]);
+
+    // tracks whether the data is still loading, has loaded, or failed to load
+    const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
+
+    // counts the attempts to load the data; increasing it makes the app load again
+    const [loadAttempt, setLoadAttempt] = useState(0);
 
     // provides a function for moving to a different page
     const navigate = useNavigate();
@@ -163,22 +169,51 @@ function App() {
     // stores the task selected for deletion
     const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
-    // automatically saves all data whenever any of it changes
+    // loads all data from the server when the app starts, and again after each "Try Again"
     useEffect(() => {
-        saveData({
-            projects: projectList,
-            stages: stageList,
-            tasks: taskList,
-            assets: assetList,
-            comments: commentList,
-            activities: activityList,
-        });
-    }, [projectList, stageList, taskList, assetList, commentList, activityList]);
+        // becomes true if this load is no longer wanted (see the cleanup function below)
+        let ignore = false;
+
+        async function loadAllData() {
+            try {
+                const data = await fetchData();
+
+                // skips the results if a newer load has replaced this one
+                if (ignore) return;
+
+                setProjectList(data.projects);
+                setStageList(data.stages);
+                setTaskList(data.tasks);
+                setAssetList(data.assets);
+                setCommentList(data.comments);
+                setActivityList(data.activities);
+                setLoadStatus("ready");
+            } catch (error) {
+                if (ignore) return;
+
+                console.error("Could not load FrameForge's data:", error);
+                setLoadStatus("error");
+            }
+        }
+
+        loadAllData();
+
+        // runs if the effect runs again before this load finishes, so its results are ignored
+        return () => {
+            ignore = true;
+        };
+    }, [loadAttempt]);
 
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
         window.scrollTo(0, 0);
     }, [location.pathname]);
+
+    // loads the data again after a failed attempt
+    function handleRetryLoad() {
+        setLoadStatus("loading");
+        setLoadAttempt((currentAttempt) => currentAttempt + 1);
+    }
 
     // updates the search text and opens the tasks page, where the results are shown
     // clearing the search does not change the page
@@ -658,180 +693,186 @@ function App() {
                 {/* TOP BAR: Search, Notifications, and Profile Controls */}
                 <Header search={taskSearch} onSearchChange={handleSearchChange} />
 
-                {/* MAIN PAGE CONTENT: Displays the page that matches the current address */}
-                <Routes>
-                    {/* Dashboard */}
-                    <Route
-                        path="/"
-                        element={
-                            <Dashboard
-                                projects={projectList}
-                                tasks={taskList}
-                                activities={activityList}
-                                onNewProject={handleNewProject}
-                                onEditProject={handleEditProject}
-                                onDeleteProject={(project) => setDeletingProject(project)}
-                            />
-                        }
-                    />
-
-                    {/* Project Details: a layout whose tabs are the routes nested inside it */}
-                    <Route
-                        path="/projects/:projectId"
-                        element={
-                            <ProjectDetails
-                                projects={projectList}
-                                stages={stageList}
-                                tasks={taskList}
-                                assets={assetList}
-                                comments={commentList}
-                                activities={activityList}
-                            />
-                        }
-                    >
-                        {/* Overview Tab (/projects/:projectId) */}
-                        <Route index element={<ProjectOverview />} />
-
-                        {/* Pipeline Tab (/projects/:projectId/pipeline) */}
+                {/* MAIN PAGE CONTENT: a loading or error message until the data has loaded,
+                    then the page that matches the current address */}
+                {loadStatus !== "ready" ? (
+                    <LoadScreen status={loadStatus} onRetry={handleRetryLoad} />
+                ) : (
+                    <Routes>
+                        {/* Dashboard */}
                         <Route
-                            path="pipeline"
+                            path="/"
                             element={
-                                <ProjectPipeline
-                                    onAddStage={handleAddStage}
-                                    onUpdateStage={handleUpdateStage}
-                                    onMoveStage={handleMoveStage}
-                                    onDeleteStage={handleDeleteStage}
+                                <Dashboard
+                                    projects={projectList}
+                                    tasks={taskList}
+                                    activities={activityList}
+                                    onNewProject={handleNewProject}
+                                    onEditProject={handleEditProject}
+                                    onDeleteProject={(project) => setDeletingProject(project)}
                                 />
                             }
                         />
 
-                        {/* Board Tab (/projects/:projectId/board) */}
+                        {/* Project Details: a layout whose tabs are the routes nested inside it */}
                         <Route
-                            path="board"
-                            element={<ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />}
-                        />
-
-                        {/* Assets Tab (/projects/:projectId/assets) */}
-                        <Route
-                            path="assets"
+                            path="/projects/:projectId"
                             element={
-                                <ProjectAssets
-                                    onAddAsset={handleAddAsset}
-                                    onUpdateAsset={handleUpdateAsset}
-                                    onDeleteAsset={handleDeleteAsset}
+                                <ProjectDetails
+                                    projects={projectList}
+                                    stages={stageList}
+                                    tasks={taskList}
+                                    assets={assetList}
+                                    comments={commentList}
+                                    activities={activityList}
                                 />
                             }
-                        />
+                        >
+                            {/* Overview Tab (/projects/:projectId) */}
+                            <Route index element={<ProjectOverview />} />
 
-                        {/* Asset Page (/projects/:projectId/assets/:assetId) */}
+                            {/* Pipeline Tab (/projects/:projectId/pipeline) */}
+                            <Route
+                                path="pipeline"
+                                element={
+                                    <ProjectPipeline
+                                        onAddStage={handleAddStage}
+                                        onUpdateStage={handleUpdateStage}
+                                        onMoveStage={handleMoveStage}
+                                        onDeleteStage={handleDeleteStage}
+                                    />
+                                }
+                            />
+
+                            {/* Board Tab (/projects/:projectId/board) */}
+                            <Route
+                                path="board"
+                                element={
+                                    <ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />
+                                }
+                            />
+
+                            {/* Assets Tab (/projects/:projectId/assets) */}
+                            <Route
+                                path="assets"
+                                element={
+                                    <ProjectAssets
+                                        onAddAsset={handleAddAsset}
+                                        onUpdateAsset={handleUpdateAsset}
+                                        onDeleteAsset={handleDeleteAsset}
+                                    />
+                                }
+                            />
+
+                            {/* Asset Page (/projects/:projectId/assets/:assetId) */}
+                            <Route
+                                path="assets/:assetId"
+                                element={
+                                    <AssetPage
+                                        onUpdateAsset={handleUpdateAsset}
+                                        onDeleteAsset={handleDeleteAsset}
+                                        onAddVersion={handleAddVersion}
+                                        onApproveVersion={handleApproveVersion}
+                                        onAddComment={handleAddComment}
+                                        onDeleteComment={handleDeleteComment}
+                                    />
+                                }
+                            />
+
+                            {/* Analytics Tab (/projects/:projectId/analytics) */}
+                            <Route path="analytics" element={<ProjectAnalytics />} />
+                        </Route>
+
+                        {/* Task Details */}
                         <Route
-                            path="assets/:assetId"
+                            path="/projects/:projectId/tasks/:taskId"
                             element={
-                                <AssetPage
-                                    onUpdateAsset={handleUpdateAsset}
-                                    onDeleteAsset={handleDeleteAsset}
-                                    onAddVersion={handleAddVersion}
-                                    onApproveVersion={handleApproveVersion}
+                                <TaskDetails
+                                    projects={projectList}
+                                    stages={stageList}
+                                    tasks={taskList}
+                                    assets={assetList}
+                                    comments={commentList}
+                                    onEditTask={handleEditTask}
                                     onAddComment={handleAddComment}
                                     onDeleteComment={handleDeleteComment}
+                                    onDeleteTask={(task) => setDeletingTask(task)}
                                 />
                             }
                         />
 
-                        {/* Analytics Tab (/projects/:projectId/analytics) */}
-                        <Route path="analytics" element={<ProjectAnalytics />} />
+                        {/* My Projects */}
+                        <Route
+                            path="/projects"
+                            element={
+                                <Projects
+                                    projects={projectList}
+                                    tasks={taskList}
+                                    onNewProject={handleNewProject}
+                                    onEditProject={handleEditProject}
+                                    onDeleteProject={(project) => setDeletingProject(project)}
+                                />
+                            }
+                        />
 
-                    </Route>
+                        {/* My Tasks */}
+                        <Route
+                            path="/tasks"
+                            element={
+                                <Tasks
+                                    projects={projectList}
+                                    stages={stageList}
+                                    tasks={taskList}
+                                    search={taskSearch}
+                                    onNewTask={handleNewTask}
+                                    onEditTask={handleEditTask}
+                                    onDeleteTask={(task) => setDeletingTask(task)}
+                                />
+                            }
+                        />
 
-                    {/* Task Details */}
-                    <Route
-                        path="/projects/:projectId/tasks/:taskId"
-                        element={
-                            <TaskDetails
-                                projects={projectList}
-                                stages={stageList}
-                                tasks={taskList}
-                                assets={assetList}
-                                comments={commentList}
-                                onEditTask={handleEditTask}
-                                onAddComment={handleAddComment}
-                                onDeleteComment={handleDeleteComment}
-                                onDeleteTask={(task) => setDeletingTask(task)}
-                            />
-                        }
-                    />
+                        {/* Asset Library */}
+                        <Route
+                            path="/assets"
+                            element={
+                                <AssetLibrary
+                                    projects={projectList}
+                                    stages={stageList}
+                                    assets={assetList}
+                                />
+                            }
+                        />
 
-                    {/* My Projects */}
-                    <Route
-                        path="/projects"
-                        element={
-                            <Projects
-                                projects={projectList}
-                                tasks={taskList}
-                                onNewProject={handleNewProject}
-                                onEditProject={handleEditProject}
-                                onDeleteProject={(project) => setDeletingProject(project)}
-                            />
-                        }
-                    />
+                        {/* Calendar (placeholder until Phase 14) */}
+                        <Route
+                            path="/calendar"
+                            element={<Calendar projects={projectList} tasks={taskList} />}
+                        />
 
-                    {/* My Tasks */}
-                    <Route
-                        path="/tasks"
-                        element={
-                            <Tasks
-                                projects={projectList}
-                                stages={stageList}
-                                tasks={taskList}
-                                search={taskSearch}
-                                onNewTask={handleNewTask}
-                                onEditTask={handleEditTask}
-                                onDeleteTask={(task) => setDeletingTask(task)}
-                            />
-                        }
-                    />
+                        {/* Settings (placeholder until Phase 16) */}
+                        <Route
+                            path="/settings"
+                            element={
+                                <ComingSoon
+                                    title="Settings"
+                                    message="Account, team, and workspace preferences."
+                                    phase="16"
+                                />
+                            }
+                        />
 
-                    {/* Asset Library */}
-                    <Route
-                        path="/assets"
-                        element={
-                            <AssetLibrary
-                                projects={projectList}
-                                stages={stageList}
-                                assets={assetList}
-                            />
-                        }
-                    />
-
-                    {/* Calendar (placeholder until Phase 14) */}
-                    <Route
-                        path="/calendar"
-                        element={<Calendar projects={projectList} tasks={taskList} />}
-                    />
-
-                    {/* Settings (placeholder until Phase 16) */}
-                    <Route
-                        path="/settings"
-                        element={
-                            <ComingSoon
-                                title="Settings"
-                                message="Account, team, and workspace preferences."
-                                phase="16"
-                            />
-                        }
-                    />
-
-                    {/* any address that doesn't match a page above */}
-                    <Route
-                        path="*"
-                        element={
-                            <NotFound
-                                title="Page not found"
-                                message="The page you're looking for doesn't exist."
-                            />
-                        }
-                    />
-                </Routes>
+                        {/* any address that doesn't match a page above */}
+                        <Route
+                            path="*"
+                            element={
+                                <NotFound
+                                    title="Page not found"
+                                    message="The page you're looking for doesn't exist."
+                                />
+                            }
+                        />
+                    </Routes>
+                )}
             </main>
 
             {/* displays the project modal when creating or editing a project */}
