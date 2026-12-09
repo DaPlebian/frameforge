@@ -1,0 +1,93 @@
+/*
+    comments.ts
+
+    Purpose:
+    The API routes that save comments.
+
+    Responsibilities:
+    - Add a comment to a task or an asset, signed by the current user.
+    - Delete a comment, but only one the current user wrote.
+    - Record new comments in the activity history.
+*/
+
+// imports the tool for grouping related routes
+import { Router } from "express";
+
+// imports the database connection pool and the transaction helper
+import { pool, withTransaction } from "../db.ts";
+
+// imports the function that records activity entries
+import { recordActivity } from "../activity.ts";
+
+// imports the data types and the current user's name, shared with the front end
+import type { Comment, CommentDetails } from "../../../src/data/projects.ts";
+import { CURRENT_USER_NAME } from "../../../src/data/user.ts";
+
+// groups the comment routes; index.ts places them under /api/comments
+export const commentRoutes = Router();
+
+// POST /api/comments: adds a comment, and sends back the saved comment and the activity entry
+commentRoutes.post("/", async (request, response) => {
+    const details: CommentDetails = request.body;
+
+    const saved = await withTransaction(async (client) => {
+        // finds the name of the task or asset being commented on
+        const target = await client.query<{ name: string }>(
+            details.targetType === "task"
+                ? "SELECT title AS name FROM tasks WHERE id = $1"
+                : "SELECT name FROM assets WHERE id = $1",
+            [details.targetId],
+        );
+
+        const targetName = target.rows[0]?.name;
+        if (!targetName) return null;
+
+        // the database fills in the ID and the time; the server fills in the author
+        const result = await client.query<Comment>(
+            `INSERT INTO comments (project_id, task_id, asset_id, author, text)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id, project_id AS "projectId",
+                       CASE WHEN task_id IS NOT NULL THEN 'task' ELSE 'asset' END AS "targetType",
+                       COALESCE(task_id, asset_id) AS "targetId",
+                       author, text, created_at AS "createdAt"`,
+            [
+                details.projectId,
+                details.targetType === "task" ? details.targetId : null,
+                details.targetType === "asset" ? details.targetId : null,
+                CURRENT_USER_NAME,
+                details.text,
+            ],
+        );
+
+        const activity = await recordActivity(
+            client,
+            details.projectId,
+            "commented on",
+            targetName,
+        );
+
+        return { comment: result.rows[0], activity };
+    });
+
+    if (!saved) {
+        response.status(404).json({ error: "The task or asset being commented on was not found." });
+        return;
+    }
+
+    response.status(201).json(saved);
+});
+
+// DELETE /api/comments/:id: deletes a comment, but only if the current user wrote it
+commentRoutes.delete("/:id", async (request, response) => {
+    const result = await pool.query("DELETE FROM comments WHERE id = $1 AND author = $2", [
+        request.params.id,
+        CURRENT_USER_NAME,
+    ]);
+
+    if (result.rowCount === 0) {
+        response.status(404).json({ error: "Comment not found." });
+        return;
+    }
+
+    response.sendStatus(204);
+});

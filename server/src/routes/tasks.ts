@@ -9,14 +9,18 @@
     - Update a task, replacing its dependencies.
     - Change a task's status.
     - Delete a task (the database removes its links and comments).
+    - Record every change in the activity history.
 */
 
 // imports the tool for grouping related routes
 import { Router } from "express";
 
-// imports the database connection pool, the transaction helper, and the connection type
-import { pool, withTransaction } from "../db.ts";
+// imports the transaction helper and the connection type
+import { withTransaction } from "../db.ts";
 import type { PoolClient } from "pg";
+
+// imports the function that records activity entries
+import { recordActivity } from "../activity.ts";
 
 // imports the data types shared with the front end
 import type { Task, TaskStatus } from "../../../src/data/projects.ts";
@@ -34,11 +38,11 @@ async function insertDependencies(client: PoolClient, taskId: string, dependsOn:
     }
 }
 
-// POST /api/tasks: creates a task and its dependencies, in one transaction
+// POST /api/tasks: creates a task and its dependencies, and sends back the activity entry
 taskRoutes.post("/", async (request, response) => {
     const task: Task = request.body;
 
-    await withTransaction(async (client) => {
+    const activity = await withTransaction(async (client) => {
         await client.query(
             `INSERT INTO tasks (id, project_id, stage_id, title, description, priority, status,
                                 start_date, due_date)
@@ -57,19 +61,30 @@ taskRoutes.post("/", async (request, response) => {
         );
 
         await insertDependencies(client, task.id, task.dependsOn);
+
+        return recordActivity(client, task.projectId, "created task", task.title);
     });
 
-    response.sendStatus(201);
+    response.status(201).json(activity);
 });
 
-// PUT /api/tasks/:id: replaces a task's details and dependencies, in one transaction
+// PUT /api/tasks/:id: replaces a task's details and dependencies, and sends back the activity entry
 taskRoutes.put("/:id", async (request, response) => {
     const task: Task = request.body;
     const taskId = request.params.id;
 
-    // becomes false if no task has this ID
-    const found = await withTransaction(async (client) => {
-        const result = await client.query(
+    // becomes null if no task has this ID
+    const activity = await withTransaction(async (client) => {
+        // reads the task as it was, to tell a status change apart from any other edit
+        const before = await client.query<{ projectId: string; status: TaskStatus }>(
+            `SELECT project_id AS "projectId", status FROM tasks WHERE id = $1`,
+            [taskId],
+        );
+
+        const oldTask = before.rows[0];
+        if (!oldTask) return null;
+
+        await client.query(
             `UPDATE tasks
              SET stage_id = $2, title = $3, description = $4, priority = $5, status = $6,
                  start_date = $7, due_date = $8
@@ -86,49 +101,77 @@ taskRoutes.put("/:id", async (request, response) => {
             ],
         );
 
-        if (result.rowCount === 0) return false;
-
         // replaces the old dependencies with the new list
         await client.query("DELETE FROM task_dependencies WHERE task_id = $1", [taskId]);
         await insertDependencies(client, taskId, task.dependsOn);
 
-        return true;
+        // records a status change as a move, and any other change as an update
+        if (task.status !== oldTask.status) {
+            return recordActivity(
+                client,
+                oldTask.projectId,
+                "moved",
+                task.title,
+                `to ${task.status}`,
+            );
+        }
+
+        return recordActivity(client, oldTask.projectId, "updated task", task.title);
     });
 
-    if (!found) {
+    if (!activity) {
         response.status(404).json({ error: "Task not found." });
         return;
     }
 
-    response.sendStatus(204);
+    response.json(activity);
 });
 
 // PATCH /api/tasks/:id: changes only a task's status (used by the Board tab)
 taskRoutes.patch("/:id", async (request, response) => {
     const { status }: { status: TaskStatus } = request.body;
 
-    const result = await pool.query("UPDATE tasks SET status = $2 WHERE id = $1", [
-        request.params.id,
-        status,
-    ]);
+    const activity = await withTransaction(async (client) => {
+        const result = await client.query<{ projectId: string; title: string }>(
+            `UPDATE tasks SET status = $2 WHERE id = $1
+             RETURNING project_id AS "projectId", title`,
+            [request.params.id, status],
+        );
 
-    if (result.rowCount === 0) {
+        const moved = result.rows[0];
+        if (!moved) return null;
+
+        return recordActivity(client, moved.projectId, "moved", moved.title, `to ${status}`);
+    });
+
+    if (!activity) {
         response.status(404).json({ error: "Task not found." });
         return;
     }
 
-    response.sendStatus(204);
+    response.json(activity);
 });
 
-// DELETE /api/tasks/:id: deletes a task; ON DELETE CASCADE removes its dependencies,
-// asset links, and comments
+// DELETE /api/tasks/:id: deletes a task, and sends back the activity entry
+// ON DELETE CASCADE removes its dependencies, asset links, and comments
 taskRoutes.delete("/:id", async (request, response) => {
-    const result = await pool.query("DELETE FROM tasks WHERE id = $1", [request.params.id]);
+    const activity = await withTransaction(async (client) => {
+        const result = await client.query<{ projectId: string; title: string }>(
+            `DELETE FROM tasks WHERE id = $1
+             RETURNING project_id AS "projectId", title`,
+            [request.params.id],
+        );
 
-    if (result.rowCount === 0) {
+        const deleted = result.rows[0];
+        if (!deleted) return null;
+
+        return recordActivity(client, deleted.projectId, "deleted task", deleted.title);
+    });
+
+    if (!activity) {
         response.status(404).json({ error: "Task not found." });
         return;
     }
 
-    response.sendStatus(204);
+    response.json(activity);
 });

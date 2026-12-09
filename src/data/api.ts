@@ -6,15 +6,34 @@
 
     Responsibilities:
     - Load all of FrameForge's data from the server.
-    - Save changes to projects, stages, and tasks.
+    - Save every change: projects, stages, tasks, assets, versions, and comments.
+    - Return the activity entries the server records for those changes.
     - Turn a failed request into an error the app can show.
 */
 
-// imports the type describing all of FrameForge's data
-import type { FrameForgeData, Project, Stage, Task, TaskStatus } from "./projects";
+// imports the data types
+import type {
+    Activity,
+    Asset,
+    AssetStatus,
+    AssetVersion,
+    Comment,
+    CommentDetails,
+    FrameForgeData,
+    Project,
+    Stage,
+    Task,
+    TaskStatus,
+} from "./projects";
 
 // describes where loading the data is up to
 export type LoadStatus = "loading" | "ready" | "error";
+
+// describes what the server sends back after a new comment is saved
+export interface SavedComment {
+    comment: Comment;
+    activity: Activity;
+}
 
 // asks the server for all of FrameForge's data
 export async function fetchData(): Promise<FrameForgeData> {
@@ -31,12 +50,13 @@ export async function fetchData(): Promise<FrameForgeData> {
     return response.json();
 }
 
-// sends a change to the server, and throws an error if the server couldn't save it
-async function sendChange(
+// sends a change to the server, and returns what the server sends back
+// throws an error if the server couldn't save the change
+async function sendChange<Result = void>(
     method: "POST" | "PUT" | "PATCH" | "DELETE",
     url: string,
     body?: unknown,
-): Promise<void> {
+): Promise<Result> {
     const response = await fetch(url, {
         method,
 
@@ -50,16 +70,23 @@ async function sendChange(
     if (!response.ok) {
         throw new Error(`The server replied with status ${response.status}.`);
     }
+
+    // 204 means the server sent nothing back, so there is no JSON to read
+    if (response.status === 204) {
+        return undefined as Result;
+    }
+
+    return response.json();
 }
 
 // saves a new project together with its template stages
 export function createProject(project: Project, stages: Stage[]) {
-    return sendChange("POST", "/api/projects", { project, stages });
+    return sendChange<Activity>("POST", "/api/projects", { project, stages });
 }
 
 // saves a project's edited details
 export function updateProject(project: Project) {
-    return sendChange("PUT", `/api/projects/${project.id}`, project);
+    return sendChange<Activity>("PUT", `/api/projects/${project.id}`, project);
 }
 
 // deletes a project and everything in it
@@ -69,12 +96,12 @@ export function deleteProject(projectId: string) {
 
 // saves a new stage
 export function createStage(stage: Stage) {
-    return sendChange("POST", "/api/stages", stage);
+    return sendChange<Activity>("POST", "/api/stages", stage);
 }
 
 // saves a stage's edited name and description
 export function updateStage(stage: Stage) {
-    return sendChange("PUT", `/api/stages/${stage.id}`, stage);
+    return sendChange<Activity>("PUT", `/api/stages/${stage.id}`, stage);
 }
 
 // saves new pipeline positions for reordered stages
@@ -84,25 +111,69 @@ export function saveStagePositions(positions: Pick<Stage, "id" | "order">[]) {
 
 // deletes a stage (its tasks and assets move to Unassigned)
 export function deleteStage(stageId: string) {
-    return sendChange("DELETE", `/api/stages/${stageId}`);
+    return sendChange<Activity>("DELETE", `/api/stages/${stageId}`);
 }
 
 // saves a new task
 export function createTask(task: Task) {
-    return sendChange("POST", "/api/tasks", task);
+    return sendChange<Activity>("POST", "/api/tasks", task);
 }
 
 // saves a task's edited details and dependencies
 export function updateTask(task: Task) {
-    return sendChange("PUT", `/api/tasks/${task.id}`, task);
+    return sendChange<Activity>("PUT", `/api/tasks/${task.id}`, task);
 }
 
 // saves a task's new status
 export function updateTaskStatus(taskId: string, status: TaskStatus) {
-    return sendChange("PATCH", `/api/tasks/${taskId}`, { status });
+    return sendChange<Activity>("PATCH", `/api/tasks/${taskId}`, { status });
 }
 
 // deletes a task (its dependencies, asset links, and comments go with it)
 export function deleteTask(taskId: string) {
-    return sendChange("DELETE", `/api/tasks/${taskId}`);
+    return sendChange<Activity>("DELETE", `/api/tasks/${taskId}`);
+}
+
+// saves a new asset, with its first version
+export function createAsset(asset: Asset) {
+    return sendChange<Activity>("POST", "/api/assets", asset);
+}
+
+// saves an asset's edited details and linked tasks
+export function updateAsset(asset: Asset) {
+    return sendChange<Activity>("PUT", `/api/assets/${asset.id}`, asset);
+}
+
+// saves a new version of an asset
+export function addAssetVersion(assetId: string, version: AssetVersion) {
+    return sendChange<Activity>("POST", `/api/assets/${assetId}/versions`, version);
+}
+
+// saves the approval of one of an asset's versions, with the asset's new status
+export function approveAssetVersion(
+    assetId: string,
+    versionNumber: number,
+    status: AssetStatus,
+    updatedAt: string,
+) {
+    return sendChange<Activity>("PATCH", `/api/assets/${assetId}/approval`, {
+        versionNumber,
+        status,
+        updatedAt,
+    });
+}
+
+// deletes an asset (its versions, task links, and comments go with it)
+export function deleteAsset(assetId: string) {
+    return sendChange<Activity>("DELETE", `/api/assets/${assetId}`);
+}
+
+// saves a new comment; the server adds its ID, author, and time
+export function createComment(details: CommentDetails) {
+    return sendChange<SavedComment>("POST", "/api/comments", details);
+}
+
+// deletes one of the current user's comments
+export function deleteComment(commentId: string) {
+    return sendChange("DELETE", `/api/comments/${commentId}`);
 }

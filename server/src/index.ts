@@ -24,6 +24,8 @@ import { loadAllData } from "./load-data.ts";
 import { projectRoutes } from "./routes/projects.ts";
 import { stageRoutes } from "./routes/stages.ts";
 import { taskRoutes } from "./routes/tasks.ts";
+import { assetRoutes } from "./routes/assets.ts";
+import { commentRoutes } from "./routes/comments.ts";
 
 // the port the server listens on (3001 unless .env says otherwise)
 const PORT = Number(process.env.PORT ?? 3001);
@@ -65,6 +67,8 @@ app.get("/api/data", async (_request, response) => {
 app.use("/api/projects", projectRoutes);
 app.use("/api/stages", stageRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/assets", assetRoutes);
+app.use("/api/comments", commentRoutes);
 
 // handles any error a route throws; Express knows it handles errors because it takes four values
 const handleError: ErrorRequestHandler = (error, _request, response, _next) => {

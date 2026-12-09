@@ -7,12 +7,12 @@
 
     Responsibilities:
     - Load all data from the server when the app starts, and store it in React state.
-    - Save changes to projects, stages, and tasks on the server before showing them.
+    - Save every change on the server before showing it.
     - Create, edit, and delete projects and tasks.
     - Add, edit, reorder, and delete production stages.
     - Display the sidebar, the header, and the page that matches the current address.
     - Display the project and task modals and the delete confirmation dialogs.
-    - Record what the user does in the activity history.
+    - Add the activity entries the server records to the activity history.
 */
 
 // imports React's hooks for managing changing data
@@ -26,6 +26,7 @@ import type {
     Activity,
     Asset,
     AssetDetails,
+    AssetVersion,
     Comment,
     CommentDetails,
     Project,
@@ -36,11 +37,8 @@ import type {
     VersionDetails,
 } from "./data/projects";
 
-// imports the helper that returns today's date and the current time
-import { getNowTimestamp, getTodayISO } from "./utils/dates";
-
-// imports the name of the current user
-import { CURRENT_USER_NAME } from "./data/user";
+// imports the helper that returns today's date
+import { getTodayISO } from "./utils/dates";
 
 // imports the helper that finds an asset's newest version
 import { getLatestVersion } from "./utils/assets";
@@ -50,14 +48,21 @@ import { getProjectStages } from "./utils/stages";
 
 // imports the functions that load and save FrameForge's data on the server, and the loading states
 import {
+    addAssetVersion,
+    approveAssetVersion,
+    createAsset,
+    createComment,
     createProject,
     createStage,
     createTask,
+    deleteAsset,
+    deleteComment,
     deleteProject,
     deleteStage,
     deleteTask,
     fetchData,
     saveStagePositions,
+    updateAsset,
     updateProject,
     updateStage,
     updateTask,
@@ -124,7 +129,7 @@ import LoadScreen from "./components/LoadScreen";
 // imports the message shown when a change couldn't be saved
 import ErrorToast from "./components/ErrorToast";
 
-// the most activity history entries kept, so the saved history doesn't grow forever
+// the most activity history entries kept in the app (the server sends the same number)
 const MAX_ACTIVITIES = 200;
 
 // main application component
@@ -247,36 +252,26 @@ function App() {
     }
 
     // sends a change to the server, and shows an error message if it couldn't be saved
-    // returns true if the change was saved, so the caller knows whether to show it
-    async function saveToServer(save: () => Promise<void>): Promise<boolean> {
+    // returns what the server sent back, or null if the change wasn't saved
+    async function saveToServer<Result>(save: () => Promise<Result>): Promise<Result | null> {
         try {
-            await save();
+            const result = await save();
             setSaveError(null);
-            return true;
+            return result;
         } catch (error) {
-            console.error("Could not save the changes:", error);
+            console.error("Could not save the change:", error);
             setSaveError(
                 "Your change couldn't be saved. Check that the server is running, then try again.",
             );
-            return false;
+            return null;
         }
     }
 
-    // records something the current user did in the activity history
-    // new entries go first, and only the newest MAX_ACTIVITIES entries are kept
-    function logActivity(projectId: string, action: string, targetName: string, detail = "") {
-        const newActivity: Activity = {
-            id: crypto.randomUUID(),
-            projectId,
-            author: CURRENT_USER_NAME,
-            action,
-            targetName,
-            detail,
-            createdAt: getNowTimestamp(),
-        };
-
+    // adds an activity entry the server recorded to the top of the activity history
+    // only the newest MAX_ACTIVITIES entries are kept
+    function addActivity(activity: Activity) {
         setActivityList((currentActivities) =>
-            [newActivity, ...currentActivities].slice(0, MAX_ACTIVITIES),
+            [activity, ...currentActivities].slice(0, MAX_ACTIVITIES),
         );
     }
 
@@ -314,8 +309,8 @@ function App() {
             const updatedProject: Project = { ...editingProject, ...projectData };
 
             // saves the change on the server first, and stops if that fails
-            const saved = await saveToServer(() => updateProject(updatedProject));
-            if (!saved) return;
+            const activity = await saveToServer(() => updateProject(updatedProject));
+            if (activity === null) return;
 
             // updates the matching project without changing its ID
             setProjectList((currentProjects) =>
@@ -324,7 +319,7 @@ function App() {
                 ),
             );
 
-            logActivity(editingProject.id, "updated project", projectData.name);
+            addActivity(activity);
         } else {
             // creates a new project with a unique ID (UUID)
             const newProject: Project = {
@@ -336,14 +331,14 @@ function App() {
             const newStages = createStagesFromTemplate(templateId, newProject.id);
 
             // saves the project and its stages together, and stops if that fails
-            const saved = await saveToServer(() => createProject(newProject, newStages));
-            if (!saved) return;
+            const activity = await saveToServer(() => createProject(newProject, newStages));
+            if (activity === null) return;
 
             // adds the new project and its stages to the existing lists
             setProjectList((currentProjects) => [...currentProjects, newProject]);
             setStageList((currentStages) => [...currentStages, ...newStages]);
 
-            logActivity(newProject.id, "created project", newProject.name);
+            addActivity(activity);
         }
 
         // closes the modal and clears the editing selection
@@ -360,20 +355,15 @@ function App() {
             const updatedTask: Task = { ...editingTask, ...taskData };
 
             // saves the change on the server first, and stops if that fails
-            const saved = await saveToServer(() => updateTask(updatedTask));
-            if (!saved) return;
+            const activity = await saveToServer(() => updateTask(updatedTask));
+            if (activity === null) return;
 
             // updates the selected task while preserving its ID
             setTaskList((currentTasks) =>
                 currentTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
             );
 
-            // records a status change as a move, and any other change as an update
-            if (taskData.status !== editingTask.status) {
-                logActivity(taskData.projectId, "moved", taskData.title, `to ${taskData.status}`);
-            } else {
-                logActivity(taskData.projectId, "updated task", taskData.title);
-            }
+            addActivity(activity);
         } else {
             // creates a new task with a unique ID (UUID)
             const newTask: Task = {
@@ -382,13 +372,13 @@ function App() {
             };
 
             // saves the new task on the server first, and stops if that fails
-            const saved = await saveToServer(() => createTask(newTask));
-            if (!saved) return;
+            const activity = await saveToServer(() => createTask(newTask));
+            if (activity === null) return;
 
             // adds the new task to the existing task list
             setTaskList((currentTasks) => [...currentTasks, newTask]);
 
-            logActivity(newTask.projectId, "created task", newTask.title);
+            addActivity(activity);
         }
 
         // closes the task modal and clears the editing selection
@@ -402,8 +392,8 @@ function App() {
         if (!deletingProject) return;
 
         // deletes the project on the server first, and stops if that fails
-        const saved = await saveToServer(() => deleteProject(deletingProject.id));
-        if (!saved) return;
+        const result = await saveToServer(() => deleteProject(deletingProject.id));
+        if (result === null) return;
 
         // returns to the dashboard if the deleted project's page (or one of its task pages) is open
         if (projectMatch?.params.projectId === deletingProject.id) {
@@ -450,8 +440,8 @@ function App() {
         if (!deletingTask) return;
 
         // deletes the task on the server first, and stops if that fails
-        const saved = await saveToServer(() => deleteTask(deletingTask.id));
-        if (!saved) return;
+        const activity = await saveToServer(() => deleteTask(deletingTask.id));
+        if (activity === null) return;
 
         // returns to the project page if the deleted task's page is open
         if (taskMatch?.params.taskId === deletingTask.id) {
@@ -490,7 +480,7 @@ function App() {
         );
 
         // records the deletion (the task's earlier history is kept)
-        logActivity(deletingTask.projectId, "deleted task", deletingTask.title);
+        addActivity(activity);
 
         // closes the deletion confirmation dialog
         setDeletingTask(null);
@@ -498,19 +488,15 @@ function App() {
 
     // changes a task's status (used by the Board tab when a card is dropped in another column)
     async function handleChangeTaskStatus(taskId: string, status: TaskStatus) {
-        //saves the new status on the server first, and stops if that task fails
-        const saved = await saveToServer(() => updateTaskStatus(taskId, status));
-        if (!saved) return;
+        // saves the new status on the server first, and stops if that fails
+        const activity = await saveToServer(() => updateTaskStatus(taskId, status));
+        if (activity === null) return;
 
         setTaskList((currentTasks) =>
             currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
         );
 
-        // records the move in the activity history
-        const movedTask = taskList.find((task) => task.id === taskId);
-        if (movedTask) {
-            logActivity(movedTask.projectId, "moved", movedTask.title, `to ${status}`);
-        }
+        addActivity(activity);
     }
 
     // adds a new stage to the end of a project's pipeline
@@ -530,12 +516,12 @@ function App() {
         };
 
         // saves the new stage on the server first, and stops if that fails
-        const saved = await saveToServer(() => createStage(newStage));
-        if (!saved) return;
+        const activity = await saveToServer(() => createStage(newStage));
+        if (activity === null) return;
 
         setStageList((currentStages) => [...currentStages, newStage]);
 
-        logActivity(projectId, "added stage", details.name);
+        addActivity(activity);
     }
 
     // updates a stage's name and description without changing its ID, project, or position
@@ -546,14 +532,14 @@ function App() {
 
         // saves the new details on the server first, and stops if that fails
         const updatedStage: Stage = { ...stage, ...details };
-        const saved = await saveToServer(() => updateStage(updatedStage));
-        if (!saved) return;
+        const activity = await saveToServer(() => updateStage(updatedStage));
+        if (activity === null) return;
 
         setStageList((currentStages) =>
             currentStages.map((item) => (item.id === stageId ? updatedStage : item)),
         );
 
-        logActivity(stage.projectId, "updated stage", details.name);
+        addActivity(activity);
     }
 
     // moves a stage one position earlier (-1) or later (1) by swapping places with its neighbor
@@ -571,13 +557,13 @@ function App() {
         if (!neighbor) return;
 
         // saves the swapped positions on the server first, and stops if that fails
-        const saved = await saveToServer(() =>
+        const result = await saveToServer(() =>
             saveStagePositions([
                 { id: movingStage.id, order: neighbor.order },
                 { id: neighbor.id, order: movingStage.order },
             ]),
         );
-        if (!saved) return;
+        if (result === null) return;
 
         // swaps the two stages' positions
         setStageList((currentStages) =>
@@ -592,14 +578,8 @@ function App() {
     // deletes a stage and moves its tasks and assets to Unassigned
     async function handleDeleteStage(stageId: string) {
         // deletes the stage on the server first, and stops if that fails
-        const saved = await saveToServer(() => deleteStage(stageId));
-        if (!saved) return;
-
-        // records the deletion in the activity history
-        const deletedStage = stageList.find((stage) => stage.id === stageId);
-        if (deletedStage) {
-            logActivity(deletedStage.projectId, "deleted stage", deletedStage.name);
-        }
+        const activity = await saveToServer(() => deleteStage(stageId));
+        if (activity === null) return;
 
         // removes the stage from the stage list
         setStageList((currentStages) => currentStages.filter((stage) => stage.id !== stageId));
@@ -617,10 +597,12 @@ function App() {
                 asset.stageId === stageId ? { ...asset, stageId: null } : asset,
             ),
         );
+
+        addActivity(activity);
     }
 
     // adds a new asset to a project, starting with its first version
-    function handleAddAsset(
+    async function handleAddAsset(
         projectId: string,
         details: AssetDetails,
         firstVersion: VersionDetails,
@@ -637,43 +619,48 @@ function App() {
             updatedAt: today,
         };
 
+        // saves the new asset on the server first, and stops if that fails
+        const activity = await saveToServer(() => createAsset(newAsset));
+        if (activity === null) return;
+
         setAssetList((currentAssets) => [...currentAssets, newAsset]);
 
-        logActivity(projectId, "added asset", newAsset.name);
+        addActivity(activity);
     }
 
     // updates an asset's information without changing its ID, project, or versions
     // saving it as Approved marks its newest version as the approved one
-    function handleUpdateAsset(assetId: string, details: AssetDetails) {
+    async function handleUpdateAsset(assetId: string, details: AssetDetails) {
+        // finds the asset being updated
+        const asset = assetList.find((item) => item.id === assetId);
+        if (!asset) return;
+
+        const latestNumber = getLatestVersion(asset)?.number ?? null;
+
+        // combines the asset with its new details
+        const updatedAsset: Asset = {
+            ...asset,
+            ...details,
+            approvedVersion: details.status === "Approved" ? latestNumber : asset.approvedVersion,
+            updatedAt: getTodayISO(),
+        };
+
+        // saves the change on the server first, and stops if that fails
+        const activity = await saveToServer(() => updateAsset(updatedAsset));
+        if (activity === null) return;
+
         setAssetList((currentAssets) =>
-            currentAssets.map((asset) => {
-                if (asset.id !== assetId) return asset;
-
-                const latestNumber = getLatestVersion(asset)?.number ?? null;
-
-                return {
-                    ...asset,
-                    ...details,
-                    approvedVersion:
-                        details.status === "Approved" ? latestNumber : asset.approvedVersion,
-                    updatedAt: getTodayISO(),
-                };
-            }),
+            currentAssets.map((item) => (item.id === assetId ? updatedAsset : item)),
         );
 
-        const updatedAsset = assetList.find((asset) => asset.id === assetId);
-        if (updatedAsset) {
-            logActivity(updatedAsset.projectId, "updated asset", details.name);
-        }
+        addActivity(activity);
     }
 
     // deletes an asset, along with its version history and comments
-    function handleDeleteAsset(assetId: string) {
-        // records the deletion in the activity history
-        const deletedAsset = assetList.find((asset) => asset.id === assetId);
-        if (deletedAsset) {
-            logActivity(deletedAsset.projectId, "deleted asset", deletedAsset.name);
-        }
+    async function handleDeleteAsset(assetId: string) {
+        // deletes the asset on the server first, and stops if that fails
+        const activity = await saveToServer(() => deleteAsset(assetId));
+        if (activity === null) return;
 
         setAssetList((currentAssets) => currentAssets.filter((asset) => asset.id !== assetId));
 
@@ -682,64 +669,63 @@ function App() {
                 (comment) => !(comment.targetType === "asset" && comment.targetId === assetId),
             ),
         );
+
+        // records the deletion (the asset's earlier history is kept)
+        addActivity(activity);
     }
 
     // adds a new version to the end of an asset's history
     // the new version needs to be reviewed, so the asset's status changes to Awaiting Review
-    function handleAddVersion(assetId: string, details: VersionDetails) {
-        setAssetList((currentAssets) =>
-            currentAssets.map((asset): Asset => {
-                if (asset.id !== assetId) return asset;
+    async function handleAddVersion(assetId: string, details: VersionDetails) {
+        // finds the asset getting the new version
+        const asset = assetList.find((item) => item.id === assetId);
+        if (!asset) return;
 
-                const today = getTodayISO();
-                const nextNumber = (getLatestVersion(asset)?.number ?? 0) + 1;
-
-                return {
-                    ...asset,
-                    versions: [
-                        ...asset.versions,
-                        { ...details, number: nextNumber, createdAt: today },
-                    ],
-                    status: "Awaiting Review",
-                    updatedAt: today,
-                };
-            }),
-        );
-
-        // records the new version in the activity history
-        const changedAsset = assetList.find((asset) => asset.id === assetId);
-        if (changedAsset) {
-            const versionNumber = (getLatestVersion(changedAsset)?.number ?? 0) + 1;
-            logActivity(
-                changedAsset.projectId,
-                `added version ${versionNumber} of`,
-                changedAsset.name,
-            );
-        }
-    }
-
-    // adds a comment, signed by the current user and stamped with the current time
-    function handleAddComment(details: CommentDetails) {
-        const newComment: Comment = {
+        // numbers the new version one after the newest
+        const today = getTodayISO();
+        const newVersion: AssetVersion = {
             ...details,
-            id: crypto.randomUUID(),
-            author: CURRENT_USER_NAME,
-            createdAt: getNowTimestamp(),
+            number: (getLatestVersion(asset)?.number ?? 0) + 1,
+            createdAt: today,
         };
 
-        setCommentList((currentComments) => [...currentComments, newComment]);
+        // saves the new version on the server first, and stops if that fails
+        const activity = await saveToServer(() => addAssetVersion(assetId, newVersion));
+        if (activity === null) return;
 
-        // records the comment in the activity history, using the name of what was commented on
-        const targetName =
-            details.targetType === "task"
-                ? taskList.find((task) => task.id === details.targetId)?.title
-                : assetList.find((asset) => asset.id === details.targetId)?.name;
+        setAssetList((currentAssets) =>
+            currentAssets.map((item): Asset =>
+                item.id === assetId
+                    ? {
+                          ...item,
+                          versions: [...item.versions, newVersion],
+                          status: "Awaiting Review",
+                          updatedAt: today,
+                      }
+                    : item,
+            ),
+        );
 
-        logActivity(details.projectId, "commented on", targetName ?? "an item");
+        addActivity(activity);
+    }
+
+    // adds a comment; the server signs it with the current user and stamps it with the time
+    async function handleAddComment(details: CommentDetails) {
+        // saves the comment on the server first, and stops if that fails
+        const saved = await saveToServer(() => createComment(details));
+        if (saved === null) return;
+
+        setCommentList((currentComments) => [...currentComments, saved.comment]);
+
+        addActivity(saved.activity);
     }
 
     // deletes a comment
-    function handleDeleteComment(commentId: string) {
+    async function handleDeleteComment(commentId: string) {
+        // deletes the comment on the server first, and stops if that fails
+        const result = await saveToServer(() => deleteComment(commentId));
+        if (result === null) return;
+
         setCommentList((currentComments) =>
             currentComments.filter((comment) => comment.id !== commentId),
         );
@@ -747,32 +733,32 @@ function App() {
 
     // approves one of an asset's versions
     // approving the newest version also changes the asset's status to Approved
-    function handleApproveVersion(assetId: string, versionNumber: number) {
+    async function handleApproveVersion(assetId: string, versionNumber: number) {
+        // finds the asset being approved
+        const asset = assetList.find((item) => item.id === assetId);
+        if (!asset) return;
+
+        const isNewest = versionNumber === getLatestVersion(asset)?.number;
+        const status = isNewest ? "Approved" : asset.status;
+        const today = getTodayISO();
+
+        // saves the approval on the server first, and stops if that fails
+        const activity = await saveToServer(() =>
+            approveAssetVersion(assetId, versionNumber, status, today),
+        );
+        if (activity === null) return;
+
         setAssetList((currentAssets) =>
-            currentAssets.map((asset): Asset => {
-                if (asset.id !== assetId) return asset;
-
-                const isNewest = versionNumber === getLatestVersion(asset)?.number;
-
-                return {
-                    ...asset,
-                    approvedVersion: versionNumber,
-                    status: isNewest ? "Approved" : asset.status,
-                    updatedAt: getTodayISO(),
-                };
-            }),
+            currentAssets.map((item) =>
+                item.id === assetId
+                    ? { ...item, approvedVersion: versionNumber, status, updatedAt: today }
+                    : item,
+            ),
         );
 
-        // records the approval in the activity history
-        const approvedAsset = assetList.find((asset) => asset.id === assetId);
-        if (approvedAsset) {
-            logActivity(
-                approvedAsset.projectId,
-                `approved version ${versionNumber} of`,
-                approvedAsset.name,
-            );
-        }
+        addActivity(activity);
     }
+
 
     return (
         // main container for the entire application
