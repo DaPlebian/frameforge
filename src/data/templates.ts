@@ -14,7 +14,7 @@
 */
 
 // imports the Stage type
-import type { Stage } from "./projects";
+import type { Stage } from "./projects.ts";
 
 // describes a project template and the stages it suggests
 export interface ProjectTemplate {

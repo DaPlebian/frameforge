@@ -1,0 +1,189 @@
+/*
+    reset-db.ts
+
+    Purpose:
+    Rebuilds the FrameForge database and fills it with the sample data.
+
+    Responsibilities:
+    - Run schema.sql to create empty tables.
+    - Insert the sample projects, stages, tasks, assets, comments, and activity.
+    - Do everything in one transaction, so a failure changes nothing.
+
+    Note:
+    This DELETES all data in the database. Run it with "npm run db:reset".
+*/
+
+// imports the function that reads a file's text
+import { readFile } from "node:fs/promises";
+
+// imports the database connection pool
+import { pool } from "./db.ts";
+
+// imports the sample data shared with the front end
+import {
+    sampleActivities,
+    sampleAssets,
+    sampleComments,
+    sampleProjects,
+    sampleStages,
+    sampleTasks,
+} from "../../src/data/projects.ts";
+
+// reads schema.sql from the server folder (one level up from this file)
+const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+
+// borrows one connection from the pool, because every query in a transaction must use the same one
+const client = await pool.connect();
+
+try {
+    // starts the transaction: nothing below is saved until COMMIT
+    await client.query("BEGIN");
+
+    // deletes the old tables and creates empty ones
+    await client.query(schema);
+
+    // inserts the projects
+    for (const project of sampleProjects) {
+        await client.query(
+            `INSERT INTO projects (id, name, description, category, status, start_date, deadline)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+                project.id,
+                project.name,
+                project.description,
+                project.category,
+                project.status,
+                project.startDate,
+                project.deadline,
+            ],
+        );
+    }
+
+    // inserts the stages ("order" is called "position" in the database)
+    for (const stage of sampleStages) {
+        await client.query(
+            `INSERT INTO stages (id, project_id, name, description, position)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [stage.id, stage.projectId, stage.name, stage.description, stage.order],
+        );
+    }
+
+    // inserts the tasks
+    for (const task of sampleTasks) {
+        await client.query(
+            `INSERT INTO tasks (id, project_id, stage_id, title, description, priority, status,
+                                start_date, due_date)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [
+                task.id,
+                task.projectId,
+                task.stageId,
+                task.title,
+                task.description,
+                task.priority,
+                task.status,
+                task.startDate,
+                task.dueDate,
+            ],
+        );
+    }
+
+    // inserts the dependencies after every task exists, since each one points at two tasks
+    for (const task of sampleTasks) {
+        for (const dependsOnId of task.dependsOn) {
+            await client.query(
+                "INSERT INTO task_dependencies (task_id, depends_on_id) VALUES ($1, $2)",
+                [task.id, dependsOnId],
+            );
+        }
+    }
+
+    // inserts the assets, with their versions and the tasks they are used in
+    for (const asset of sampleAssets) {
+        await client.query(
+            `INSERT INTO assets (id, project_id, stage_id, name, description, category, creator,
+                                 status, approved_version, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [
+                asset.id,
+                asset.projectId,
+                asset.stageId,
+                asset.name,
+                asset.description,
+                asset.category,
+                asset.creator,
+                asset.status,
+                asset.approvedVersion,
+                asset.updatedAt,
+            ],
+        );
+
+        for (const version of asset.versions) {
+            await client.query(
+                `INSERT INTO asset_versions (asset_id, number, file_location, note, created_at)
+                 VALUES ($1, $2, $3, $4, $5)`,
+                [asset.id, version.number, version.fileLocation, version.note, version.createdAt],
+            );
+        }
+
+        for (const taskId of asset.taskIds) {
+            await client.query("INSERT INTO asset_tasks (asset_id, task_id) VALUES ($1, $2)", [
+                asset.id,
+                taskId,
+            ]);
+        }
+    }
+
+    // inserts the comments, filling in task_id or asset_id depending on what each is on
+    for (const comment of sampleComments) {
+        await client.query(
+            `INSERT INTO comments (id, project_id, task_id, asset_id, author, text, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+                comment.id,
+                comment.projectId,
+                comment.targetType === "task" ? comment.targetId : null,
+                comment.targetType === "asset" ? comment.targetId : null,
+                comment.author,
+                comment.text,
+                comment.createdAt,
+            ],
+        );
+    }
+
+    // inserts the activity history
+    for (const activity of sampleActivities) {
+        await client.query(
+            `INSERT INTO activities (id, project_id, author, action, target_name, detail, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+                activity.id,
+                activity.projectId,
+                activity.author,
+                activity.action,
+                activity.targetName,
+                activity.detail,
+                activity.createdAt,
+            ],
+        );
+    }
+
+    // saves everything at once
+    await client.query("COMMIT");
+
+    console.log(
+        `Database reset: ${sampleProjects.length} projects, ${sampleStages.length} stages, ` +
+            `${sampleTasks.length} tasks, ${sampleAssets.length} assets, ` +
+            `${sampleComments.length} comments, ${sampleActivities.length} activity entries.`,
+    );
+} catch (error) {
+    // undoes everything since BEGIN, leaving the database exactly as it was
+    await client.query("ROLLBACK");
+
+    console.error("Database reset failed. Nothing was changed.", error);
+    process.exitCode = 1;
+} finally {
+    // returns the connection, then closes the pool so the script can finish
+    client.release();
+    await pool.end();
+}

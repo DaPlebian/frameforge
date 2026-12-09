@@ -1,0 +1,133 @@
+/*
+    schema.sql
+
+    Purpose:
+    Creates FrameForge's database tables.
+
+    Responsibilities:
+    - Define one table for each kind of data, plus join tables for lists.
+    - Link the tables with foreign keys that tidy up automatically on delete.
+    - Reject values the app would never save, using CHECK constraints.
+
+    Note:
+    Running this file DELETES every FrameForge table and all of its data,
+    then creates empty tables. Use "npm run db:reset" to run it.
+*/
+
+-- removes the old tables (and their data), so the tables can be created from scratch
+DROP TABLE IF EXISTS
+    activities, comments, asset_tasks, asset_versions, assets,
+    task_dependencies, tasks, stages, projects
+CASCADE;
+
+-- PROJECTS: everything else belongs to a project
+CREATE TABLE projects (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        TEXT NOT NULL CHECK (name <> ''),
+    description TEXT NOT NULL DEFAULT '',
+    category    TEXT NOT NULL,
+    status      TEXT NOT NULL
+                CHECK (status IN ('Planning', 'Active', 'On Hold', 'Completed', 'Archived')),
+    start_date  DATE NOT NULL,
+    deadline    DATE NOT NULL
+);
+
+-- STAGES: a project's pipeline steps, in order
+-- ("order" is a reserved word in SQL, so the column is called "position")
+CREATE TABLE stages (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    name        TEXT NOT NULL CHECK (name <> ''),
+    description TEXT NOT NULL DEFAULT '',
+    position    INTEGER NOT NULL CHECK (position >= 0)
+);
+
+-- TASKS: deleting a stage keeps its tasks, but removes them from the stage
+CREATE TABLE tasks (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    stage_id    UUID REFERENCES stages (id) ON DELETE SET NULL,
+    title       TEXT NOT NULL CHECK (title <> ''),
+    description TEXT NOT NULL DEFAULT '',
+    priority    TEXT NOT NULL CHECK (priority IN ('Low', 'Medium', 'High')),
+    status      TEXT NOT NULL CHECK (
+                    status IN ('Not Started', 'In Progress', 'Under Review',
+                               'Revision Required', 'Completed')
+                ),
+    start_date  DATE NOT NULL,
+    due_date    DATE NOT NULL
+);
+
+-- TASK DEPENDENCIES: one row for each "this task waits on that task" link (Task.dependsOn)
+CREATE TABLE task_dependencies (
+    task_id       UUID NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    depends_on_id UUID NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, depends_on_id),
+    CHECK (task_id <> depends_on_id)
+);
+
+-- ASSETS: approved_version is empty until a version has been approved
+CREATE TABLE assets (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id       UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    stage_id         UUID REFERENCES stages (id) ON DELETE SET NULL,
+    name             TEXT NOT NULL CHECK (name <> ''),
+    description      TEXT NOT NULL DEFAULT '',
+    category         TEXT NOT NULL CHECK (
+                         category IN ('3D Model', 'Texture', 'Animation', 'Audio', 'Concept Art',
+                                      'Storyboard', 'Script', 'Reference', 'Documentation')
+                     ),
+    creator          TEXT NOT NULL,
+    status           TEXT NOT NULL CHECK (
+                         status IN ('Placeholder', 'In Production', 'Awaiting Review',
+                                    'Approved', 'Archived')
+                     ),
+    approved_version INTEGER CHECK (approved_version >= 1),
+    updated_at       DATE NOT NULL
+);
+
+-- ASSET VERSIONS: one row per version (Asset.versions); an asset can't have two version 2s
+CREATE TABLE asset_versions (
+    asset_id      UUID NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+    number        INTEGER NOT NULL CHECK (number >= 1),
+    file_location TEXT NOT NULL,
+    note          TEXT NOT NULL DEFAULT '',
+    created_at    DATE NOT NULL,
+    PRIMARY KEY (asset_id, number)
+);
+
+-- ASSET TASKS: one row for each "this asset is used in that task" link (Asset.taskIds)
+CREATE TABLE asset_tasks (
+    asset_id UUID NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+    task_id  UUID NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+    PRIMARY KEY (asset_id, task_id)
+);
+
+-- COMMENTS: each comment is on exactly one task OR one asset
+CREATE TABLE comments (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    task_id    UUID REFERENCES tasks (id) ON DELETE CASCADE,
+    asset_id   UUID REFERENCES assets (id) ON DELETE CASCADE,
+    author     TEXT NOT NULL,
+    text       TEXT NOT NULL CHECK (text <> ''),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK ((task_id IS NULL) <> (asset_id IS NULL))
+);
+
+-- ACTIVITIES: the activity history; entries outlive their task, stage, or asset
+CREATE TABLE activities (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    author      TEXT NOT NULL,
+    action      TEXT NOT NULL,
+    target_name TEXT NOT NULL,
+    detail      TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- INDEXES: let the database find a project's rows without reading every row
+CREATE INDEX ON stages (project_id);
+CREATE INDEX ON tasks (project_id);
+CREATE INDEX ON assets (project_id);
+CREATE INDEX ON activities (project_id, created_at DESC);

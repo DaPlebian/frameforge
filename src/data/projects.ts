@@ -21,7 +21,7 @@
 */
 
 // imports the helper that creates a project's stages from a template
-import { createStagesFromTemplate } from "./templates";
+import { createStagesFromTemplate } from "./templates.ts";
 
 // lists every possible project status, in the order a project usually moves through them
 export const PROJECT_STATUSES = ["Planning", "Active", "On Hold", "Completed", "Archived"] as const;
