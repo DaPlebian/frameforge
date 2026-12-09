@@ -8,7 +8,7 @@
     - Display a tab for each project status, with the number of projects in it.
     - Display the projects in the selected tab, nearest deadline first.
     - Keep archived projects out of the "All" tab.
-    - Allow projects to be created, edited, and deleted.
+    - Allow projects to be created, and edited or deleted by members whose role allows it.
 */
 
 // imports React's useState hook for storing the selected tab
@@ -18,10 +18,14 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 // imports the Project and Task types and the list of project statuses
-import { PROJECT_STATUSES, type Project, type Task } from "../data/projects";
+import { PROJECT_STATUSES, type Project, type ProjectMember, type Task } from "../data/projects";
 
 // imports the project card
 import ProjectCard from "../components/ProjectCard";
+
+// imports the hook that reads the signed-in user, and the helper that finds their role
+import { useCurrentUser } from "../data/user";
+import { findProjectRole } from "../utils/roles";
 
 // lists every tab: "All" followed by each project status
 const PROJECT_TABS = ["All", ...PROJECT_STATUSES] as const;
@@ -39,6 +43,7 @@ function matchesTab(project: Project, tab: ProjectTab) {
 // defines the information this component receives from App.tsx
 interface ProjectsProps {
     projects: Project[];
+    members: ProjectMember[];
     tasks: Task[];
     onNewProject: () => void;
     onEditProject: (project: Project) => void;
@@ -48,11 +53,15 @@ interface ProjectsProps {
 // defines the Projects component
 function Projects({
     projects,
+    members,
     tasks,
     onNewProject,
     onEditProject,
     onDeleteProject,
 }: ProjectsProps) {
+    // reads the signed-in user, to find their role on each project
+    const currentUser = useCurrentUser();
+
     // stores the currently selected tab
     const [selectedTab, setSelectedTab] = useState<ProjectTab>("All");
 
@@ -121,6 +130,7 @@ function Projects({
                             key={project.id}
                             project={project}
                             tasks={tasks.filter((task) => task.projectId === project.id)}
+                            role={findProjectRole(members, project.id, currentUser?.id) ?? "viewer"}
                             onEdit={() => onEditProject(project)}
                             onDelete={() => onDeleteProject(project)}
                         />

@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 
 // imports the Activity, Project, and Task types
-import type { Activity, Project, Task } from "../data/projects";
+import type { Activity, Project, ProjectMember, Task } from "../data/projects";
 
 // imports the activity history list
 import ActivityFeed from "../components/ActivityFeed";
@@ -48,13 +48,18 @@ import { PriorityBadge } from "../components/Badges";
 // imports the project card
 import ProjectCard from "../components/ProjectCard";
 
+// imports the hook that reads the signed-in user, and the helper that finds their role
+import { useCurrentUser } from "../data/user";
+import { findProjectRole } from "../utils/roles";
+
 // imports the helper that finds a person's first name
-import { getFirstName } from "../utils/users"; 
+import { getFirstName } from "../utils/users";
 
 // defines the information this component receives from App.tsx
 interface DashboardProps {
     userName: string;
     projects: Project[];
+    members: ProjectMember[];
     tasks: Task[];
     activities: Activity[];
     onNewProject: () => void;
@@ -66,12 +71,16 @@ interface DashboardProps {
 function Dashboard({
     userName,
     projects,
+    members,
     tasks,
     activities,
     onNewProject,
     onEditProject,
     onDeleteProject,
 }: DashboardProps) {
+    // reads the signed-in user, to find their role on each project
+    const currentUser = useCurrentUser();
+
     // calculates the number of active projects
     const activeProjects = projects.filter((project) => project.status === "Active").length;
 
@@ -229,6 +238,7 @@ function Dashboard({
                             key={project.id}
                             project={project}
                             tasks={tasks.filter((task) => task.projectId === project.id)}
+                            role={findProjectRole(members, project.id, currentUser?.id) ?? "viewer"}
                             onEdit={() => onEditProject(project)}
                             onDelete={() => onDeleteProject(project)}
                         />

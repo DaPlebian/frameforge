@@ -30,6 +30,9 @@ import { commentRoutes } from "./routes/comments.ts";
 // imports the routes for signing up, signing in, and signing out
 import { authRoutes } from "./routes/auth.ts";
 
+// imports the routes that manage project members
+import { memberRoutes } from "./routes/members.ts";
+
 // imports the function that turns away anyone who isn't signed in
 import { requireSignIn } from "./sessions.ts";
 
@@ -63,7 +66,8 @@ app.get("/api/health", async (_request, response) => {
 // sends all of FrameForge's data, which the app loads when it starts
 app.get("/api/data", requireSignIn, async (_request, response) => {
     try {
-        response.json(await loadAllData());
+        // only the projects the signed-in user belongs to, and everything in them
+        response.json(await loadAllData(response.locals.user.id));
     } catch (error) {
         console.error("Loading data failed:", error);
 
@@ -79,6 +83,7 @@ app.use("/api/stages", requireSignIn, stageRoutes);
 app.use("/api/tasks", requireSignIn, taskRoutes);
 app.use("/api/assets", requireSignIn, assetRoutes);
 app.use("/api/comments", requireSignIn, commentRoutes);
+app.use("/api/members", requireSignIn, memberRoutes);
 
 // the account routes stay open, since people have to reach them to sign in
 app.use("/api/auth", authRoutes);

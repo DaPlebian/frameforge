@@ -10,6 +10,7 @@
     - Add a new version, and approve a version.
     - Delete an asset (the database removes its versions, links, and comments).
     - Record every change in the activity history.
+    - Check the user's role on the project before every change.
 */
 
 // imports the tool for grouping related routes
@@ -21,6 +22,9 @@ import type { PoolClient } from "pg";
 
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
+
+// imports the functions that check the user's role before a change
+import { requireItemRole, requireProjectRole } from "../permissions.ts";
 
 // imports the data type shared with the front end
 import type { AssetVersion } from "../../../src/data/projects.ts";
@@ -62,6 +66,8 @@ assetRoutes.post("/", async (request, response) => {
     const asset = readAsset(request.body);
 
     const activity = await withTransaction(async (client) => {
+        await requireProjectRole(client, asset.projectId, response.locals.user, "contributor");
+
         await client.query(
             `INSERT INTO assets (id, project_id, stage_id, name, description, category, creator,
                                  status, approved_version, updated_at)
@@ -105,6 +111,8 @@ assetRoutes.put("/:id", async (request, response) => {
     const assetId = request.params.id;
 
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(client, "assets", assetId, response.locals.user, "contributor");
+
         const result = await client.query<ChangedAssetRow>(
             `UPDATE assets
              SET stage_id = $2, name = $3, description = $4, category = $5, creator = $6,
@@ -155,6 +163,8 @@ assetRoutes.post("/:id/versions", async (request, response) => {
     const assetId = request.params.id;
 
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(client, "assets", assetId, response.locals.user, "contributor");
+
         const result = await client.query<ChangedAssetRow>(
             `UPDATE assets SET status = 'Awaiting Review', updated_at = $2
              WHERE id = $1
@@ -190,6 +200,9 @@ assetRoutes.patch("/:id/approval", async (request, response) => {
     const { versionNumber, status, updatedAt } = readApproval(request.body);
 
     const activity = await withTransaction(async (client) => {
+        // approving a version is a decision for administrators and the owner
+        await requireItemRole(client, "assets", request.params.id, response.locals.user, "admin");
+
         // EXISTS only lets the update happen if the asset has a version with that number
         const result = await client.query<ChangedAssetRow>(
             `UPDATE assets SET approved_version = $2, status = $3, updated_at = $4
@@ -223,6 +236,14 @@ assetRoutes.patch("/:id/approval", async (request, response) => {
 // ON DELETE CASCADE removes its versions, task links, and comments
 assetRoutes.delete("/:id", async (request, response) => {
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(
+            client,
+            "assets",
+            request.params.id,
+            response.locals.user,
+            "contributor",
+        );
+
         const result = await client.query<ChangedAssetRow>(
             `DELETE FROM assets WHERE id = $1
              RETURNING project_id AS "projectId", name`,

@@ -9,6 +9,7 @@
     - Save every change: projects, stages, tasks, assets, versions, and comments.
     - Return the activity entries the server records for those changes.
     - Sign in, create accounts, sign out, and find out who is signed in.
+    - Add, change, and remove project members.
     - Turn a failed request into an error the app can show, using the server's own explanation.
 */
 
@@ -22,6 +23,8 @@ import type {
     CommentDetails,
     FrameForgeData,
     Project,
+    ProjectMember,
+    ProjectRole,
     Stage,
     Task,
     TaskStatus,
@@ -34,6 +37,12 @@ export type LoadStatus = "loading" | "ready" | "error" | "signedOut";
 // describes what the server sends back from the account routes
 interface UserReply {
     user: User | null;
+}
+
+// describes what the server sends back after a member is added or their role changes
+export interface SavedMember {
+    member: ProjectMember;
+    activity: Activity;
 }
 
 // describes what the server sends back after a new comment is saved
@@ -241,4 +250,19 @@ export async function signUp(name: string, email: string, password: string) {
 // signs the current user out, which ends their session on the server
 export function signOut() {
     return sendChange("POST", "/api/auth/signout");
+}
+
+// adds someone with a FrameForge account to a project
+export function addMember(projectId: string, email: string, role: ProjectRole) {
+    return sendChange<SavedMember>("POST", `/api/members/${projectId}`, { email, role });
+}
+
+// changes a member's role
+export function changeMemberRole(projectId: string, userId: string, role: ProjectRole) {
+    return sendChange<SavedMember>("PATCH", `/api/members/${projectId}/${userId}`, { role });
+}
+
+// removes a member from a project (or, with the user's own ID, leaves it)
+export function removeMember(projectId: string, userId: string) {
+    return sendChange<Activity>("DELETE", `/api/members/${projectId}/${userId}`);
 }

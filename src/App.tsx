@@ -31,6 +31,8 @@ import type {
     Comment,
     CommentDetails,
     Project,
+    ProjectMember,
+    ProjectRole,
     Stage,
     StageDetails,
     Task,
@@ -51,7 +53,9 @@ import { getProjectStages } from "./utils/stages";
 // imports the functions that load and save FrameForge's data on the server, and the loading states
 import {
     addAssetVersion,
+    addMember,
     approveAssetVersion,
+    changeMemberRole,
     createAsset,
     createComment,
     createProject,
@@ -64,6 +68,7 @@ import {
     deleteTask,
     fetchCurrentUser,
     fetchData,
+    removeMember,
     saveStagePositions,
     signOut,
     updateAsset,
@@ -105,6 +110,7 @@ import ProjectPipeline from "./pages/ProjectPipeline";
 import ProjectBoard from "./pages/ProjectBoard";
 import ProjectAssets from "./pages/ProjectAssets";
 import ProjectAnalytics from "./pages/ProjectAnalysis";
+import ProjectMembers from "./pages/ProjectMembers";
 import AssetPage from "./pages/AssetPage";
 
 // imports the task details page
@@ -150,6 +156,9 @@ function App() {
 
     // stores and manages the current list of projects (empty until the server's data arrives)
     const [projectList, setProjectList] = useState<Project[]>([]);
+
+    // stores the members of the user's projects
+    const [memberList, setMemberList] = useState<ProjectMember[]>([]);
 
     // stores and manages the current list of production stages
     const [stageList, setStageList] = useState<Stage[]>([]);
@@ -233,6 +242,7 @@ function App() {
 
                 setCurrentUser(user);
                 setProjectList(data.projects);
+                setMemberList(data.members);
                 setStageList(data.stages);
                 setTaskList(data.tasks);
                 setAssetList(data.assets);
@@ -285,6 +295,7 @@ function App() {
     function showSignIn() {
         setCurrentUser(null);
         setProjectList([]);
+        setMemberList([]);
         setStageList([]);
         setTaskList([]);
         setAssetList([]);
@@ -403,6 +414,19 @@ function App() {
             setProjectList((currentProjects) => [...currentProjects, newProject]);
             setStageList((currentStages) => [...currentStages, ...newStages]);
 
+            // the server made the user the new project's owner
+            if (currentUser) {
+                setMemberList((currentMembers) => [
+                    ...currentMembers,
+                    {
+                        ...currentUser,
+                        projectId: newProject.id,
+                        userId: currentUser.id,
+                        role: "owner",
+                    },
+                ]);
+            }
+
             addActivity(activity);
         }
 
@@ -465,38 +489,34 @@ function App() {
             navigate("/projects", { replace: true });
         }
 
-        // removes the selected project from the project list
-        setProjectList((currentProjects) =>
-            currentProjects.filter((project) => project.id !== deletingProject.id),
-        );
-
-        // removes all stages associated with the deleted project
-        setStageList((currentStages) =>
-            currentStages.filter((stage) => stage.projectId !== deletingProject.id),
-        );
-
-        // removes all tasks associated with the deleted project
-        setTaskList((currentTasks) =>
-            currentTasks.filter((task) => task.projectId !== deletingProject.id),
-        );
-
-        // removes all assets associated with the deleted project
-        setAssetList((currentAssets) =>
-            currentAssets.filter((asset) => asset.projectId !== deletingProject.id),
-        );
-
-        // removes all comments on the deleted project's tasks and assets
-        setCommentList((currentComments) =>
-            currentComments.filter((comment) => comment.projectId !== deletingProject.id),
-        );
-
-        // removes the deleted project's activity history
-        setActivityList((currentActivities) =>
-            currentActivities.filter((activity) => activity.projectId !== deletingProject.id),
-        );
+        removeProjectFromState(deletingProject.id);
 
         // closes the confirmation dialog
         setDeletingProject(null);
+    }
+
+    // removes a project and everything in it from the app's lists
+    // (used when the project is deleted, and when the user leaves it)
+    function removeProjectFromState(projectId: string) {
+        setProjectList((currentProjects) =>
+            currentProjects.filter((project) => project.id !== projectId),
+        );
+        setMemberList((currentMembers) =>
+            currentMembers.filter((member) => member.projectId !== projectId),
+        );
+        setStageList((currentStages) =>
+            currentStages.filter((stage) => stage.projectId !== projectId),
+        );
+        setTaskList((currentTasks) => currentTasks.filter((task) => task.projectId !== projectId));
+        setAssetList((currentAssets) =>
+            currentAssets.filter((asset) => asset.projectId !== projectId),
+        );
+        setCommentList((currentComments) =>
+            currentComments.filter((comment) => comment.projectId !== projectId),
+        );
+        setActivityList((currentActivities) =>
+            currentActivities.filter((activity) => activity.projectId !== projectId),
+        );
     }
 
     // deletes the selected task from the task list
@@ -824,6 +844,53 @@ function App() {
         addActivity(activity);
     }
 
+    // adds someone to a project; returns whether it worked, so the form knows whether to clear
+    async function handleAddMember(
+        projectId: string,
+        email: string,
+        role: ProjectRole,
+    ): Promise<boolean> {
+        const saved = await saveToServer(() => addMember(projectId, email, role));
+        if (saved === null) return false;
+
+        setMemberList((currentMembers) => [...currentMembers, saved.member]);
+        addActivity(saved.activity);
+        return true;
+    }
+
+    // changes a member's role
+    async function handleChangeMemberRole(projectId: string, userId: string, role: ProjectRole) {
+        const saved = await saveToServer(() => changeMemberRole(projectId, userId, role));
+        if (saved === null) return;
+
+        setMemberList((currentMembers) =>
+            currentMembers.map((member) =>
+                member.projectId === projectId && member.userId === userId ? saved.member : member,
+            ),
+        );
+        addActivity(saved.activity);
+    }
+
+    // removes a member from a project; with the user's own ID, the user leaves the project
+    async function handleRemoveMember(projectId: string, userId: string) {
+        const activity = await saveToServer(() => removeMember(projectId, userId));
+        if (activity === null) return;
+
+        // after leaving, the project is no longer the user's, so it disappears from their lists
+        if (userId === currentUser?.id) {
+            navigate("/projects", { replace: true });
+            removeProjectFromState(projectId);
+            return;
+        }
+
+        setMemberList((currentMembers) =>
+            currentMembers.filter(
+                (member) => !(member.projectId === projectId && member.userId === userId),
+            ),
+        );
+        addActivity(activity);
+    }
+
     // shows only the sign-in page to anyone who isn't signed in
     if (loadStatus === "signedOut") {
         return <AuthPage onSignedIn={reloadData} />;
@@ -859,6 +926,7 @@ function App() {
                                     <Dashboard
                                         userName={currentUser?.name ?? ""}
                                         projects={projectList}
+                                        members={memberList}
                                         tasks={taskList}
                                         activities={activityList}
                                         onNewProject={handleNewProject}
@@ -874,6 +942,7 @@ function App() {
                                 element={
                                     <ProjectDetails
                                         projects={projectList}
+                                        members={memberList}
                                         stages={stageList}
                                         tasks={taskList}
                                         assets={assetList}
@@ -935,6 +1004,18 @@ function App() {
 
                                 {/* Analytics Tab (/projects/:projectId/analytics) */}
                                 <Route path="analytics" element={<ProjectAnalytics />} />
+
+                                {/* Members Tab (/projects/:projectId/members) */}
+                                <Route
+                                    path="members"
+                                    element={
+                                        <ProjectMembers
+                                            onAddMember={handleAddMember}
+                                            onChangeRole={handleChangeMemberRole}
+                                            onRemoveMember={handleRemoveMember}
+                                        />
+                                    }
+                                />
                             </Route>
 
                             {/* Task Details */}
@@ -961,6 +1042,7 @@ function App() {
                                 element={
                                     <Projects
                                         projects={projectList}
+                                        members={memberList}
                                         tasks={taskList}
                                         onNewProject={handleNewProject}
                                         onEditProject={handleEditProject}

@@ -230,6 +230,47 @@ export interface User {
     email: string;
 }
 
+// lists every project role, from least to most access
+export const PROJECT_ROLES = ["viewer", "contributor", "admin", "owner"] as const;
+
+// defines the possible project roles using the list above
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+// the roles a member can be given (a project's only owner is the person who created it)
+export const ASSIGNABLE_ROLES = PROJECT_ROLES.filter((role) => role !== "owner");
+
+// the name shown for each role
+export const ROLE_LABELS: Record<ProjectRole, string> = {
+    viewer: "Viewer",
+    contributor: "Contributor",
+    admin: "Administrator",
+    owner: "Owner",
+};
+
+// checks whether a role allows at least as much as another
+// (e.g. an admin can do everything a contributor can, so hasRole("admin", "contributor") is true)
+export function hasRole(role: ProjectRole, minimum: ProjectRole): boolean {
+    return PROJECT_ROLES.indexOf(role) >= PROJECT_ROLES.indexOf(minimum);
+}
+
+// returns a role's name with "a" or "an" in front (e.g. "a Viewer", "an Administrator")
+export function getRoleWithArticle(role: ProjectRole): string {
+    const label = ROLE_LABELS[role];
+    return /^[AEIOU]/.test(label) ? `an ${label}` : `a ${label}`;
+}
+
+// describes one person's place in a project
+export interface ProjectMember {
+    projectId: string;
+    userId: string;
+
+    // the member's name and email, from their account
+    name: string;
+    email: string;
+
+    role: ProjectRole;
+}
+
 // describes one entry in the activity history: something a person did, and when
 // e.g. "You moved Rig the main character to In Progress"
 export interface Activity {
@@ -258,6 +299,7 @@ export interface Activity {
 // describes all of FrameForge's data together (what the server sends when the app loads)
 export interface FrameForgeData {
     projects: Project[];
+    members: ProjectMember[];
     stages: Stage[];
     tasks: Task[];
     assets: Asset[];
@@ -564,6 +606,19 @@ export const sampleAssets: Asset[] = [
         approvedVersion: 2,
         updatedAt: "2026-11-29",
     },
+];
+
+// who belongs to each sample project (Alex owns them all; Riley only views the short film)
+export const sampleMemberships: Pick<ProjectMember, "projectId" | "userId" | "role">[] = [
+    { projectId: sampleProjectIds.shortFilm, userId: sampleUserIds.alex, role: "owner" },
+    { projectId: sampleProjectIds.shortFilm, userId: sampleUserIds.sam, role: "admin" },
+    { projectId: sampleProjectIds.shortFilm, userId: sampleUserIds.jordan, role: "contributor" },
+    { projectId: sampleProjectIds.shortFilm, userId: sampleUserIds.riley, role: "viewer" },
+    { projectId: sampleProjectIds.gamePrototype, userId: sampleUserIds.alex, role: "owner" },
+    { projectId: sampleProjectIds.gamePrototype, userId: sampleUserIds.jordan, role: "viewer" },
+    { projectId: sampleProjectIds.environments, userId: sampleUserIds.alex, role: "owner" },
+    { projectId: sampleProjectIds.environments, userId: sampleUserIds.sam, role: "contributor" },
+    { projectId: sampleProjectIds.portfolio, userId: sampleUserIds.alex, role: "owner" },
 ];
 
 // sample comments loaded when no saved comments exist

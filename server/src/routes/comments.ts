@@ -8,6 +8,7 @@
     - Add a comment to a task or an asset, signed by the signed-in user.
     - Delete a comment, but only one the signed-in user wrote.
     - Record new comments in the activity history.
+    - Only let members of the project comment on it.
 */
 
 // imports the tool for grouping related routes
@@ -18,6 +19,9 @@ import { pool, withTransaction } from "../db.ts";
 
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
+
+// imports the functions that check the user's role before a change
+import { requireProjectRole } from "../permissions.ts";
 
 // imports the data type shared with the front end
 import type { Comment } from "../../../src/data/projects.ts";
@@ -34,6 +38,9 @@ commentRoutes.post("/", async (request, response) => {
     const user = response.locals.user;
 
     const saved = await withTransaction(async (client) => {
+        // every member can comment, including viewers
+        await requireProjectRole(client, details.projectId, user, "viewer");
+
         // finds the name of the task or asset being commented on, in the comment's project
         const target = await client.query<{ name: string }>(
             details.targetType === "task"

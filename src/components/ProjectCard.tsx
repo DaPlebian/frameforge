@@ -7,8 +7,9 @@
     Properties:
     - project: The project being displayed.
     - tasks: The tasks that belong to this project.
-    - onEdit: Opens the project modal to edit this project.
-    - onDelete: Opens the delete confirmation dialog for this project.
+    - role: The signed-in user's role on this project.
+    - onEdit: Opens the project modal to edit this project (shown to administrators and the owner).
+    - onDelete: Opens the delete confirmation dialog for this project (shown to the owner).
 */
 
 // imports icons from the Lucide React library
@@ -18,7 +19,7 @@ import { CalendarDays, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router";
 
 // imports the Project and Task types
-import type { Project, Task } from "../data/projects";
+import { hasRole, ROLE_LABELS, type Project, type ProjectRole, type Task } from "../data/projects";
 
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
@@ -33,12 +34,13 @@ import { StatusBadge } from "./Badges";
 interface ProjectCardProps {
     project: Project;
     tasks: Task[];
+    role: ProjectRole;
     onEdit: () => void;
     onDelete: () => void;
 }
 
 // defines the ProjectCard component
-function ProjectCard({ project, tasks, onEdit, onDelete }: ProjectCardProps) {
+function ProjectCard({ project, tasks, role, onEdit, onDelete }: ProjectCardProps) {
     // calculates the percentage of this project's tasks that are completed
     const progress = getCompletionPercentage(tasks);
 
@@ -89,23 +91,30 @@ function ProjectCard({ project, tasks, onEdit, onDelete }: ProjectCardProps) {
 
                 {/* Project Actions */}
                 <div className="flex items-center gap-2">
-                    {/* Edit Project Button */}
-                    <button
-                        onClick={onEdit}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
-                    >
-                        <Pencil size={14} />
-                        Edit
-                    </button>
+                    {/* The User's Role on This Project */}
+                    <span className="px-2 text-xs text-slate-500">{ROLE_LABELS[role]}</span>
 
-                    {/* Delete Project Button */}
-                    <button
-                        onClick={onDelete}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
-                    >
-                        <Trash2 size={14} />
-                        Delete
-                    </button>
+                    {/* Edit Project Button (administrators and the owner) */}
+                    {hasRole(role, "admin") && (
+                        <button
+                            onClick={onEdit}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
+                        >
+                            <Pencil size={14} />
+                            Edit
+                        </button>
+                    )}
+
+                    {/* Delete Project Button (the owner only) */}
+                    {role === "owner" && (
+                        <button
+                            onClick={onDelete}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+                        >
+                            <Trash2 size={14} />
+                            Delete
+                        </button>
+                    )}
                 </div>
             </div>
         </div>

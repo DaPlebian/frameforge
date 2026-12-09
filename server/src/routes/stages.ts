@@ -10,6 +10,7 @@
     - Save new pipeline positions after stages are reordered.
     - Delete a stage (the database moves its tasks and assets to Unassigned).
     - Record adding, updating, and deleting stages in the activity history.
+    - Check the user's role on the project before every change.
 */
 
 // imports the tool for grouping related routes
@@ -20,6 +21,9 @@ import { withTransaction } from "../db.ts";
 
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
+
+// imports the functions that check the user's role before a change
+import { requireItemRole, requireProjectRole } from "../permissions.ts";
 
 // imports the functions that check the data the app sends
 import { readStage, readStagePositions } from "../validation.ts";
@@ -32,6 +36,8 @@ stageRoutes.post("/", async (request, response) => {
     const stage = readStage(request.body);
 
     const activity = await withTransaction(async (client) => {
+        await requireProjectRole(client, stage.projectId, response.locals.user, "admin");
+
         await client.query(
             `INSERT INTO stages (id, project_id, name, description, position)
              VALUES ($1, $2, $3, $4, $5)`,
@@ -56,6 +62,8 @@ stageRoutes.patch("/positions", async (request, response) => {
 
     await withTransaction(async (client) => {
         for (const stage of positions) {
+            await requireItemRole(client, "stages", stage.id, response.locals.user, "admin");
+
             await client.query("UPDATE stages SET position = $2 WHERE id = $1", [
                 stage.id,
                 stage.order,
@@ -71,6 +79,8 @@ stageRoutes.put("/:id", async (request, response) => {
     const stage = readStage(request.body);
 
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(client, "stages", request.params.id, response.locals.user, "admin");
+
         // RETURNING sends back the updated row's project, which the activity entry needs
         const result = await client.query<{ projectId: string }>(
             `UPDATE stages SET name = $2, description = $3 WHERE id = $1
@@ -103,6 +113,8 @@ stageRoutes.put("/:id", async (request, response) => {
 // ON DELETE SET NULL keeps the stage's tasks and assets
 stageRoutes.delete("/:id", async (request, response) => {
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(client, "stages", request.params.id, response.locals.user, "admin");
+
         // RETURNING sends back the deleted row's project and name, for the activity entry
         const result = await client.query<{ projectId: string; name: string }>(
             `DELETE FROM stages WHERE id = $1

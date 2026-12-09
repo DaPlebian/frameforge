@@ -2,9 +2,10 @@
     load-data.ts
 
     Purpose:
-    Reads all of FrameForge's data from the database.
+    Reads the signed-in user's data from the database.
 
     Responsibilities:
+    - Read only the projects the user belongs to, and what is in them.
     - Read every table, renaming the columns to match the front end's types.
     - Turn the join table rows back into lists (dependsOn, versions, taskIds).
     - Return the data in the same shape the front end works with.
@@ -21,6 +22,7 @@ import type {
     Comment,
     FrameForgeData,
     Project,
+    ProjectMember,
     Stage,
     Task,
 } from "../../src/data/projects.ts";
@@ -70,11 +72,15 @@ function groupByKey<Row>(rows: Row[], getKey: (row: Row) => string): Map<string,
     return groups;
 }
 
-// reads every table and returns all of FrameForge's data
-export async function loadAllData(): Promise<FrameForgeData> {
-    // runs all nine queries at the same time and waits until every one has finished
+// the IDs of the projects the user belongs to ($1 is the user's ID), used to filter every query
+const MY_PROJECTS = "SELECT project_id FROM project_members WHERE user_id = $1";
+
+// reads the projects the user belongs to, and everything in them
+export async function loadAllData(userId: string): Promise<FrameForgeData> {
+    // runs all ten queries at the same time and waits until every one has finished
     const [
         projectResult,
+        memberResult,
         stageResult,
         taskResult,
         dependencyResult,
@@ -88,39 +94,61 @@ export async function loadAllData(): Promise<FrameForgeData> {
             `SELECT id, name, description, category, status,
                     start_date AS "startDate", deadline
              FROM projects
+             WHERE id IN (${MY_PROJECTS})
              ORDER BY name`,
+            [userId],
+        ),
+        pool.query<ProjectMember>(
+            `SELECT m.project_id AS "projectId", m.user_id AS "userId", u.name, u.email, m.role
+             FROM project_members m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.project_id IN (${MY_PROJECTS})
+             ORDER BY u.name`,
+            [userId],
         ),
         pool.query<Stage>(
             `SELECT id, project_id AS "projectId", name, description, position AS "order"
              FROM stages
+             WHERE project_id IN (${MY_PROJECTS})
              ORDER BY project_id, position`,
+            [userId],
         ),
         pool.query<TaskRow>(
             `SELECT id, project_id AS "projectId", stage_id AS "stageId", title, description,
                     priority, status, start_date AS "startDate", due_date AS "dueDate"
              FROM tasks
+             WHERE project_id IN (${MY_PROJECTS})
              ORDER BY due_date, title`,
+            [userId],
         ),
         pool.query<DependencyRow>(
             `SELECT task_id AS "taskId", depends_on_id AS "dependsOnId"
-             FROM task_dependencies`,
+             FROM task_dependencies
+             WHERE task_id IN (SELECT id FROM tasks WHERE project_id IN (${MY_PROJECTS}))`,
+            [userId],
         ),
         pool.query<AssetRow>(
             `SELECT id, project_id AS "projectId", stage_id AS "stageId", name, description,
                     category, creator, status, approved_version AS "approvedVersion",
                     updated_at AS "updatedAt"
              FROM assets
+             WHERE project_id IN (${MY_PROJECTS})
              ORDER BY name`,
+            [userId],
         ),
         pool.query<VersionRow>(
             `SELECT asset_id AS "assetId", number, file_location AS "fileLocation", note,
                     created_at AS "createdAt"
              FROM asset_versions
+             WHERE asset_id IN (SELECT id FROM assets WHERE project_id IN (${MY_PROJECTS}))
              ORDER BY number`,
+            [userId],
         ),
         pool.query<AssetTaskRow>(
             `SELECT asset_id AS "assetId", task_id AS "taskId"
-             FROM asset_tasks`,
+             FROM asset_tasks
+             WHERE asset_id IN (SELECT id FROM assets WHERE project_id IN (${MY_PROJECTS}))`,
+            [userId],
         ),
         pool.query<Comment>(
             `SELECT id, project_id AS "projectId",
@@ -128,15 +156,18 @@ export async function loadAllData(): Promise<FrameForgeData> {
                     COALESCE(task_id, asset_id) AS "targetId",
                     author_id AS "authorId", author, text, created_at AS "createdAt"
              FROM comments
+             WHERE project_id IN (${MY_PROJECTS})
              ORDER BY created_at`,
+            [userId],
         ),
         pool.query<Activity>(
             `SELECT id, project_id AS "projectId", author, action,
                     target_name AS "targetName", detail, created_at AS "createdAt"
              FROM activities
+             WHERE project_id IN (${MY_PROJECTS})
              ORDER BY created_at DESC
-             LIMIT $1`,
-            [MAX_ACTIVITIES],
+             LIMIT $2`,
+            [userId, MAX_ACTIVITIES],
         ),
     ]);
 
@@ -165,6 +196,7 @@ export async function loadAllData(): Promise<FrameForgeData> {
 
     return {
         projects: projectResult.rows,
+        members: memberResult.rows,
         stages: stageResult.rows,
         tasks,
         assets,

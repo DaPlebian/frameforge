@@ -6,8 +6,10 @@
 
     Responsibilities:
     - Find the project whose ID is in the address and display its heading.
-    - Display the Overview, Pipeline, Board, Assets, and Analytics tabs.
-    - Share the project, its stages, tasks, assets, comments, and activity with the open tab.
+    - Display the Overview, Pipeline, Board, Assets, Analytics, and Members tabs.
+    - Show the signed-in user's role on the project.
+    - Share the project, its members, stages, tasks, assets, comments, and activity,
+      and the user's role, with the open tab.
     - Provide navigation back to the projects page.
 
     How It Works:
@@ -24,6 +26,7 @@ import {
     FolderOpen,
     LayoutDashboard,
     SquareKanban,
+    Users,
     Workflow,
     type LucideIcon,
 } from "lucide-react";
@@ -38,12 +41,32 @@ import { StatusBadge } from "../components/Badges";
 import { getProjectStages } from "../utils/stages";
 
 // imports the data types
-import type { Activity, Asset, Comment, Project, Stage, Task } from "../data/projects";
+import {
+    ROLE_LABELS,
+    type Activity,
+    type Asset,
+    type Comment,
+    type Project,
+    type ProjectMember,
+    type ProjectRole,
+    type Stage,
+    type Task,
+} from "../data/projects";
+
+// imports the hook that reads the signed-in user, and the helper that finds their role
+import { useCurrentUser } from "../data/user";
+import { findProjectRole } from "../utils/roles";
 
 // describes the information this page shares with its tabs through the <Outlet />
 // exported so the tab pages can use it with 'useOutletContext'
 export interface ProjectOutletContext {
     project: Project;
+
+    // only this project's members
+    members: ProjectMember[];
+
+    // the signed-in user's role on this project
+    role: ProjectRole;
 
     // only this project's stages, in pipeline order
     stages: Stage[];
@@ -64,6 +87,7 @@ export interface ProjectOutletContext {
 // defines the information this component receives from App.tsx
 interface ProjectDetailsProps {
     projects: Project[];
+    members: ProjectMember[];
     stages: Stage[];
     tasks: Task[];
     assets: Asset[];
@@ -102,6 +126,7 @@ function ProjectTab({ to, label, icon: Icon, end }: ProjectTabProps) {
 // defines the ProjectDetails component
 function ProjectDetails({
     projects,
+    members: allMembers,
     stages: allStages,
     tasks: allTasks,
     assets: allAssets,
@@ -111,12 +136,19 @@ function ProjectDetails({
     // reads the project's ID from the address (e.g. /projects/3f2b8c1e-...)
     const { projectId } = useParams();
 
+    // reads the signed-in user, to find their role on this project
+    const currentUser = useCurrentUser();
+
     // finds the project and the tasks and assets that belong to it
     const project = projects.find((item) => item.id === projectId);
     const tasks = allTasks.filter((task) => task.projectId === projectId);
     const assets = allAssets.filter((asset) => asset.projectId === projectId);
     const comments = allComments.filter((comment) => comment.projectId === projectId);
     const activities = allActivities.filter((activity) => activity.projectId === projectId);
+    const members = allMembers.filter((member) => member.projectId === projectId);
+
+    // the user's role here ("viewer" is only a fallback: the server only sends projects they belong to)
+    const role = findProjectRole(allMembers, projectId, currentUser?.id) ?? "viewer";
 
     // displays a message when no project has this ID
     if (!project) {
@@ -155,9 +187,20 @@ function ProjectDetails({
                         <p className="mt-2 text-sm text-slate-400">{project.description}</p>
                     </div>
 
-                    {/* Project Status */}
-                    <StatusBadge status={project.status} />
+                    {/* Project Status and the User's Role */}
+                    <div className="flex flex-col items-end gap-2">
+                        <StatusBadge status={project.status} />
+                        <p className="text-xs text-slate-500">Your role: {ROLE_LABELS[role]}</p>
+                    </div>
                 </div>
+
+                {/* Viewer Notice: explains why changes are turned away */}
+                {role === "viewer" && (
+                    <p className="mt-5 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-300">
+                        You're a Viewer on this project, so you can look around and comment, but not
+                        make changes.
+                    </p>
+                )}
 
                 {/* Project Tabs */}
                 <nav className="mt-8 flex gap-6 border-b border-white/10">
@@ -191,6 +234,12 @@ function ProjectDetails({
                         label="Analytics"
                         icon={ChartColumn}
                     />
+
+                    <ProjectTab
+                        to={`/projects/${project.id}/members`}
+                        label="Members"
+                        icon={Users}
+                    />
                 </nav>
             </section>
 
@@ -199,6 +248,8 @@ function ProjectDetails({
                 context={
                     {
                         project,
+                        members,
+                        role,
                         stages,
                         tasks,
                         assets,

@@ -17,6 +17,7 @@
 
 // imports the lists of allowed values and the data types shared with the front end
 import {
+    ASSIGNABLE_ROLES,
     ASSET_CATEGORIES,
     ASSET_STATUSES,
     PROJECT_STATUSES,
@@ -27,6 +28,7 @@ import {
     type AssetVersion,
     type CommentDetails,
     type Project,
+    type ProjectRole,
     type Stage,
     type Task,
     type TaskStatus,
@@ -391,4 +393,26 @@ export function readSignIn(body: unknown): SignInDetails {
         email: checkEmail(details.email),
         password: checkText(details.password, "Password"),
     };
+}
+
+// describes what an administrator sends to add someone to a project
+export interface NewMemberDetails {
+    email: string;
+    role: ProjectRole;
+}
+
+// checks the details for adding a member: their account's email, and their role
+export function readNewMember(body: unknown): NewMemberDetails {
+    const details = checkObject(body, "The member details");
+
+    return {
+        email: checkEmail(details.email),
+        role: checkChoice(details.role, "Role", ASSIGNABLE_ROLES),
+    };
+}
+
+// checks a member's new role
+export function readMemberRole(body: unknown): ProjectRole {
+    const details = checkObject(body, "The role change");
+    return checkChoice(details.role, "Role", ASSIGNABLE_ROLES);
 }

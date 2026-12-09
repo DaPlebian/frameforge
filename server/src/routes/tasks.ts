@@ -10,6 +10,7 @@
     - Change a task's status.
     - Delete a task (the database removes its links and comments).
     - Record every change in the activity history.
+    - Check the user's role on the project before every change.
 */
 
 // imports the tool for grouping related routes
@@ -21,6 +22,9 @@ import type { PoolClient } from "pg";
 
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
+
+// imports the functions that check the user's role before a change
+import { requireItemRole, requireProjectRole } from "../permissions.ts";
 
 // imports the data type shared with the front end
 import type { TaskStatus } from "../../../src/data/projects.ts";
@@ -46,6 +50,8 @@ taskRoutes.post("/", async (request, response) => {
     const task = readTask(request.body);
 
     const activity = await withTransaction(async (client) => {
+        await requireProjectRole(client, task.projectId, response.locals.user, "contributor");
+
         await client.query(
             `INSERT INTO tasks (id, project_id, stage_id, title, description, priority, status,
                                 start_date, due_date)
@@ -84,6 +90,8 @@ taskRoutes.put("/:id", async (request, response) => {
 
     // becomes null if no task has this ID
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(client, "tasks", taskId, response.locals.user, "contributor");
+
         // reads the task as it was, to tell a status change apart from any other edit
         const before = await client.query<{ projectId: string; status: TaskStatus }>(
             `SELECT project_id AS "projectId", status FROM tasks WHERE id = $1`,
@@ -148,6 +156,14 @@ taskRoutes.patch("/:id", async (request, response) => {
     const status = readTaskStatus(request.body);
 
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(
+            client,
+            "tasks",
+            request.params.id,
+            response.locals.user,
+            "contributor",
+        );
+
         const result = await client.query<{ projectId: string; title: string }>(
             `UPDATE tasks SET status = $2 WHERE id = $1
              RETURNING project_id AS "projectId", title`,
@@ -179,6 +195,14 @@ taskRoutes.patch("/:id", async (request, response) => {
 // ON DELETE CASCADE removes its dependencies, asset links, and comments
 taskRoutes.delete("/:id", async (request, response) => {
     const activity = await withTransaction(async (client) => {
+        await requireItemRole(
+            client,
+            "tasks",
+            request.params.id,
+            response.locals.user,
+            "contributor",
+        );
+
         const result = await client.query<{ projectId: string; title: string }>(
             `DELETE FROM tasks WHERE id = $1
              RETURNING project_id AS "projectId", title`,

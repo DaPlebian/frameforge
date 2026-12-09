@@ -5,20 +5,23 @@
     The API routes that save projects.
 
     Responsibilities:
-    - Create a project together with its template stages.
-    - Update a project's details.
-    - Delete a project (the database deletes everything in it).
+    - Create a project together with its template stages, with its creator as the owner.
+    - Update a project's details (administrators and the owner only).
+    - Delete a project, which the database deletes everything in (the owner only).
     - Record creating and updating a project in the activity history.
 */
 
 // imports the tool for grouping related routes
 import { Router } from "express";
 
-// imports the database connection pool and the transaction helper
-import { pool, withTransaction } from "../db.ts";
+// imports the transaction helper
+import { withTransaction } from "../db.ts";
 
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
+
+// imports the functions that check the user's role before a change
+import { requireProjectRole } from "../permissions.ts";
 
 // imports the functions that check the data the app sends
 import { readNewProject, readProject } from "../validation.ts";
@@ -43,6 +46,12 @@ projectRoutes.post("/", async (request, response) => {
                 project.startDate,
                 project.deadline,
             ],
+        );
+
+        // the person who creates a project is its owner
+        await client.query(
+            "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",
+            [project.id, response.locals.user.id],
         );
 
         for (const stage of stages) {
@@ -73,6 +82,8 @@ projectRoutes.put("/:id", async (request, response) => {
 
     // becomes null if no project has this ID
     const activity = await withTransaction(async (client) => {
+        await requireProjectRole(client, projectId, response.locals.user, "admin");
+
         const result = await client.query(
             `UPDATE projects
              SET name = $2, description = $3, category = $4, status = $5,
@@ -112,7 +123,10 @@ projectRoutes.put("/:id", async (request, response) => {
 // DELETE /api/projects/:id: deletes a project; ON DELETE CASCADE removes everything in it,
 // including its activity history, so there is no entry to record
 projectRoutes.delete("/:id", async (request, response) => {
-    const result = await pool.query("DELETE FROM projects WHERE id = $1", [request.params.id]);
+    const result = await withTransaction(async (client) => {
+        await requireProjectRole(client, request.params.id, response.locals.user, "owner");
+        return client.query("DELETE FROM projects WHERE id = $1", [request.params.id]);
+    });
 
     if (result.rowCount === 0) {
         response.status(404).json({ error: "Project not found." });

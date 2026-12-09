@@ -8,6 +8,7 @@
     - Answer requests for API addresses that don't exist with 404.
     - Answer problems with the data sent with 400 (or 409 for duplicates),
       saying what was wrong.
+    - Answer an HttpError with the status code and message it carries.
     - Answer anything unexpected with 500, and log it for the developer.
 */
 
@@ -16,6 +17,17 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 
 // imports the error the validation checks throw
 import { ValidationError } from "./validation.ts";
+
+// an error that becomes a reply with its own status code and message
+// (e.g. throw new HttpError(403, "...") from anywhere in a route)
+export class HttpError extends Error {
+    status: number;
+
+    constructor(status: number, message: string) {
+        super(message);
+        this.status = status;
+    }
+}
 
 // describes the reply sent for one kind of database error
 interface ErrorReply {
@@ -45,6 +57,12 @@ export const handleError: ErrorRequestHandler = (error, _request, response, _nex
     // the data failed one of the checks in validation.ts
     if (error instanceof ValidationError) {
         response.status(400).json({ error: error.message });
+        return;
+    }
+
+    // a route decided on the reply itself (e.g. 403 for a change the user's role doesn't allow)
+    if (error instanceof HttpError) {
+        response.status(error.status).json({ error: error.message });
         return;
     }
 

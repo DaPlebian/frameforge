@@ -2,13 +2,14 @@
     ConfirmDialog.tsx
 
     Purpose:
-    Displays a confirmation dialog before something is permanently deleted.
+    Displays a confirmation dialog before something is deleted or removed.
 
     Properties:
     - title: Heading of the dialog (e.g. "Delete Task?").
     - itemName: Name of the item being deleted, shown in bold.
     - details: Optional extra sentence explaining what else will happen.
     - confirmLabel: Text on the confirm button (e.g. "Delete Task").
+    - action: Optional verb for the question, "delete" unless given (e.g. "remove").
     - onConfirm: Runs when the user confirms the deletion.
     - onCancel: Runs when the user cancels.
 */
@@ -19,6 +20,7 @@ interface ConfirmDialogProps {
     itemName: string;
     details?: string;
     confirmLabel: string;
+    action?: string;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -29,6 +31,7 @@ function ConfirmDialog({
     itemName,
     details,
     confirmLabel,
+    action = "delete",
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
@@ -42,9 +45,10 @@ function ConfirmDialog({
 
                 {/* Confirmation Message */}
                 <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                    Are you sure you want to delete{" "}
+                    Are you sure you want to {action}{" "}
                     <span className="font-semibold text-white">{itemName}</span>?
-                    {details && ` ${details}`} This action cannot be undone.
+                    {details && ` ${details}`}
+                    {action === "delete" && " This action cannot be undone."}
                 </p>
 
                 {/* Dialog Actions */}

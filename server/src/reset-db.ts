@@ -27,6 +27,7 @@ import {
     sampleActivities,
     sampleAssets,
     sampleComments,
+    sampleMemberships,
     sampleProjects,
     sampleStages,
     sampleTasks,
@@ -169,6 +170,14 @@ try {
         );
     }
 
+    // inserts who belongs to each project, and their roles
+    for (const membership of sampleMemberships) {
+        await client.query(
+            "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, $3)",
+            [membership.projectId, membership.userId, membership.role],
+        );
+    }
+
     // inserts the activity history, linking each entry to the sample account with its author's name
     for (const activity of sampleActivities) {
         const author = sampleUsers.find((user) => user.name === activity.author);
@@ -195,7 +204,8 @@ try {
 
     console.log(
         `Database reset: ${sampleUsers.length} accounts, ` +
-            `${sampleProjects.length} projects, ${sampleStages.length} stages, ` +
+            `${sampleProjects.length} projects, ${sampleMemberships.length} memberships, ` +
+            `${sampleStages.length} stages, ` +
             `${sampleTasks.length} tasks, ${sampleAssets.length} assets, ` +
             `${sampleComments.length} comments, ${sampleActivities.length} activity entries.`,
     );

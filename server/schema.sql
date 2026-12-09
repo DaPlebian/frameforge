@@ -17,7 +17,7 @@
 -- removes the old tables (and their data), so the tables can be created from scratch
 DROP TABLE IF EXISTS
     activities, comments, asset_tasks, asset_versions, assets,
-    task_dependencies, tasks, stages, projects, sessions, users
+    task_dependencies, tasks, stages, project_members, projects, sessions, users
 CASCADE;
 
 -- USERS: one row per account; the password is only ever stored as a hash
@@ -148,9 +148,22 @@ CREATE TABLE activities (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- PROJECT MEMBERS: who belongs to each project, and what their role lets them do
+CREATE TABLE project_members (
+    project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    role       TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'contributor', 'viewer')),
+    joined_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (project_id, user_id)
+);
+
 -- INDEXES: let the database find a project's rows without reading every row
 CREATE INDEX ON stages (project_id);
 CREATE INDEX ON tasks (project_id);
 CREATE INDEX ON assets (project_id);
 CREATE INDEX ON activities (project_id, created_at DESC);
 CREATE INDEX ON sessions (user_id);
+CREATE INDEX ON project_members (user_id);
+
+-- allows only one owner per project: a unique index over just the rows WHERE role = 'owner'
+CREATE UNIQUE INDEX ON project_members (project_id) WHERE role = 'owner';
