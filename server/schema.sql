@@ -60,11 +60,13 @@ CREATE TABLE stages (
     position    INTEGER NOT NULL CHECK (position >= 0)
 );
 
--- TASKS: deleting a stage keeps its tasks, but removes them from the stage
+-- TASKS: deleting a stage keeps its tasks, but removes them from the stage,
+-- and deleting an account keeps its tasks, but leaves them unassigned
 CREATE TABLE tasks (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     stage_id    UUID REFERENCES stages (id) ON DELETE SET NULL,
+    assignee_id UUID REFERENCES users (id) ON DELETE SET NULL,
     title       TEXT NOT NULL CHECK (title <> ''),
     description TEXT NOT NULL DEFAULT '',
     priority    TEXT NOT NULL CHECK (priority IN ('Low', 'Medium', 'High')),

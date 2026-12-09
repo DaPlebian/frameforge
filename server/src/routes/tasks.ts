@@ -8,6 +8,7 @@
     - Create a task together with its dependencies.
     - Update a task, replacing its dependencies.
     - Change a task's status.
+    - Make sure a task is only assigned to a member of its project.
     - Delete a task (the database removes its links and comments).
     - Record every change in the activity history.
     - Check the user's role on the project before every change.
@@ -24,7 +25,10 @@ import type { PoolClient } from "pg";
 import { recordActivity } from "../activity.ts";
 
 // imports the functions that check the user's role before a change
-import { requireItemRole, requireProjectRole } from "../permissions.ts";
+import { getProjectRole, requireItemRole, requireProjectRole } from "../permissions.ts";
+
+// imports the error that sends a chosen status and message
+import { HttpError } from "../errors.ts";
 
 // imports the data type shared with the front end
 import type { TaskStatus } from "../../../src/data/projects.ts";
@@ -45,21 +49,34 @@ async function insertDependencies(client: PoolClient, taskId: string, dependsOn:
     }
 }
 
+// makes sure a task's assignee belongs to the task's project (null means nobody is assigned)
+async function checkAssignee(client: PoolClient, projectId: string, assigneeId: string | null) {
+    if (assigneeId === null) return;
+
+    const role = await getProjectRole(client, projectId, assigneeId);
+
+    if (role === null) {
+        throw new HttpError(400, "A task can only be assigned to a member of its project.");
+    }
+}
+
 // POST /api/tasks: creates a task and its dependencies, and sends back the activity entry
 taskRoutes.post("/", async (request, response) => {
     const task = readTask(request.body);
 
     const activity = await withTransaction(async (client) => {
         await requireProjectRole(client, task.projectId, response.locals.user, "contributor");
+        await checkAssignee(client, task.projectId, task.assigneeId);
 
         await client.query(
-            `INSERT INTO tasks (id, project_id, stage_id, title, description, priority, status,
-                                start_date, due_date)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            `INSERT INTO tasks (id, project_id, stage_id, assignee_id, title, description,
+                                priority, status, start_date, due_date)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
                 task.id,
                 task.projectId,
                 task.stageId,
+                task.assigneeId,
                 task.title,
                 task.description,
                 task.priority,
@@ -101,14 +118,17 @@ taskRoutes.put("/:id", async (request, response) => {
         const oldTask = before.rows[0];
         if (!oldTask) return null;
 
+        await checkAssignee(client, oldTask.projectId, task.assigneeId);
+
         await client.query(
             `UPDATE tasks
-             SET stage_id = $2, title = $3, description = $4, priority = $5, status = $6,
-                 start_date = $7, due_date = $8
+             SET stage_id = $2, assignee_id = $3, title = $4, description = $5, priority = $6,
+                 status = $7, start_date = $8, due_date = $9
              WHERE id = $1`,
             [
                 taskId,
                 task.stageId,
+                task.assigneeId,
                 task.title,
                 task.description,
                 task.priority,

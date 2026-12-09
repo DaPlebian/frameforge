@@ -8,6 +8,7 @@
     - Display the number of overdue tasks, blocked tasks, and approved assets.
     - Chart the project's tasks by status and its assets by status.
     - Chart how complete each production stage is.
+    - Chart how many unfinished tasks each member has.
 */
 
 // imports the router tool for reading the information shared by the project page
@@ -24,7 +25,12 @@ import StatCard from "../components/StatCard";
 import HorizontalBarChart from "../components/HorizontalBarChart";
 
 // imports the helpers that prepare each chart's rows
-import { getAssetStatusRows, getStageProgressRows, getTaskStatusRows } from "../utils/analytics";
+import {
+    getAssetStatusRows,
+    getStageProgressRows,
+    getTaskStatusRows,
+    getWorkloadRows,
+} from "../utils/analytics";
 
 // imports the helpers that find today's date and check whether a task is blocked
 import { getTodayISO } from "../utils/dates";
@@ -64,8 +70,8 @@ function ChartCard({ title, description, emptyMessage, children }: ChartCardProp
 
 // defines the ProjectAnalytics component
 function ProjectAnalytics() {
-    // reads the project's stages, tasks, and assets from the project page
-    const { stages, tasks, assets } = useOutletContext<ProjectOutletContext>();
+    // reads the project's members, stages, tasks, and assets from the project page
+    const { members, stages, tasks, assets } = useOutletContext<ProjectOutletContext>();
 
     // counts the unfinished tasks that are past their due date
     const today = getTodayISO();
@@ -83,6 +89,7 @@ function ProjectAnalytics() {
     const taskStatusRows = getTaskStatusRows(tasks);
     const stageProgressRows = getStageProgressRows(stages, tasks);
     const assetStatusRows = getAssetStatusRows(assets);
+    const workloadRows = getWorkloadRows(members, tasks);
 
     return (
         // container for the analytics tab
@@ -133,16 +140,26 @@ function ProjectAnalytics() {
                 </ChartCard>
             </div>
 
-            {/* STAGE PROGRESS: How Complete Each Stage Is */}
-            <ChartCard
-                title="Progress by Stage"
-                description="The percentage of each stage's tasks that are completed, in pipeline order."
-                emptyMessage={
-                    stageProgressRows.length === 0 ? "No stages or tasks to chart yet." : null
-                }
-            >
-                <HorizontalBarChart rows={stageProgressRows} unit="%" maxValue={100} />
-            </ChartCard>
+            {/* PROGRESS AND WORKLOAD: How Complete Each Stage Is, and Who Has the Most Work */}
+            <div className="grid grid-cols-2 gap-6">
+                <ChartCard
+                    title="Progress by Stage"
+                    description="The percentage of each stage's tasks that are completed, in pipeline order."
+                    emptyMessage={
+                        stageProgressRows.length === 0 ? "No stages or tasks to chart yet." : null
+                    }
+                >
+                    <HorizontalBarChart rows={stageProgressRows} unit="%" maxValue={100} />
+                </ChartCard>
+
+                <ChartCard
+                    title="Workload by Member"
+                    description="How many unfinished tasks each member is assigned."
+                    emptyMessage={tasks.length === 0 ? "No tasks to chart yet." : null}
+                >
+                    <HorizontalBarChart rows={workloadRows} />
+                </ChartCard>
+            </div>
         </div>
     );
 }

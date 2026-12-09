@@ -8,7 +8,8 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 15 (Server and Database), December 2026.
+Up to date through Phase 16.5 (Accounts, Members, and Assignees),
+December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -970,6 +971,26 @@ Rules of hooks
     React identifies each hook by the order it is called in, so every
     render must call the same hooks in the same order.
 
+createContext / <Context value> / useContext
+    Passes one value to every component inside it, without handing
+    it down as a prop through each component in between.
+
+    export const CurrentUserContext = createContext<User | null>(null);
+    <CurrentUserContext value={currentUser}> ... </CurrentUserContext>
+    useContext(CurrentUserContext)    reads it in any component inside
+
+    The value given to createContext is the default, used when no
+    <CurrentUserContext> is above the component. When App changes
+    currentUser, every component that reads it draws again.
+    React 19 lets the context itself wrap the components; older code
+    writes <CurrentUserContext.Provider value={...}>.
+
+Custom hooks
+    A function whose name starts with "use" and that calls other
+    hooks. useCurrentUser() wraps useContext(CurrentUserContext), so
+    a component only imports one name. The rules of hooks above apply
+    to it too.
+
 -----
 
 Patterns used throughout FrameForge:
@@ -981,8 +1002,10 @@ Derived values are never stored
     newest version. Stored copies could fall out of sync.
 
 Lifting state up
-    All the lists (projects, stages, tasks, assets, comments, and
-    activities) live in App.tsx.
+    All the lists (projects, members, stages, tasks, assets,
+    comments, and activities) live in App.tsx. The signed-in user
+    lives there too, and is shared through CurrentUserContext
+    instead of props.
     Pages receive them as props (or through the Outlet context) and
     send changes back through handler functions such as onAddAsset.
 
@@ -1062,6 +1085,15 @@ Record<Keys, Value>
     An object that must have exactly these keys.
     Record<TaskStatus, string> must have one entry per status, so
     TypeScript reports an error if a new status is forgotten.
+
+keyof typeof OBJECT
+    The names of an object's keys, as a type.
+
+    const PROJECT_ITEMS = { stages: "Stage", tasks: "Task", assets: "Asset" };
+    table: keyof typeof PROJECT_ITEMS    // "stages" | "tasks" | "assets"
+
+    requireItemRole uses it, so only those three table names can ever
+    be put into its SQL (a table name can't be a $1 parameter).
 
 Pick<Type, "a" | "b">
     A new type with only some of another type's properties.
@@ -1646,8 +1678,18 @@ api.ts
 
 Loading
     App loads everything in a useEffect (PART 13). loadStatus is
-    "loading", "ready", or "error". LoadScreen shows the first and
-    last; its Try Again button loads again.
+    "loading", "ready", "error", or "signedOut". LoadScreen shows
+    "loading" and "error"; its Try Again button loads again.
+    "signedOut" shows only AuthPage (sign in / sign up).
+
+Signing in (since Phase 16)
+    The browser keeps the session cookie (PART 25) and sends it with
+    every /api request by itself, so api.ts never handles it.
+    GET /api/auth/me tells App who is signed in when it starts.
+    GET /api/data only sends the projects the user is a member of,
+    and everything inside them.
+    Signing out (or a 401 reply) runs showSignIn(), which empties
+    every list, so the next person never sees the last one's data.
 
 Saving waits for the server ("pessimistic" saving)
     Each handler works out the change, saves it, and only changes
@@ -1659,12 +1701,17 @@ Saving waits for the server ("pessimistic" saving)
         addActivity(activity);
 
     If saving fails, ErrorToast shows a red message and modals stay
-    open, so nothing typed is lost. Check with === null, not with
-    !result: a successful delete returns undefined.
+    open, so nothing typed is lost. The message is the server's own
+    ("This needs the Administrator role or higher, ..."). A 401 reply
+    means the session ended, so App shows the sign-in page instead.
+    Check with === null, not with !result: a successful delete
+    returns undefined.
 
 What the server decides
     New comments' and activity entries' IDs, author, and exact time
-    (NOW()) come from the server, so the app can't fake them.
+    (NOW()) come from the server, so the app can't fake them. The
+    author is the signed-in account (response.locals.user): its ID
+    in author_id, and its name in author, as it was at that moment.
     Calendar dates (due dates, updatedAt) still come from the app,
     because only the browser knows the user's local date.
 
@@ -1704,8 +1751,9 @@ src/pages/
     One file per page or tab: Dashboard, Projects, Tasks,
     AssetLibrary, ProjectDetails (layout), ProjectOverview,
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
-    ProjectAnalysis (the Analytics tab), TaskDetails, Calendar,
-    ComingSoon.
+    ProjectAnalysis (the Analytics tab), ProjectMembers (the
+    Members tab), TaskDetails, Calendar, AuthPage (sign in and
+    sign up), ComingSoon.
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
@@ -1713,18 +1761,21 @@ src/components/
     (Project, Task, Stage, Asset), ConfirmDialog (red, deleting),
     WarningDialog (amber, "are you sure?"), CommentSection,
     ActivityFeed, HorizontalBarChart, LoadScreen (loading and
-    load errors), and ErrorToast (save errors).
+    load errors), ErrorToast (save errors), and AssigneeTag (a
+    task's assignee as initials and a name).
 
 src/utils/
     Helper functions with no JSX: dates, tasks, stages,
-    dependencies, assets, comments, analytics, calendar.
+    dependencies, assets, comments, analytics, calendar, users
+    (initials and first names), roles (role descriptions and
+    findProjectRole).
 
 src/data/
     projects.ts (types, status lists, sample data), templates.ts
     (pipeline templates), api.ts (talking to the server),
-    user.ts (CURRENT_USER_NAME = "You", until accounts in Phase 16).
-    The server imports projects.ts and user.ts too, so both sides
-    share the same types and lists.
+    user.ts (CurrentUserContext and useCurrentUser).
+    The server imports projects.ts too, so both sides share the same
+    types, lists, and role helpers.
 
 server/
     The API server, with its own package.json (see PART 25).
@@ -1734,10 +1785,16 @@ server/
     src/index.ts          - starts Express and connects the routes
     src/db.ts             - the connection pool and withTransaction
     src/load-data.ts      - reads everything for GET /api/data
-    src/routes/           - one file per kind of data
+    src/routes/           - one file per kind of data, plus
+                            auth.ts (sign up / in / out) and
+                            members.ts (adding and removing members)
+    src/passwords.ts      - hashes and checks passwords
+    src/sessions.ts       - session cookies and requireSignIn
+    src/permissions.ts    - checks the user's role on a project
     src/activity.ts       - recordActivity()
     src/validation.ts     - checks every request body
-    src/errors.ts         - turns errors into 400 / 404 / 409 / 500
+    src/errors.ts         - turns errors into 400 / 401 / 403 / 404 /
+                            409 / 500, and defines HttpError
     src/reset-db.ts       - npm run db:reset
 
 docs/
@@ -1755,6 +1812,13 @@ How the data is linked:
     Asset.stageId      - its stage, or null
     Asset.taskIds      - tasks (same project) that use the asset
     Comment.projectId  - the project its task or asset belongs to
+    Task.assigneeId    - the member doing it, or null (Unassigned)
+    ProjectMember.projectId + userId
+                       - one person's place in one project, with
+                         their role
+    Comment.authorId   - the account that wrote it, or null once
+                         that account is deleted (activities keep
+                         an author_id too, in the database only)
     Comment.targetType + targetId
                        - what it is on: "task" or "asset", and its ID
     Activity.projectId - the project the entry belongs to
@@ -1774,6 +1838,10 @@ ON DELETE CASCADE / SET NULL, and App does the same on screen):
     Deleting a task removes it from dependsOn and taskIds lists,
     and removes its comments.
     Deleting an asset removes its comments.
+    Removing a member (or leaving) unassigns their tasks in that
+    project. Deleting an account removes its memberships and
+    sessions, leaves its tasks unassigned, and keeps its comments
+    and activity under the name they were written with.
     Deleting a task, stage, or asset KEEPS its activity entries (and
     records the deletion), because history describes what happened.
 
@@ -1793,9 +1861,23 @@ Rules FrameForge follows:
       recent approved version, and only newer versions can be approved.
     - The server fills in a comment's or activity entry's author
       and time. Pages can't choose who wrote something or when.
-    - Only your own comments (author === CURRENT_USER_NAME) can be
-      deleted. The page hides the button, and the server's DELETE
-      only matches comments by the current user.
+    - Only your own comments (authorId === your ID) can be deleted.
+      The page hides the button, and the server's DELETE only
+      matches comments whose author_id is the signed-in user.
+    - You only see projects you are a member of. Every query in
+      load-data.ts is filtered by project_members (PART 26).
+    - Roles go viewer < contributor < admin < owner, and each role
+      can do everything the ones below it can:
+        viewer       - see the project and comment
+        contributor  - add, change, and delete tasks and assets
+        admin        - change the project, stages, approvals, and
+                       members
+        owner        - delete the project (one owner per project,
+                       who can't be removed or leave)
+    - The page hides what your role can't do; the server refuses it
+      anyway (PART 25), because hiding a button isn't protection.
+    - A task can only be assigned to a member of its project, and
+      a task stays in the project it was created in.
     - The server checks every request (validation.ts), even though
       the forms check them too. The forms make it convenient; the
       server makes it safe.
@@ -1991,6 +2073,8 @@ Express
     app.use(express.json());           reads JSON bodies into request.body
     app.get("/api/data", handler);     answers GET /api/data
     app.use("/api/tasks", taskRoutes); places a Router under an address
+    app.use("/api/tasks", requireSignIn, taskRoutes);
+                                       runs requireSignIn first
     app.listen(3001);                  starts listening
 
 Router
@@ -2028,17 +2112,27 @@ Status codes
     204 No Content      - done; nothing to send back
     400 Bad Request     - the data sent was wrong (validation.ts)
     404 Not Found       - no item with that ID, or no such address
-    409 Conflict        - an item with that ID or number already exists
+    401 Unauthorized    - not signed in (or the session expired),
+                          or a wrong email or password
+    403 Forbidden       - signed in, but your role is too low
+    409 Conflict        - an item with that ID or number already exists,
+                          an email already has an account, or someone
+                          is already a member
     500 Server Error    - a bug or an outage on the server's side
     502 Bad Gateway     - Vite couldn't reach the server (not running)
     503 Unavailable     - /api/health: the database isn't reachable
     Error replies look like { "error": "Task title is required." }.
+
+    A project you're NOT a member of answers 404, not 403, so
+    nobody can find out which projects exist.
 
 Errors (errors.ts)
     In Express 5, an error thrown in an async route goes straight
     to the error handler, the one with FOUR parameters, added last:
 
     ValidationError       -> 400 with its message
+    HttpError             -> the status and message it carries:
+                             throw new HttpError(403, "...")
     invalid JSON          -> 400
     PostgreSQL error code -> 400 or 409 (DATABASE_ERRORS)
     anything else         -> 500, and the details are logged in the
@@ -2058,9 +2152,61 @@ Validation (validation.ts)
     last line of defense.
 
 Sharing code with the front end
-    The server imports ../../src/data/projects.ts and user.ts, so
-    types, status lists, and sample data exist in ONE place. That's
-    why those files use .ts at the end of their imports.
+    The server imports ../../src/data/projects.ts, so types,
+    status lists, role helpers, and sample data exist in ONE place.
+    That's why it is imported with .ts at the end.
+
+Middleware
+    A function that runs BEFORE a route and decides whether the
+    request goes on:
+
+    export const requireSignIn: RequestHandler = async (request, response, next) => {
+        const user = await getSessionUser(request);
+        if (!user) { response.status(401).json({ error: "..." }); return; }
+        response.locals.user = user;    // hands the user to the route
+        next();                         // goes on to the route
+    };
+
+    response.locals holds values for the rest of this one request.
+    A "declare global { namespace Express { interface Locals ... } }"
+    block in sessions.ts tells TypeScript that locals.user is a User.
+
+Passwords (passwords.ts)
+    A password is never stored, only a hash of it. scrypt (built
+    into Node's crypto module) turns the password plus a random
+    "salt" into a long key, saved as "scrypt:<salt>:<key>".
+    - A hash can't be turned back into the password.
+    - The salt makes two people with the same password get
+      different hashes.
+    - scrypt is deliberately slow, so guessing is slow too.
+    Checking a password runs scrypt again with the saved salt and
+    compares the keys with timingSafeEqual, which takes the same
+    time wherever they differ, so timing gives nothing away.
+    A wrong email and a wrong password get the SAME message, so
+    nobody can find out which emails have accounts.
+
+Sessions and cookies (sessions.ts)
+    Signing in creates a long random token (randomBytes(32)).
+    The browser keeps it in a cookie ("frameforge_session") and
+    sends it with every request. The sessions table only keeps a
+    SHA-256 hash of it, with the user and an expiry (30 days).
+    Cookie settings:
+        httpOnly   page scripts can't read it, so they can't steal it
+        sameSite   only sent with requests from FrameForge's own pages
+        secure     only sent over HTTPS (once deployed, Phase 18)
+    Signing out deletes the session's row and clears the cookie.
+
+Roles and permissions (permissions.ts)
+    Every change checks the user's role at the START of its
+    transaction:
+    requireProjectRole(client, projectId, user, "admin")
+        - 404 if they aren't a member, 403 if the role is too low,
+          otherwise returns their role.
+    requireItemRole(client, "tasks", taskId, user, "contributor")
+        - looks up the item's project first (404 if no such item),
+          then does the same check.
+    hasRole(role, minimum) compares positions in PROJECT_ROLES, so
+    hasRole("admin", "contributor") is true.
 
 Secrets
     server/.env holds the database password. It is listed in
@@ -2077,8 +2223,13 @@ PostgreSQL
     data, created by server/schema.sql.
 
 Tables
+    users, sessions
+        - accounts (with a password hash) and signed-in browsers
+          (with a token hash)
     projects, stages, tasks, assets, comments, activities
         - one row per item
+    project_members
+        - one row per person per project, with their role
     task_dependencies, asset_tasks, asset_versions
         - "join tables": one row per item in a list. A column can't
           hold a list, so Task.dependsOn becomes one row per link.
@@ -2100,6 +2251,11 @@ Column rules (constraints)
                         a foreign key: must be the ID of a real row
     ON DELETE CASCADE   deleting the project deletes this row too
     ON DELETE SET NULL  deleting the stage empties this column instead
+                        (tasks.assignee_id and author_id work the
+                        same way when an account is deleted)
+    PRIMARY KEY (project_id, user_id)
+                        a "composite" key: the PAIR must be unique,
+                        so someone can only be in a project once
 
 Naming
     SQL uses snake_case (project_id), the app uses camelCase
@@ -2111,6 +2267,7 @@ Naming
 Reading: SELECT
     SELECT id, title FROM tasks WHERE project_id = $1 ORDER BY due_date;
     LIMIT 200          only the first 200 rows
+    LIMIT $2           the number can be a parameter too
     ORDER BY x DESC    largest (or newest) first
 
 Changing: INSERT, UPDATE, DELETE
@@ -2140,6 +2297,31 @@ CASE, COALESCE, EXISTS
         - true if the inner query finds any row (approving only
           works for a version that exists)
 
+JOIN
+    Combines rows from two tables that match:
+
+    SELECT m.role, u.name, u.email
+    FROM project_members m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.project_id = $1
+
+    "m" and "u" are short names (aliases) for the tables. Each
+    membership row gets its user's name and email next to it.
+
+Subqueries: IN (SELECT ...)
+    A query inside a query. load-data.ts filters every table with:
+
+    const MY_PROJECTS = "SELECT project_id FROM project_members WHERE user_id = $1";
+    ... WHERE project_id IN (${MY_PROJECTS})
+
+    This ${...} is safe, because MY_PROJECTS is fixed text written
+    in the code; the user's ID still goes in as $1.
+
+ON CONFLICT DO NOTHING
+    INSERT INTO project_members (...) VALUES (...) ON CONFLICT DO NOTHING
+    Skips the insert, instead of failing, when the row would break a
+    unique rule. rowCount === 0 then means "already a member" (409).
+
 Transactions
     BEGIN ... COMMIT saves several changes together; ROLLBACK undoes
     all of them. withTransaction() in db.ts does this: if anything
@@ -2156,6 +2338,10 @@ Indexes
     CREATE INDEX ON tasks (project_id);
     Lets PostgreSQL find a project's rows without reading the
     whole table.
+
+    CREATE UNIQUE INDEX ON project_members (project_id) WHERE role = 'owner';
+    A "partial" unique index: it only covers the owner rows, so
+    each project can have one owner but any number of other members.
 
 Error codes the server translates (errors.ts)
     22P02  a value has the wrong format (e.g. "abc" as a UUID)

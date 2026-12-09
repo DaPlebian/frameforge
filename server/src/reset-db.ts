@@ -88,13 +88,14 @@ try {
     // inserts the tasks
     for (const task of sampleTasks) {
         await client.query(
-            `INSERT INTO tasks (id, project_id, stage_id, title, description, priority, status,
-                                start_date, due_date)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            `INSERT INTO tasks (id, project_id, stage_id, assignee_id, title, description,
+                                priority, status, start_date, due_date)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
                 task.id,
                 task.projectId,
                 task.stageId,
+                task.assigneeId,
                 task.title,
                 task.description,
                 task.priority,

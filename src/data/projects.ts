@@ -122,6 +122,9 @@ export interface Task {
     // the ID of the production stage this task belongs to, or null if it has none
     stageId: string | null;
 
+    // the user ID of the project member doing this task, or null if nobody is assigned
+    assigneeId: string | null;
+
     // the IDs of the tasks (in the same project) that must be completed before this one
     dependsOn: string[];
 
@@ -406,6 +409,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.shortFilm,
         // the "Modeling" stage
         stageId: sampleProjectStages.shortFilm[2].id,
+        assigneeId: sampleUserIds.jordan,
         dependsOn: [],
         priority: "High",
         status: "In Progress",
@@ -420,6 +424,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.shortFilm,
         // the "Rigging" stage
         stageId: sampleProjectStages.shortFilm[4].id,
+        assigneeId: sampleUserIds.sam,
         // can't start until the character model is finished
         dependsOn: [sampleTaskIds.characterModel],
         priority: "High",
@@ -435,6 +440,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.gamePrototype,
         // the "Prototyping" stage
         stageId: sampleProjectStages.gamePrototype[1].id,
+        assigneeId: sampleUserIds.alex,
         dependsOn: [],
         priority: "High",
         status: "Not Started",
@@ -449,6 +455,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.environments,
         // the "Production" stage
         stageId: sampleProjectStages.environments[1].id,
+        assigneeId: sampleUserIds.sam,
         dependsOn: [],
         priority: "Medium",
         status: "In Progress",
@@ -463,6 +470,7 @@ export const sampleTasks: Task[] = [
         projectId: sampleProjectIds.portfolio,
         // the "Planning" stage
         stageId: sampleProjectStages.portfolio[0].id,
+        assigneeId: sampleUserIds.alex,
         dependsOn: [],
         priority: "Low",
         status: "Completed",

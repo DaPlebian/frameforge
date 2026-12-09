@@ -888,6 +888,16 @@ function App() {
                 (member) => !(member.projectId === projectId && member.userId === userId),
             ),
         );
+
+        // the server also unassigns the removed member's tasks in this project
+        setTaskList((currentTasks) =>
+            currentTasks.map((task) =>
+                task.projectId === projectId && task.assigneeId === userId
+                    ? { ...task, assigneeId: null }
+                    : task,
+            ),
+        );
+
         addActivity(activity);
     }
 
@@ -1028,6 +1038,7 @@ function App() {
                                         tasks={taskList}
                                         assets={assetList}
                                         comments={commentList}
+                                        members={memberList}
                                         onEditTask={handleEditTask}
                                         onAddComment={handleAddComment}
                                         onDeleteComment={handleDeleteComment}
@@ -1059,6 +1070,7 @@ function App() {
                                         projects={projectList}
                                         stages={stageList}
                                         tasks={taskList}
+                                        members={memberList}
                                         search={taskSearch}
                                         onNewTask={handleNewTask}
                                         onEditTask={handleEditTask}
@@ -1134,6 +1146,7 @@ function App() {
                         projects={projectList}
                         stages={stageList}
                         tasks={taskList}
+                        members={memberList}
                         initialTask={editingTask ?? undefined}
                     />
                 )}

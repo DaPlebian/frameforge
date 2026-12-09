@@ -237,6 +237,7 @@ export function readTask(body: unknown): Task {
         id,
         projectId: checkId(task.projectId, "Project ID"),
         stageId: checkOptionalId(task.stageId, "Stage ID"),
+        assigneeId: checkOptionalId(task.assigneeId, "Assignee ID"),
         title: checkText(task.title, "Task title"),
         description: checkText(task.description, "Task description", false),
         dependsOn,

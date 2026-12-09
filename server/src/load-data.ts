@@ -114,8 +114,9 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
             [userId],
         ),
         pool.query<TaskRow>(
-            `SELECT id, project_id AS "projectId", stage_id AS "stageId", title, description,
-                    priority, status, start_date AS "startDate", due_date AS "dueDate"
+            `SELECT id, project_id AS "projectId", stage_id AS "stageId",
+                    assignee_id AS "assigneeId", title, description, priority, status,
+                    start_date AS "startDate", due_date AS "dueDate"
              FROM tasks
              WHERE project_id IN (${MY_PROJECTS})
              ORDER BY due_date, title`,

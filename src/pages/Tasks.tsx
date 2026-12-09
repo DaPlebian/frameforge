@@ -2,11 +2,13 @@
     Tasks.tsx
 
     Purpose:
-    Displays every task across all projects.
+    Displays the user's tasks across all of their projects.
 
     Responsibilities:
+    - Show the tasks assigned to the signed-in user, or everyone's, or the unassigned ones.
     - Search tasks using the text entered into the header's search bar.
     - Filter tasks by status, priority, and project.
+    - Show who each task is assigned to.
     - Display the matching tasks, nearest due date first.
     - Allow tasks to be created, edited, and deleted.
 */
@@ -25,15 +27,22 @@ import {
     TASK_PRIORITIES,
     TASK_STATUSES,
     type Project,
+    type ProjectMember,
     type Stage,
     type Task,
 } from "../data/projects";
 
+// imports the hook that reads the signed-in user
+import { useCurrentUser } from "../data/user";
+
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
-// imports the task project and stage name helpers
-import { getTaskProjectName, getTaskStageName } from "../utils/tasks";
+// imports the task project, stage, and assignee name helpers
+import { getTaskAssigneeName, getTaskProjectName, getTaskStageName } from "../utils/tasks";
+
+// imports the avatar and name of a task's assignee
+import AssigneeTag from "../components/AssigneeTag";
 
 // imports the shared status, priority badges, and the task state icon
 import { PriorityBadge, StatusBadge, TaskStateIcon } from "../components/Badges";
@@ -46,6 +55,7 @@ interface TasksProps {
     projects: Project[];
     stages: Stage[];
     tasks: Task[];
+    members: ProjectMember[];
     search: string;
     onNewTask: () => void;
     onEditTask: (task: Task) => void;
@@ -57,12 +67,18 @@ function Tasks({
     projects,
     stages,
     tasks,
+    members,
     search,
     onNewTask,
     onEditTask,
     onDeleteTask,
 }: TasksProps) {
+    // reads the signed-in user, to find the tasks assigned to them
+    const currentUser = useCurrentUser();
+
     // stores the currently selected task filters
+    // the page starts on the user's own tasks ("Mine"); "All" shows everyone's, "Unassigned" nobody's
+    const [assigneeFilter, setAssigneeFilter] = useState("Mine");
     const [statusFilter, setStatusFilter] = useState("All");
     const [priorityFilter, setPriorityFilter] = useState("All");
     const [projectFilter, setProjectFilter] = useState("All");
@@ -88,8 +104,20 @@ function Tasks({
             // checks whether the task belongs to the selected project
             const matchesProject = projectFilter === "All" || task.projectId === projectFilter;
 
+            // checks whether the task is assigned to the selected person (or to nobody)
+            const matchesAssignee =
+                assigneeFilter === "All" ||
+                (assigneeFilter === "Mine" && task.assigneeId === currentUser?.id) ||
+                (assigneeFilter === "Unassigned" && task.assigneeId === null);
+
             // only displays tasks that match every active filter
-            return matchesSearch && matchesStatus && matchesPriority && matchesProject;
+            return (
+                matchesSearch &&
+                matchesStatus &&
+                matchesPriority &&
+                matchesProject &&
+                matchesAssignee
+            );
         })
         .sort((taskA, taskB) => taskA.dueDate.localeCompare(taskB.dueDate));
 
@@ -102,7 +130,7 @@ function Tasks({
                     <h2 className="text-3xl font-bold tracking-tight">My Tasks</h2>
 
                     <p className="mt-2 text-sm text-slate-400">
-                        Every task across all of your projects.
+                        The tasks assigned to you, across all of your projects.
                     </p>
                 </div>
 
@@ -120,6 +148,17 @@ function Tasks({
             <section>
                 {/* TASK FILTERS: Allows users to narrow down the displayed tasks */}
                 <div className="mb-4 flex flex-wrap items-center gap-3">
+                    {/* Assignee Filter */}
+                    <select
+                        value={assigneeFilter}
+                        onChange={(event) => setAssigneeFilter(event.target.value)}
+                        className="rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5 text-sm text-slate-300 outline-none focus:border-violet-500"
+                    >
+                        <option value="Mine">Assigned to Me</option>
+                        <option value="All">Everyone's Tasks</option>
+                        <option value="Unassigned">Unassigned</option>
+                    </select>
+
                     {/* Status Filter */}
                     <select
                         value={statusFilter}
@@ -174,9 +213,10 @@ function Tasks({
                 {/* Task List Container */}
                 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* Task Heading */}
-                    <div className="grid grid-cols-[2fr_1.5fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <div className="grid grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         <span className="pl-[30px] text-left">Task</span>
                         <span>Project / Stage</span>
+                        <span>Assigned To</span>
                         <span>Priority</span>
                         <span>Status</span>
                     </div>
@@ -185,7 +225,7 @@ function Tasks({
                     {filteredTasks.map((task) => (
                         <div
                             key={task.id}
-                            className="grid grid-cols-[2fr_1.5fr_1fr_310px] items-center border-b border-white/5 px-6 py-5 last:border-0"
+                            className="grid grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] items-center border-b border-white/5 px-6 py-5 last:border-0"
                         >
                             {/* Task Name and Due Date: the name links to the task's details page */}
                             <div className="flex items-center gap-3">
@@ -219,6 +259,9 @@ function Tasks({
                                     {getTaskStageName(task, stages)}
                                 </p>
                             </div>
+
+                            {/* Task Assignee */}
+                            <AssigneeTag name={getTaskAssigneeName(task, members)} />
 
                             {/* Task Priority Badge */}
                             <PriorityBadge priority={task.priority} />

@@ -8,13 +8,15 @@
     - Collect task information from the user.
     - Pre-fill the form when an existing task is being edited.
     - Allow the user to associate the task with a project and one of its production stages.
+    - Let the user assign the task to one of the project's members.
     - Let the user choose the tasks this one depends on, without creating a loop.
     - Set the task's description, priority, status, start date, and due date.
     - Send the completed task information back to App.tsx.
 
     How It Works:
     - The project dropdown uses 'projects.map' to generate one option per project.
-    - New tasks start with 'Medium' priority and 'Not Started' status.
+    - New tasks start with 'Medium' priority and 'Not Started' status, assigned to the signed-in user.
+    - An existing task's project can't be changed, because its links belong to that project.
     - Tasks that already wait on this task are shown but can't be chosen as its dependencies.
 
     This component does not directly modify the task list.
@@ -29,9 +31,13 @@ import {
     TASK_PRIORITIES,
     TASK_STATUSES,
     type Project,
+    type ProjectMember,
     type Stage,
     type Task,
 } from "../data/projects";
+
+// imports the hook that reads the signed-in user
+import { useCurrentUser } from "../data/user";
 
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "../utils/stages";
@@ -62,12 +68,26 @@ interface TaskModalProps {
     // provides every task, so the chosen project's tasks can be offered as dependencies
     tasks: Task[];
 
+    // provides every project member, so the chosen project's members can be offered as assignees
+    members: ProjectMember[];
+
     // existing task being edited (undefined when creating a new task)
     initialTask?: Task;
 }
 
 // defines the TaskModal component
-function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: TaskModalProps) {
+function TaskModal({
+    onClose,
+    onSave,
+    projects,
+    stages,
+    tasks,
+    members,
+    initialTask,
+}: TaskModalProps) {
+    // reads the signed-in user, who new tasks are assigned to
+    const currentUser = useCurrentUser();
+
     // stores the task information currently entered into the form
     const [title, setTitle] = useState(initialTask?.title ?? "");
 
@@ -80,6 +100,16 @@ function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: Ta
 
     // finds the chosen project's stages, in pipeline order, for the stage dropdown
     const projectStages = getProjectStages(stages, projectId);
+
+    // stores the assignee's user ID ("" means nobody); new tasks start with the signed-in user
+    const [assigneeId, setAssigneeId] = useState(
+        initialTask ? (initialTask.assigneeId ?? "") : (currentUser?.id ?? ""),
+    );
+
+    // finds the chosen project's members, sorted by name, for the assignee dropdown
+    const projectMembers = members
+        .filter((member) => member.projectId === projectId)
+        .sort((memberA, memberB) => memberA.name.localeCompare(memberB.name));
 
     // stores the IDs of the tasks this task depends on
     const [dependsOn, setDependsOn] = useState<string[]>(initialTask?.dependsOn ?? []);
@@ -131,6 +161,8 @@ function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: Ta
             projectId,
             // saves the chosen stage, or null when "No stage" is selected
             stageId: stageId || null,
+            // saves the chosen member, or null when "Unassigned" is selected
+            assigneeId: assigneeId || null,
             // saves the tasks chosen in the "Depends On" checklist
             dependsOn,
             priority,
@@ -220,9 +252,11 @@ function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: Ta
                             setProjectId(event.target.value);
                             setStageId("");
                             setDependsOn([]);
+                            // the signed-in user belongs to every project they can choose
+                            setAssigneeId(currentUser?.id ?? "");
                         }}
                         required
-                        disabled={projects.length === 0}
+                        disabled={projects.length === 0 || initialTask !== undefined}
                         className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
                     >
                         {projects.length === 0 ? (
@@ -239,6 +273,13 @@ function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: Ta
                     {projects.length === 0 && (
                         <p className="mt-2 text-xs text-red-400">
                             Create a project before adding a task.
+                        </p>
+                    )}
+
+                    {/* explains why the project can't be changed while editing */}
+                    {initialTask && (
+                        <p className="mt-2 text-xs text-slate-500">
+                            A task stays in the project it was created in.
                         </p>
                     )}
                 </div>
@@ -270,6 +311,30 @@ function TaskModal({ onClose, onSave, projects, stages, tasks, initialTask }: Ta
                             This project doesn't have any stages yet.
                         </p>
                     )}
+                </div>
+
+                {/* Assignee */}
+                <div className="mb-5">
+                    <label className="mb-2 block text-sm font-medium text-slate-300">
+                        Assigned To
+                    </label>
+
+                    <select
+                        value={assigneeId}
+                        onChange={(event) => setAssigneeId(event.target.value)}
+                        disabled={projectMembers.length === 0}
+                        className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500 disabled:opacity-50"
+                    >
+                        <option value="">Unassigned</option>
+
+                        {projectMembers.map((member) => (
+                            <option key={member.userId} value={member.userId}>
+                                {member.userId === currentUser?.id
+                                    ? `${member.name} (you)`
+                                    : member.name}
+                            </option>
+                        ))}
+                    </select>
                 </div>
 
                 {/* Task Dependencies */}

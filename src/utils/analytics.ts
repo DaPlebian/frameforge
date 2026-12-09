@@ -8,6 +8,7 @@
     - Count a project's tasks in each status.
     - Calculate how complete each production stage is.
     - Count a project's assets in each status.
+    - Count each member's unfinished tasks, to show who has the most work.
 
     Note:
     Every chart row is worked out from data FrameForge already stores,
@@ -17,8 +18,8 @@
 // imports the lists of statuses, in workflow order
 import { ASSET_STATUSES, TASK_STATUSES } from "../data/projects";
 
-// imports the Asset, Stage, and Task types
-import type { Asset, Stage, Task } from "../data/projects";
+// imports the Asset, ProjectMember, Stage, and Task types
+import type { Asset, ProjectMember, Stage, Task } from "../data/projects";
 
 // imports the task helper functions
 import { countTasksByStatus, getCompletionPercentage } from "./tasks";
@@ -82,4 +83,35 @@ export function getAssetStatusRows(assets: Asset[]): ChartRow[] {
 
         return { label: status, value: count, tooltip: countLabel(count, "asset") };
     });
+}
+
+// describes how much unfinished work a group of tasks holds
+function getWorkloadRow(label: string, tasks: Task[]): ChartRow {
+    const completed = countTasksByStatus(tasks, "Completed");
+    const unfinished = tasks.length - completed;
+
+    return {
+        label,
+        value: unfinished,
+        tooltip: `${countLabel(unfinished, "unfinished task")}, ${completed} completed`,
+    };
+}
+
+// counts each member's unfinished tasks, with members sorted by name
+// tasks nobody is assigned to get their own "Unassigned" row at the end, when there are any
+export function getWorkloadRows(members: ProjectMember[], tasks: Task[]): ChartRow[] {
+    const memberRows = [...members]
+        .sort((memberA, memberB) => memberA.name.localeCompare(memberB.name))
+        .map((member) =>
+            getWorkloadRow(
+                member.name,
+                tasks.filter((task) => task.assigneeId === member.userId),
+            ),
+        );
+
+    const unassignedTasks = tasks.filter((task) => task.assigneeId === null);
+
+    return unassignedTasks.length > 0
+        ? [...memberRows, getWorkloadRow("Unassigned", unassignedTasks)]
+        : memberRows;
 }

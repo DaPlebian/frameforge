@@ -7,7 +7,7 @@
 
     Responsibilities:
     - Find the task whose ID is in the address and display its title, project, and stage.
-    - Display the task's description, unique ID, priority level, current status, start date, and due date.
+    - Display the task's description, unique ID, assignee, priority level, current status, start date, and due date.
     - Display the tasks this task depends on, the tasks it is blocking, and warn when it is blocked.
     - List the assets used in this task, linking to each one.
     - Display the task's comments and let the user add new ones.
@@ -35,6 +35,7 @@ import {
     Pencil,
     RotateCcw,
     Trash2,
+    UserRound,
     type LucideIcon,
 } from "lucide-react";
 
@@ -50,6 +51,7 @@ import type {
     Comment,
     CommentDetails,
     Project,
+    ProjectMember,
     Stage,
     Task,
     TaskStatus,
@@ -65,8 +67,11 @@ import AssetCategoryIcon from "../components/AssetCategoryIcon";
 // imports the helper that finds an asset's newest version
 import { getLatestVersion } from "../utils/assets";
 
-// imports the task stage name and sorting helpers
-import { getTaskStageName, sortUnfinishedFirst } from "../utils/tasks";
+// imports the task stage name, assignee name, and sorting helpers
+import { getTaskAssigneeName, getTaskStageName, sortUnfinishedFirst } from "../utils/tasks";
+
+// imports the avatar and name of a task's assignee
+import AssigneeTag from "../components/AssigneeTag";
 
 // imports the dependency helper functions
 import {
@@ -98,6 +103,7 @@ interface TaskDetailsProps {
     tasks: Task[];
     assets: Asset[];
     comments: Comment[];
+    members: ProjectMember[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (task: Task) => void;
     onAddComment: (details: CommentDetails) => void;
@@ -171,6 +177,7 @@ function TaskDetails({
     tasks,
     assets,
     comments,
+    members,
     onEditTask,
     onDeleteTask,
     onAddComment,
@@ -308,7 +315,7 @@ function TaskDetails({
                 )}
             </section>
 
-            {/* TASK INFORMATION: ID, Project, Stage, Priority, Status, Dates, and Dependencies */}
+            {/* TASK INFORMATION: ID, Project, Assignee, Stage, Priority, Status, Dates, and Dependencies */}
             <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <h3 className="text-lg font-semibold">Task Information</h3>
 
@@ -333,6 +340,16 @@ function TaskDetails({
                         <div className="space-y-1">
                             <p className="text-xs text-slate-500">Project</p>
                             <p className="text-sm text-slate-200">{project.name}</p>
+                        </div>
+                    </div>
+
+                    {/* Assignee */}
+                    <div className="flex items-start gap-3">
+                        <UserRound size={18} className="mt-0.5 text-slate-500" />
+
+                        <div className="space-y-1.5">
+                            <p className="text-xs text-slate-500">Assigned To</p>
+                            <AssigneeTag name={getTaskAssigneeName(task, members)} />
                         </div>
                     </div>
 

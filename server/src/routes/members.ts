@@ -8,6 +8,7 @@
     - Add someone with a FrameForge account to a project, with a role.
     - Change a member's role.
     - Remove a member, or let a member leave a project themselves.
+    - Unassign a removed member's tasks, so no task points at someone outside the project.
     - Protect the owner, who can't be removed or given another role.
     - Record every change in the activity history.
 */
@@ -169,6 +170,12 @@ memberRoutes.delete("/:projectId/:userId", async (request, response) => {
                     : "The project owner can't be removed.",
             );
         }
+
+        // the member's tasks in this project stay, but are no longer assigned to anyone
+        await client.query(
+            "UPDATE tasks SET assignee_id = NULL WHERE project_id = $1 AND assignee_id = $2",
+            [projectId, userId],
+        );
 
         await client.query("DELETE FROM project_members WHERE project_id = $1 AND user_id = $2", [
             projectId,
