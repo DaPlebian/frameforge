@@ -53,7 +53,13 @@ projectRoutes.post("/", async (request, response) => {
             );
         }
 
-        return recordActivity(client, project.id, "created project", project.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            project.id,
+            "created project",
+            project.name,
+        );
     });
 
     // 201 means "created"
@@ -86,7 +92,13 @@ projectRoutes.put("/:id", async (request, response) => {
         // rowCount is how many rows changed: 0 means no project has this ID
         if (result.rowCount === 0) return null;
 
-        return recordActivity(client, projectId, "updated project", project.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            projectId,
+            "updated project",
+            project.name,
+        );
     });
 
     if (!activity) {

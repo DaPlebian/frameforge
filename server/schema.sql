@@ -122,11 +122,13 @@ CREATE TABLE asset_tasks (
 );
 
 -- COMMENTS: each comment is on exactly one task OR one asset
+-- (author_id is the account that wrote it; author keeps the name it was written under)
 CREATE TABLE comments (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     task_id    UUID REFERENCES tasks (id) ON DELETE CASCADE,
     asset_id   UUID REFERENCES assets (id) ON DELETE CASCADE,
+    author_id  UUID REFERENCES users (id) ON DELETE SET NULL,
     author     TEXT NOT NULL,
     text       TEXT NOT NULL CHECK (text <> ''),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -134,9 +136,11 @@ CREATE TABLE comments (
 );
 
 -- ACTIVITIES: the activity history; entries outlive their task, stage, or asset
+-- (and their author's account: deleting an account empties author_id but keeps the name)
 CREATE TABLE activities (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    author_id   UUID REFERENCES users (id) ON DELETE SET NULL,
     author      TEXT NOT NULL,
     action      TEXT NOT NULL,
     target_name TEXT NOT NULL,

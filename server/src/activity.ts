@@ -5,7 +5,7 @@
     Records entries in the activity history.
 
     Responsibilities:
-    - Save one activity entry, signed by the current user and stamped with the current time.
+    - Save one activity entry, signed by the signed-in user and stamped with the current time.
     - Return the saved entry, so the route can send it back to the app.
 
     Note:
@@ -16,13 +16,13 @@
 // imports the connection type from the "pg" library
 import type { PoolClient } from "pg";
 
-// imports the data type and the current user's name, shared with the front end
-import type { Activity } from "../../src/data/projects.ts";
-import { CURRENT_USER_NAME } from "../../src/data/user.ts";
+// imports the data types shared with the front end
+import type { Activity, User } from "../../src/data/projects.ts";
 
 // saves an activity entry and returns it
 export async function recordActivity(
     client: PoolClient,
+    author: User,
     projectId: string,
     action: string,
     targetName: string,
@@ -30,11 +30,11 @@ export async function recordActivity(
 ): Promise<Activity> {
     // the database fills in the ID and the time, then RETURNING sends back the finished row
     const result = await client.query<Activity>(
-        `INSERT INTO activities (project_id, author, action, target_name, detail)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO activities (project_id, author_id, author, action, target_name, detail)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id, project_id AS "projectId", author, action,
                    target_name AS "targetName", detail, created_at AS "createdAt"`,
-        [projectId, CURRENT_USER_NAME, action, targetName, detail],
+        [projectId, author.id, author.name, action, targetName, detail],
     );
 
     return result.rows[0];

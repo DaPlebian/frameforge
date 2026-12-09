@@ -25,8 +25,8 @@ import { MessageSquare, Send, Trash2 } from "lucide-react";
 import IconButton from "./IconButton";
 import ConfirmDialog from "./ConfirmDialog";
 
-// imports the name of the current user
-import { CURRENT_USER_NAME } from "../data/user";
+// imports the hook that reads the signed-in user
+import { useCurrentUser } from "../data/user";
 
 // imports the timestamp formatting helper
 import { formatDateTime } from "../utils/dates";
@@ -43,6 +43,9 @@ interface CommentSectionProps {
 
 // defines the CommentSection component
 function CommentSection({ comments, onAddComment, onDeleteComment }: CommentSectionProps) {
+    // reads the signed-in user, to find which comments are theirs
+    const currentUser = useCurrentUser();
+
     // stores the comment currently being written
     const [text, setText] = useState("");
 
@@ -114,8 +117,8 @@ function CommentSection({ comments, onAddComment, onDeleteComment }: CommentSect
                                         {formatDateTime(comment.createdAt)}
                                     </p>
 
-                                    {/* Delete Button: only on the current user's own comments */}
-                                    {comment.author === CURRENT_USER_NAME && (
+                                    {/* Delete Button: only on the signed-in user's own comments */}
+                                    {comment.authorId === currentUser?.id && (
                                         <span className="ml-auto">
                                             <IconButton
                                                 label="Delete comment"

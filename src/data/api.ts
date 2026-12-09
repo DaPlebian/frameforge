@@ -33,7 +33,7 @@ export type LoadStatus = "loading" | "ready" | "error" | "signedOut";
 
 // describes what the server sends back from the account routes
 interface UserReply {
-    user:User | null;
+    user: User | null;
 }
 
 // describes what the server sends back after a new comment is saved
@@ -44,7 +44,15 @@ export interface SavedComment {
 
 // an error the server explained (for example, "Task title is required."),
 // so its message can be shown to the user as it is
-export class ServerError extends Error {}
+export class ServerError extends Error {
+    // the reply's status code (for example, 400 or 401)
+    status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
 
 // turns a failed reply into an error: the server's own explanation if it sent one,
 // or a general error if it didn't (for example, when the server isn't running)
@@ -53,7 +61,7 @@ async function readError(response: Response): Promise<Error> {
     const reply = await response.json().catch(() => null);
 
     if (typeof reply?.error === "string") {
-        return new ServerError(reply.error);
+        return new ServerError(reply.error, response.status);
     }
 
     return new Error(`The server replied with status ${response.status}.`);

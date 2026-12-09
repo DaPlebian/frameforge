@@ -54,7 +54,7 @@ try {
     for (const user of sampleUsers) {
         await client.query(
             "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4)",
-            [user.id, user.name, user.email, await hashPassword(SAMPLE_PASSWORD)], 
+            [user.id, user.name, user.email, await hashPassword(SAMPLE_PASSWORD)],
         );
     }
 
@@ -153,13 +153,15 @@ try {
     // inserts the comments, filling in task_id or asset_id depending on what each is on
     for (const comment of sampleComments) {
         await client.query(
-            `INSERT INTO comments (id, project_id, task_id, asset_id, author, text, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            `INSERT INTO comments (id, project_id, task_id, asset_id, author_id, author, text,
+                                   created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 comment.id,
                 comment.projectId,
                 comment.targetType === "task" ? comment.targetId : null,
                 comment.targetType === "asset" ? comment.targetId : null,
+                comment.authorId,
                 comment.author,
                 comment.text,
                 comment.createdAt,
@@ -167,14 +169,18 @@ try {
         );
     }
 
-    // inserts the activity history
+    // inserts the activity history, linking each entry to the sample account with its author's name
     for (const activity of sampleActivities) {
+        const author = sampleUsers.find((user) => user.name === activity.author);
+
         await client.query(
-            `INSERT INTO activities (id, project_id, author, action, target_name, detail, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            `INSERT INTO activities (id, project_id, author_id, author, action, target_name, detail,
+                                     created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 activity.id,
                 activity.projectId,
+                author?.id ?? null,
                 activity.author,
                 activity.action,
                 activity.targetName,

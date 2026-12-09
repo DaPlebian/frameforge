@@ -208,7 +208,10 @@ export interface Comment {
     targetType: CommentTarget;
     targetId: string;
 
-    // the name of the person who wrote it (becomes a user account in Phase 16)
+    // the ID of the account that wrote it (null if that account has been deleted)
+    authorId: string | null;
+
+    // the name of the person who wrote it, as it was when they wrote it
     author: string;
 
     text: string;
@@ -262,13 +265,21 @@ export interface FrameForgeData {
     activities: Activity[];
 }
 
+// creates the sample account IDs first, so sample comments can point at their authors
+const sampleUserIds = {
+    alex: crypto.randomUUID(),
+    sam: crypto.randomUUID(),
+    jordan: crypto.randomUUID(),
+    riley: crypto.randomUUID(),
+};
+
 // the sample accounts created by "npm run db:reset"
 // (their shared password is set in server/src/reset-db.ts)
 export const sampleUsers: User[] = [
-    { id: crypto.randomUUID(), name: "Alex Morgan", email: "alex@frameforge.test" },
-    { id: crypto.randomUUID(), name: "Sam Patel", email: "sam@frameforge.test" },
-    { id: crypto.randomUUID(), name: "Jordan Lee", email: "jordan@frameforge.test" },
-    { id: crypto.randomUUID(), name: "Riley Chen", email: "riley@frameforge.test" },
+    { id: sampleUserIds.alex, name: "Alex Morgan", email: "alex@frameforge.test" },
+    { id: sampleUserIds.sam, name: "Sam Patel", email: "sam@frameforge.test" },
+    { id: sampleUserIds.jordan, name: "Jordan Lee", email: "jordan@frameforge.test" },
+    { id: sampleUserIds.riley, name: "Riley Chen", email: "riley@frameforge.test" },
 ];
 
 // creates the sample project IDs first, so the sample tasks can refer to them
@@ -562,6 +573,7 @@ export const sampleComments: Comment[] = [
         projectId: sampleProjectIds.shortFilm,
         targetType: "task",
         targetId: sampleTaskIds.characterModel,
+        authorId: sampleUserIds.sam,
         author: "Sam Patel",
         text: "The silhouette reads really well now. Could we soften the shoulders a little before retopology?",
         createdAt: "2026-12-01T14:20:00.000Z",
@@ -572,6 +584,7 @@ export const sampleComments: Comment[] = [
         projectId: sampleProjectIds.shortFilm,
         targetType: "task",
         targetId: sampleTaskIds.characterModel,
+        authorId: sampleUserIds.jordan,
         author: "Jordan Lee",
         text: "Good call. I'll adjust them in the next pass.",
         createdAt: "2026-12-01T16:05:00.000Z",
@@ -582,6 +595,7 @@ export const sampleComments: Comment[] = [
         projectId: sampleProjectIds.shortFilm,
         targetType: "asset",
         targetId: sampleAssetIds.characterModel,
+        authorId: sampleUserIds.sam,
         author: "Sam Patel",
         text: "Version 2 looks great. Just checking the jacket folds before I approve it.",
         createdAt: "2026-12-03T10:30:00.000Z",

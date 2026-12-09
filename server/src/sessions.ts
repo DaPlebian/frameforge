@@ -8,6 +8,7 @@
     - Start a session when someone signs in, and give their browser a cookie for it.
     - Find the signed-in user from the cookie a request carries.
     - End a session when someone signs out.
+    - Turn away requests from anyone who isn't signed in.
 
     How It Works:
     Signing in creates a long random token. The browser keeps the token in a cookie and
@@ -18,14 +19,25 @@
 // imports the tools for random tokens and hashing from Node's crypto module
 import { createHash, randomBytes } from "node:crypto";
 
-// imports the types of a request and a response
-import type { Request, Response } from "express";
+// imports the types of a request, a response, and a middleware function
+import type { Request, RequestHandler, Response } from "express";
 
 // imports the database connection pool
 import { pool } from "./db.ts";
 
 // imports the account type shared with the front end
 import type { User } from "../../src/data/projects.ts";
+
+// tells TypeScript that response.locals can hold the signed-in user (requireSignIn puts it there)
+declare global {
+    // Express's own types are written as a namespace, so adding to them needs one too
+    // eslint-disable-next-line @typescript-eslint/no-namespace
+    namespace Express {
+        interface Locals {
+            user: User;
+        }
+    }
+}
 
 // the cookie's name
 const SESSION_COOKIE = "frameforge_session";
@@ -106,3 +118,20 @@ export async function endSession(request: Request, response: Response) {
 
     response.clearCookie(SESSION_COOKIE, { path: "/" });
 }
+
+// runs before the routes it protects: turns away anyone who isn't signed in,
+// and hands the signed-in user to the route in response.locals.user
+export const requireSignIn: RequestHandler = async (request, response, next) => {
+    const user = await getSessionUser(request);
+
+    if (!user) {
+        // 401 means "not signed in"
+        response.status(401).json({ error: "Please sign in to continue." });
+        return;
+    }
+
+    response.locals.user = user;
+
+    // passes the request on to the next function, the route itself
+    next();
+};

@@ -131,6 +131,9 @@ import ConfirmDialog from "./components/ConfirmDialog";
 // imports the message shown while the data loads, or if loading fails
 import LoadScreen from "./components/LoadScreen";
 
+// imports the context that shares the signed-in user with every page
+import { CurrentUserContext } from "./data/user";
+
 // imports the sign-in page shown to anyone who isn't signed in
 import AuthPage from "./pages/AuthPage";
 
@@ -273,7 +276,13 @@ function App() {
             return;
         }
 
-        // nothing of the signed-out user's is kept in memory
+        // the next person to sign in starts on the dashboard
+        navigate("/", { replace: true });
+        showSignIn();
+    }
+
+    // forgets everything belonging to the signed-in user, then shows the sign-in page
+    function showSignIn() {
         setCurrentUser(null);
         setProjectList([]);
         setStageList([]);
@@ -283,9 +292,6 @@ function App() {
         setActivityList([]);
         setTaskSearch("");
         setSaveError(null);
-
-        // the next person to sign in starts on the dashboard
-        navigate("/", { replace: true });
         setLoadStatus("signedOut");
     }
 
@@ -309,13 +315,19 @@ function App() {
         } catch (error) {
             console.error("Could not save the change:", error);
 
+            // the session has ended (for example, it expired), so the user needs to sign in again
+            if (error instanceof ServerError && error.status === 401) {
+                showSignIn();
+                return null;
+            }
+
             // shows the server's explanation if it gave one; otherwise the server probably isn't running
             setSaveError(
                 error instanceof ServerError
                     ? `Your change couldn't be saved: ${error.message}`
                     : "Your change couldn't be saved. Check that the server is running, then try again.",
             );
-            
+
             return null;
         }
     }
@@ -812,263 +824,267 @@ function App() {
         addActivity(activity);
     }
 
-
     // shows only the sign-in page to anyone who isn't signed in
     if (loadStatus === "signedOut") {
         return <AuthPage onSignedIn={reloadData} />;
     }
 
     return (
-        // main container for the entire application
-        <div className="min-h-screen bg-[#11121A] text-slate-100">
-            {/* SIDEBAR: Logo, Main Navigation, and the Signed-In User */}
-            <Sidebar user={currentUser} onSignOut={handleSignOut} />
+        // shares the signed-in user with every page and component inside
+        <CurrentUserContext value={currentUser}>
+            {/* main container for the entire application */}
+            <div className="min-h-screen bg-[#11121A] text-slate-100">
+                {/* SIDEBAR: Logo, Main Navigation, and the Signed-In User */}
+                <Sidebar user={currentUser} onSignOut={handleSignOut} />
 
-            {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
-            <main className="ml-64 min-h-screen">
-                {/* TOP BAR: Search, Notifications, and the Signed-In User */}
-                <Header
-                    search={taskSearch}
-                    onSearchChange={handleSearchChange}
-                    user={currentUser}
-                />
+                {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
+                <main className="ml-64 min-h-screen">
+                    {/* TOP BAR: Search, Notifications, and the Signed-In User */}
+                    <Header
+                        search={taskSearch}
+                        onSearchChange={handleSearchChange}
+                        user={currentUser}
+                    />
 
-                {/* MAIN PAGE CONTENT: a loading or error message until the data has loaded,
+                    {/* MAIN PAGE CONTENT: a loading or error message until the data has loaded,
                     then the page that matches the current address */}
-                {loadStatus !== "ready" ? (
-                    <LoadScreen status={loadStatus} onRetry={reloadData} />
-                ) : (
-                    <Routes>
-                        {/* Dashboard */}
-                        <Route
-                            path="/"
-                            element={
-                                <Dashboard
-                                userName={currentUser?.name ?? ""}
-                                    projects={projectList}
-                                    tasks={taskList}
-                                    activities={activityList}
-                                    onNewProject={handleNewProject}
-                                    onEditProject={handleEditProject}
-                                    onDeleteProject={(project) => setDeletingProject(project)}
-                                />
-                            }
-                        />
-
-                        {/* Project Details: a layout whose tabs are the routes nested inside it */}
-                        <Route
-                            path="/projects/:projectId"
-                            element={
-                                <ProjectDetails
-                                    projects={projectList}
-                                    stages={stageList}
-                                    tasks={taskList}
-                                    assets={assetList}
-                                    comments={commentList}
-                                    activities={activityList}
-                                />
-                            }
-                        >
-                            {/* Overview Tab (/projects/:projectId) */}
-                            <Route index element={<ProjectOverview />} />
-
-                            {/* Pipeline Tab (/projects/:projectId/pipeline) */}
+                    {loadStatus !== "ready" ? (
+                        <LoadScreen status={loadStatus} onRetry={reloadData} />
+                    ) : (
+                        <Routes>
+                            {/* Dashboard */}
                             <Route
-                                path="pipeline"
+                                path="/"
                                 element={
-                                    <ProjectPipeline
-                                        onAddStage={handleAddStage}
-                                        onUpdateStage={handleUpdateStage}
-                                        onMoveStage={handleMoveStage}
-                                        onDeleteStage={handleDeleteStage}
+                                    <Dashboard
+                                        userName={currentUser?.name ?? ""}
+                                        projects={projectList}
+                                        tasks={taskList}
+                                        activities={activityList}
+                                        onNewProject={handleNewProject}
+                                        onEditProject={handleEditProject}
+                                        onDeleteProject={(project) => setDeletingProject(project)}
                                     />
                                 }
                             />
 
-                            {/* Board Tab (/projects/:projectId/board) */}
+                            {/* Project Details: a layout whose tabs are the routes nested inside it */}
                             <Route
-                                path="board"
+                                path="/projects/:projectId"
                                 element={
-                                    <ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />
-                                }
-                            />
-
-                            {/* Assets Tab (/projects/:projectId/assets) */}
-                            <Route
-                                path="assets"
-                                element={
-                                    <ProjectAssets
-                                        onAddAsset={handleAddAsset}
-                                        onUpdateAsset={handleUpdateAsset}
-                                        onDeleteAsset={handleDeleteAsset}
+                                    <ProjectDetails
+                                        projects={projectList}
+                                        stages={stageList}
+                                        tasks={taskList}
+                                        assets={assetList}
+                                        comments={commentList}
+                                        activities={activityList}
                                     />
                                 }
-                            />
+                            >
+                                {/* Overview Tab (/projects/:projectId) */}
+                                <Route index element={<ProjectOverview />} />
 
-                            {/* Asset Page (/projects/:projectId/assets/:assetId) */}
+                                {/* Pipeline Tab (/projects/:projectId/pipeline) */}
+                                <Route
+                                    path="pipeline"
+                                    element={
+                                        <ProjectPipeline
+                                            onAddStage={handleAddStage}
+                                            onUpdateStage={handleUpdateStage}
+                                            onMoveStage={handleMoveStage}
+                                            onDeleteStage={handleDeleteStage}
+                                        />
+                                    }
+                                />
+
+                                {/* Board Tab (/projects/:projectId/board) */}
+                                <Route
+                                    path="board"
+                                    element={
+                                        <ProjectBoard onChangeTaskStatus={handleChangeTaskStatus} />
+                                    }
+                                />
+
+                                {/* Assets Tab (/projects/:projectId/assets) */}
+                                <Route
+                                    path="assets"
+                                    element={
+                                        <ProjectAssets
+                                            onAddAsset={handleAddAsset}
+                                            onUpdateAsset={handleUpdateAsset}
+                                            onDeleteAsset={handleDeleteAsset}
+                                        />
+                                    }
+                                />
+
+                                {/* Asset Page (/projects/:projectId/assets/:assetId) */}
+                                <Route
+                                    path="assets/:assetId"
+                                    element={
+                                        <AssetPage
+                                            onUpdateAsset={handleUpdateAsset}
+                                            onDeleteAsset={handleDeleteAsset}
+                                            onAddVersion={handleAddVersion}
+                                            onApproveVersion={handleApproveVersion}
+                                            onAddComment={handleAddComment}
+                                            onDeleteComment={handleDeleteComment}
+                                        />
+                                    }
+                                />
+
+                                {/* Analytics Tab (/projects/:projectId/analytics) */}
+                                <Route path="analytics" element={<ProjectAnalytics />} />
+                            </Route>
+
+                            {/* Task Details */}
                             <Route
-                                path="assets/:assetId"
+                                path="/projects/:projectId/tasks/:taskId"
                                 element={
-                                    <AssetPage
-                                        onUpdateAsset={handleUpdateAsset}
-                                        onDeleteAsset={handleDeleteAsset}
-                                        onAddVersion={handleAddVersion}
-                                        onApproveVersion={handleApproveVersion}
+                                    <TaskDetails
+                                        projects={projectList}
+                                        stages={stageList}
+                                        tasks={taskList}
+                                        assets={assetList}
+                                        comments={commentList}
+                                        onEditTask={handleEditTask}
                                         onAddComment={handleAddComment}
                                         onDeleteComment={handleDeleteComment}
+                                        onDeleteTask={(task) => setDeletingTask(task)}
                                     />
                                 }
                             />
 
-                            {/* Analytics Tab (/projects/:projectId/analytics) */}
-                            <Route path="analytics" element={<ProjectAnalytics />} />
-                        </Route>
+                            {/* My Projects */}
+                            <Route
+                                path="/projects"
+                                element={
+                                    <Projects
+                                        projects={projectList}
+                                        tasks={taskList}
+                                        onNewProject={handleNewProject}
+                                        onEditProject={handleEditProject}
+                                        onDeleteProject={(project) => setDeletingProject(project)}
+                                    />
+                                }
+                            />
 
-                        {/* Task Details */}
-                        <Route
-                            path="/projects/:projectId/tasks/:taskId"
-                            element={
-                                <TaskDetails
-                                    projects={projectList}
-                                    stages={stageList}
-                                    tasks={taskList}
-                                    assets={assetList}
-                                    comments={commentList}
-                                    onEditTask={handleEditTask}
-                                    onAddComment={handleAddComment}
-                                    onDeleteComment={handleDeleteComment}
-                                    onDeleteTask={(task) => setDeletingTask(task)}
-                                />
-                            }
-                        />
+                            {/* My Tasks */}
+                            <Route
+                                path="/tasks"
+                                element={
+                                    <Tasks
+                                        projects={projectList}
+                                        stages={stageList}
+                                        tasks={taskList}
+                                        search={taskSearch}
+                                        onNewTask={handleNewTask}
+                                        onEditTask={handleEditTask}
+                                        onDeleteTask={(task) => setDeletingTask(task)}
+                                    />
+                                }
+                            />
 
-                        {/* My Projects */}
-                        <Route
-                            path="/projects"
-                            element={
-                                <Projects
-                                    projects={projectList}
-                                    tasks={taskList}
-                                    onNewProject={handleNewProject}
-                                    onEditProject={handleEditProject}
-                                    onDeleteProject={(project) => setDeletingProject(project)}
-                                />
-                            }
-                        />
+                            {/* Asset Library */}
+                            <Route
+                                path="/assets"
+                                element={
+                                    <AssetLibrary
+                                        projects={projectList}
+                                        stages={stageList}
+                                        assets={assetList}
+                                    />
+                                }
+                            />
 
-                        {/* My Tasks */}
-                        <Route
-                            path="/tasks"
-                            element={
-                                <Tasks
-                                    projects={projectList}
-                                    stages={stageList}
-                                    tasks={taskList}
-                                    search={taskSearch}
-                                    onNewTask={handleNewTask}
-                                    onEditTask={handleEditTask}
-                                    onDeleteTask={(task) => setDeletingTask(task)}
-                                />
-                            }
-                        />
+                            {/* Calendar (placeholder until Phase 14) */}
+                            <Route
+                                path="/calendar"
+                                element={<Calendar projects={projectList} tasks={taskList} />}
+                            />
 
-                        {/* Asset Library */}
-                        <Route
-                            path="/assets"
-                            element={
-                                <AssetLibrary
-                                    projects={projectList}
-                                    stages={stageList}
-                                    assets={assetList}
-                                />
-                            }
-                        />
+                            {/* Settings (placeholder until Phase 16) */}
+                            <Route
+                                path="/settings"
+                                element={
+                                    <ComingSoon
+                                        title="Settings"
+                                        message="Account, team, and workspace preferences."
+                                        phase="16"
+                                    />
+                                }
+                            />
 
-                        {/* Calendar (placeholder until Phase 14) */}
-                        <Route
-                            path="/calendar"
-                            element={<Calendar projects={projectList} tasks={taskList} />}
-                        />
+                            {/* any address that doesn't match a page above */}
+                            <Route
+                                path="*"
+                                element={
+                                    <NotFound
+                                        title="Page not found"
+                                        message="The page you're looking for doesn't exist."
+                                    />
+                                }
+                            />
+                        </Routes>
+                    )}
+                </main>
 
-                        {/* Settings (placeholder until Phase 16) */}
-                        <Route
-                            path="/settings"
-                            element={
-                                <ComingSoon
-                                    title="Settings"
-                                    message="Account, team, and workspace preferences."
-                                    phase="16"
-                                />
-                            }
-                        />
-
-                        {/* any address that doesn't match a page above */}
-                        <Route
-                            path="*"
-                            element={
-                                <NotFound
-                                    title="Page not found"
-                                    message="The page you're looking for doesn't exist."
-                                />
-                            }
-                        />
-                    </Routes>
+                {/* displays the project modal when creating or editing a project */}
+                {showProjectModal && (
+                    <ProjectModal
+                        onClose={() => {
+                            setShowProjectModal(false);
+                            setEditingProject(null);
+                        }}
+                        onSave={handleSaveProject}
+                        editingProject={editingProject}
+                    />
                 )}
-            </main>
 
-            {/* displays the project modal when creating or editing a project */}
-            {showProjectModal && (
-                <ProjectModal
-                    onClose={() => {
-                        setShowProjectModal(false);
-                        setEditingProject(null);
-                    }}
-                    onSave={handleSaveProject}
-                    editingProject={editingProject}
-                />
-            )}
+                {/* displays the task modal when creating or editing a task */}
+                {showTaskModal && (
+                    <TaskModal
+                        onClose={() => {
+                            setShowTaskModal(false);
+                            setEditingTask(null);
+                        }}
+                        onSave={handleSaveTask}
+                        projects={projectList}
+                        stages={stageList}
+                        tasks={taskList}
+                        initialTask={editingTask ?? undefined}
+                    />
+                )}
 
-            {/* displays the task modal when creating or editing a task */}
-            {showTaskModal && (
-                <TaskModal
-                    onClose={() => {
-                        setShowTaskModal(false);
-                        setEditingTask(null);
-                    }}
-                    onSave={handleSaveTask}
-                    projects={projectList}
-                    stages={stageList}
-                    tasks={taskList}
-                    initialTask={editingTask ?? undefined}
-                />
-            )}
+                {/* Delete Project Confirmation Dialog */}
+                {deletingProject && (
+                    <ConfirmDialog
+                        title="Delete Project?"
+                        itemName={deletingProject.name}
+                        details="All of its stages, tasks, and assets will also be deleted."
+                        confirmLabel="Delete Project"
+                        onConfirm={handleDeleteProject}
+                        onCancel={() => setDeletingProject(null)}
+                    />
+                )}
 
-            {/* Delete Project Confirmation Dialog */}
-            {deletingProject && (
-                <ConfirmDialog
-                    title="Delete Project?"
-                    itemName={deletingProject.name}
-                    details="All of its stages, tasks, and assets will also be deleted."
-                    confirmLabel="Delete Project"
-                    onConfirm={handleDeleteProject}
-                    onCancel={() => setDeletingProject(null)}
-                />
-            )}
+                {/* Save Error Message */}
+                {saveError && (
+                    <ErrorToast message={saveError} onDismiss={() => setSaveError(null)} />
+                )}
 
-            {/* Save Error Message */}
-            {saveError && <ErrorToast message={saveError} onDismiss={() => setSaveError(null)} />}
-
-            {/* Delete Task Confirmation Dialog */}
-            {deletingTask && (
-                <ConfirmDialog
-                    title="Delete Task?"
-                    itemName={deletingTask.title}
-                    confirmLabel="Delete Task"
-                    onConfirm={handleDeleteTask}
-                    onCancel={() => setDeletingTask(null)}
-                />
-            )}
-        </div>
+                {/* Delete Task Confirmation Dialog */}
+                {deletingTask && (
+                    <ConfirmDialog
+                        title="Delete Task?"
+                        itemName={deletingTask.title}
+                        confirmLabel="Delete Task"
+                        onConfirm={handleDeleteTask}
+                        onCancel={() => setDeletingTask(null)}
+                    />
+                )}
+            </div>
+        </CurrentUserContext>
     );
 }
 

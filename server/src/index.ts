@@ -30,6 +30,9 @@ import { commentRoutes } from "./routes/comments.ts";
 // imports the routes for signing up, signing in, and signing out
 import { authRoutes } from "./routes/auth.ts";
 
+// imports the function that turns away anyone who isn't signed in
+import { requireSignIn } from "./sessions.ts";
+
 // imports the functions that answer unknown addresses and errors
 import { handleError, handleUnknownRoute } from "./errors.ts";
 
@@ -58,7 +61,7 @@ app.get("/api/health", async (_request, response) => {
 });
 
 // sends all of FrameForge's data, which the app loads when it starts
-app.get("/api/data", async (_request, response) => {
+app.get("/api/data", requireSignIn, async (_request, response) => {
     try {
         response.json(await loadAllData());
     } catch (error) {
@@ -70,12 +73,15 @@ app.get("/api/data", async (_request, response) => {
 });
 
 // places each group of routes under its own address
-app.use("/api/projects", projectRoutes);
-app.use("/api/stages", stageRoutes);
-app.use("/api/tasks", taskRoutes);
-app.use("/api/assets", assetRoutes);
-app.use("/api/comments", commentRoutes);
-app.use("/api/auth", authRoutes); 
+// (requireSignIn runs first, so only signed-in users reach these routes)
+app.use("/api/projects", requireSignIn, projectRoutes);
+app.use("/api/stages", requireSignIn, stageRoutes);
+app.use("/api/tasks", requireSignIn, taskRoutes);
+app.use("/api/assets", requireSignIn, assetRoutes);
+app.use("/api/comments", requireSignIn, commentRoutes);
+
+// the account routes stay open, since people have to reach them to sign in
+app.use("/api/auth", authRoutes);
 
 // answers any other /api address with 404, as JSON (after every route, so it only gets the leftovers)
 app.use("/api", handleUnknownRoute);

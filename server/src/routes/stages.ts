@@ -38,7 +38,13 @@ stageRoutes.post("/", async (request, response) => {
             [stage.id, stage.projectId, stage.name, stage.description, stage.order],
         );
 
-        return recordActivity(client, stage.projectId, "added stage", stage.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            stage.projectId,
+            "added stage",
+            stage.name,
+        );
     });
 
     response.status(201).json(activity);
@@ -46,7 +52,7 @@ stageRoutes.post("/", async (request, response) => {
 
 // PATCH /api/stages/positions: saves the new positions of reordered stages, in one transaction
 stageRoutes.patch("/positions", async (request, response) => {
-    const positions = readStagePositions(request.body)
+    const positions = readStagePositions(request.body);
 
     await withTransaction(async (client) => {
         for (const stage of positions) {
@@ -76,7 +82,13 @@ stageRoutes.put("/:id", async (request, response) => {
         const updated = result.rows[0];
         if (!updated) return null;
 
-        return recordActivity(client, updated.projectId, "updated stage", stage.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            updated.projectId,
+            "updated stage",
+            stage.name,
+        );
     });
 
     if (!activity) {
@@ -101,7 +113,13 @@ stageRoutes.delete("/:id", async (request, response) => {
         const deleted = result.rows[0];
         if (!deleted) return null;
 
-        return recordActivity(client, deleted.projectId, "deleted stage", deleted.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            deleted.projectId,
+            "deleted stage",
+            deleted.name,
+        );
     });
 
     if (!activity) {

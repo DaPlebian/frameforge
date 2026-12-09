@@ -86,7 +86,13 @@ assetRoutes.post("/", async (request, response) => {
 
         await insertAssetTasks(client, asset.id, asset.taskIds);
 
-        return recordActivity(client, asset.projectId, "added asset", asset.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            asset.projectId,
+            "added asset",
+            asset.name,
+        );
     });
 
     response.status(201).json(activity);
@@ -125,7 +131,13 @@ assetRoutes.put("/:id", async (request, response) => {
         await client.query("DELETE FROM asset_tasks WHERE asset_id = $1", [assetId]);
         await insertAssetTasks(client, assetId, asset.taskIds);
 
-        return recordActivity(client, updated.projectId, "updated asset", updated.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            updated.projectId,
+            "updated asset",
+            updated.name,
+        );
     });
 
     if (!activity) {
@@ -157,6 +169,7 @@ assetRoutes.post("/:id/versions", async (request, response) => {
 
         return recordActivity(
             client,
+            response.locals.user,
             updated.projectId,
             `added version ${version.number} of`,
             updated.name,
@@ -191,6 +204,7 @@ assetRoutes.patch("/:id/approval", async (request, response) => {
 
         return recordActivity(
             client,
+            response.locals.user,
             updated.projectId,
             `approved version ${versionNumber} of`,
             updated.name,
@@ -218,7 +232,13 @@ assetRoutes.delete("/:id", async (request, response) => {
         const deleted = result.rows[0];
         if (!deleted) return null;
 
-        return recordActivity(client, deleted.projectId, "deleted asset", deleted.name);
+        return recordActivity(
+            client,
+            response.locals.user,
+            deleted.projectId,
+            "deleted asset",
+            deleted.name,
+        );
     });
 
     if (!activity) {

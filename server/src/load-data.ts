@@ -126,7 +126,7 @@ export async function loadAllData(): Promise<FrameForgeData> {
             `SELECT id, project_id AS "projectId",
                     CASE WHEN task_id IS NOT NULL THEN 'task' ELSE 'asset' END AS "targetType",
                     COALESCE(task_id, asset_id) AS "targetId",
-                    author, text, created_at AS "createdAt"
+                    author_id AS "authorId", author, text, created_at AS "createdAt"
              FROM comments
              ORDER BY created_at`,
         ),

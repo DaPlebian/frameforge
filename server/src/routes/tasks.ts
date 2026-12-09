@@ -65,7 +65,13 @@ taskRoutes.post("/", async (request, response) => {
 
         await insertDependencies(client, task.id, task.dependsOn);
 
-        return recordActivity(client, task.projectId, "created task", task.title);
+        return recordActivity(
+            client,
+            response.locals.user,
+            task.projectId,
+            "created task",
+            task.title,
+        );
     });
 
     response.status(201).json(activity);
@@ -112,6 +118,7 @@ taskRoutes.put("/:id", async (request, response) => {
         if (task.status !== oldTask.status) {
             return recordActivity(
                 client,
+                response.locals.user,
                 oldTask.projectId,
                 "moved",
                 task.title,
@@ -119,7 +126,13 @@ taskRoutes.put("/:id", async (request, response) => {
             );
         }
 
-        return recordActivity(client, oldTask.projectId, "updated task", task.title);
+        return recordActivity(
+            client,
+            response.locals.user,
+            oldTask.projectId,
+            "updated task",
+            task.title,
+        );
     });
 
     if (!activity) {
@@ -144,7 +157,14 @@ taskRoutes.patch("/:id", async (request, response) => {
         const moved = result.rows[0];
         if (!moved) return null;
 
-        return recordActivity(client, moved.projectId, "moved", moved.title, `to ${status}`);
+        return recordActivity(
+            client,
+            response.locals.user,
+            moved.projectId,
+            "moved",
+            moved.title,
+            `to ${status}`,
+        );
     });
 
     if (!activity) {
@@ -168,7 +188,13 @@ taskRoutes.delete("/:id", async (request, response) => {
         const deleted = result.rows[0];
         if (!deleted) return null;
 
-        return recordActivity(client, deleted.projectId, "deleted task", deleted.title);
+        return recordActivity(
+            client,
+            response.locals.user,
+            deleted.projectId,
+            "deleted task",
+            deleted.title,
+        );
     });
 
     if (!activity) {
