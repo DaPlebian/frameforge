@@ -15,8 +15,12 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
-    languageOptions: {
+        languageOptions: {
       globals: globals.browser,
+    },
+    rules: {
+      // allows unused parameters whose names start with _ (Express's error handler needs four)
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 ])

@@ -21,20 +21,15 @@ import { withTransaction } from "../db.ts";
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
 
-// imports the data type shared with the front end
-import type { Stage } from "../../../src/data/projects.ts";
-
-// describes what the app sends when stages are reordered: each stage's new position
-interface PositionsBody {
-    positions: Pick<Stage, "id" | "order">[];
-}
+// imports the functions that check the data the app sends
+import { readStage, readStagePositions } from "../validation.ts";
 
 // groups the stage routes; index.ts places them under /api/stages
 export const stageRoutes = Router();
 
 // POST /api/stages: adds a stage, and sends back the activity entry
 stageRoutes.post("/", async (request, response) => {
-    const stage: Stage = request.body;
+    const stage = readStage(request.body);
 
     const activity = await withTransaction(async (client) => {
         await client.query(
@@ -51,7 +46,7 @@ stageRoutes.post("/", async (request, response) => {
 
 // PATCH /api/stages/positions: saves the new positions of reordered stages, in one transaction
 stageRoutes.patch("/positions", async (request, response) => {
-    const { positions }: PositionsBody = request.body;
+    const positions = readStagePositions(request.body)
 
     await withTransaction(async (client) => {
         for (const stage of positions) {
@@ -67,7 +62,7 @@ stageRoutes.patch("/positions", async (request, response) => {
 
 // PUT /api/stages/:id: updates a stage's name and description, and sends back the activity entry
 stageRoutes.put("/:id", async (request, response) => {
-    const stage: Stage = request.body;
+    const stage = readStage(request.body);
 
     const activity = await withTransaction(async (client) => {
         // RETURNING sends back the updated row's project, which the activity entry needs

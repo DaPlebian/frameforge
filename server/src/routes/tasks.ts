@@ -22,8 +22,11 @@ import type { PoolClient } from "pg";
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
 
-// imports the data types shared with the front end
-import type { Task, TaskStatus } from "../../../src/data/projects.ts";
+// imports the data type shared with the front end
+import type { TaskStatus } from "../../../src/data/projects.ts";
+
+// imports the functions that check the data the app sends
+import { readTask, readTaskStatus } from "../validation.ts";
 
 // groups the task routes; index.ts places them under /api/tasks
 export const taskRoutes = Router();
@@ -40,7 +43,7 @@ async function insertDependencies(client: PoolClient, taskId: string, dependsOn:
 
 // POST /api/tasks: creates a task and its dependencies, and sends back the activity entry
 taskRoutes.post("/", async (request, response) => {
-    const task: Task = request.body;
+    const task = readTask(request.body);
 
     const activity = await withTransaction(async (client) => {
         await client.query(
@@ -70,7 +73,7 @@ taskRoutes.post("/", async (request, response) => {
 
 // PUT /api/tasks/:id: replaces a task's details and dependencies, and sends back the activity entry
 taskRoutes.put("/:id", async (request, response) => {
-    const task: Task = request.body;
+    const task = readTask(request.body);
     const taskId = request.params.id;
 
     // becomes null if no task has this ID
@@ -129,7 +132,7 @@ taskRoutes.put("/:id", async (request, response) => {
 
 // PATCH /api/tasks/:id: changes only a task's status (used by the Board tab)
 taskRoutes.patch("/:id", async (request, response) => {
-    const { status }: { status: TaskStatus } = request.body;
+    const status = readTaskStatus(request.body);
 
     const activity = await withTransaction(async (client) => {
         const result = await client.query<{ projectId: string; title: string }>(

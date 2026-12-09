@@ -20,21 +20,15 @@ import { pool, withTransaction } from "../db.ts";
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
 
-// imports the data types shared with the front end
-import type { Project, Stage } from "../../../src/data/projects.ts";
-
-// describes what the app sends when it creates a project
-interface NewProjectBody {
-    project: Project;
-    stages: Stage[];
-}
+// imports the functions that check the data the app sends
+import { readNewProject, readProject } from "../validation.ts";
 
 // groups the project routes; index.ts places them under /api/projects
 export const projectRoutes = Router();
 
 // POST /api/projects: creates a project and its stages, and sends back the activity entry
 projectRoutes.post("/", async (request, response) => {
-    const { project, stages }: NewProjectBody = request.body;
+    const { project, stages } = readNewProject(request.body);
 
     const activity = await withTransaction(async (client) => {
         await client.query(
@@ -68,7 +62,7 @@ projectRoutes.post("/", async (request, response) => {
 
 // PUT /api/projects/:id: replaces a project's details, and sends back the activity entry
 projectRoutes.put("/:id", async (request, response) => {
-    const project: Project = request.body;
+    const project = readProject(request.body);
     const projectId = request.params.id;
 
     // becomes null if no project has this ID

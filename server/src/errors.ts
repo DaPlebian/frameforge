@@ -1,0 +1,67 @@
+/*
+    errors.ts
+
+    Purpose:
+    Turns errors into clear replies the app can show.
+
+    Responsibilities:
+    - Answer requests for API addresses that don't exist with 404.
+    - Answer problems with the data sent with 400 (or 409 for duplicates),
+      saying what was wrong.
+    - Answer anything unexpected with 500, and log it for the developer.
+*/
+
+// imports the types of a normal route function and an error-handling function
+import type { ErrorRequestHandler, RequestHandler } from "express";
+
+// imports the error the validation checks throw
+import { ValidationError } from "./validation.ts";
+
+// describes the reply sent for one kind of database error
+interface ErrorReply {
+    status: number;
+    message: string;
+}
+
+// PostgreSQL's codes for data it refused, and the reply each one gets
+// (the full list: postgresql.org/docs/current/errcodes-appendix.html)
+const DATABASE_ERRORS: Record<string, ErrorReply> = {
+    "22P02": { status: 400, message: "A value has the wrong format." },
+    "22007": { status: 400, message: "A date is not valid." },
+    "22008": { status: 400, message: "A date is out of range." },
+    "23502": { status: 400, message: "A required value is missing." },
+    "23503": { status: 400, message: "The change refers to something that doesn't exist." },
+    "23505": { status: 409, message: "Something with the same ID or number already exists." },
+    "23514": { status: 400, message: "A value isn't one FrameForge allows." },
+};
+
+// answers requests for /api addresses that no route handles
+export const handleUnknownRoute: RequestHandler = (_request, response) => {
+    response.status(404).json({ error: "There is no API route at this address." });
+};
+
+// handles any error a route throws; Express knows it handles errors because it takes four values
+export const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
+    // the data failed one of the checks in validation.ts
+    if (error instanceof ValidationError) {
+        response.status(400).json({ error: error.message });
+        return;
+    }
+
+    // express.json couldn't read the request body, because it wasn't valid JSON
+    if (error.type === "entity.parse.failed") {
+        response.status(400).json({ error: "The request body isn't valid JSON." });
+        return;
+    }
+
+    // the database refused the data (the checks above should catch almost everything first)
+    const databaseError: ErrorReply | undefined = DATABASE_ERRORS[error.code];
+    if (databaseError) {
+        response.status(databaseError.status).json({ error: databaseError.message });
+        return;
+    }
+
+    // anything else is a bug or an outage, so the details are logged for the developer only
+    console.error("Request failed:", error);
+    response.status(500).json({ error: "Something went wrong on the server." });
+};

@@ -20,23 +20,26 @@ import { pool, withTransaction } from "../db.ts";
 import { recordActivity } from "../activity.ts";
 
 // imports the data types and the current user's name, shared with the front end
-import type { Comment, CommentDetails } from "../../../src/data/projects.ts";
+import type { Comment } from "../../../src/data/projects.ts";
 import { CURRENT_USER_NAME } from "../../../src/data/user.ts";
+
+// imports the function that checks the data the app sends
+import { readCommentDetails } from "../validation.ts";
 
 // groups the comment routes; index.ts places them under /api/comments
 export const commentRoutes = Router();
 
 // POST /api/comments: adds a comment, and sends back the saved comment and the activity entry
 commentRoutes.post("/", async (request, response) => {
-    const details: CommentDetails = request.body;
+    const details = readCommentDetails(request.body);
 
     const saved = await withTransaction(async (client) => {
-        // finds the name of the task or asset being commented on
+        // finds the name of the task or asset being commented on, in the comment's project
         const target = await client.query<{ name: string }>(
             details.targetType === "task"
-                ? "SELECT title AS name FROM tasks WHERE id = $1"
-                : "SELECT name FROM assets WHERE id = $1",
-            [details.targetId],
+                ? "SELECT title AS name FROM tasks WHERE id = $1 AND project_id = $2"
+                : "SELECT name FROM assets WHERE id = $1 AND project_id = $2",
+            [details.targetId, details.projectId],
         );
 
         const targetName = target.rows[0]?.name;

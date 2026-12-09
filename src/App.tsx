@@ -67,6 +67,7 @@ import {
     updateStage,
     updateTask,
     updateTaskStatus,
+    ServerError,
     type LoadStatus,
 } from "./data/api";
 
@@ -260,9 +261,14 @@ function App() {
             return result;
         } catch (error) {
             console.error("Could not save the change:", error);
+
+            // shows the server's explanation if it gave one; otherwise the server probably isn't running
             setSaveError(
-                "Your change couldn't be saved. Check that the server is running, then try again.",
+                error instanceof ServerError
+                    ? `Your change couldn't be saved: ${error.message}`
+                    : "Your change couldn't be saved. Check that the server is running, then try again.",
             );
+            
             return null;
         }
     }

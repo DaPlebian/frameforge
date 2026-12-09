@@ -22,19 +22,11 @@ import type { PoolClient } from "pg";
 // imports the function that records activity entries
 import { recordActivity } from "../activity.ts";
 
-// imports the data types shared with the front end
-import type { Asset, AssetStatus, AssetVersion } from "../../../src/data/projects.ts";
+// imports the data type shared with the front end
+import type { AssetVersion } from "../../../src/data/projects.ts";
 
-// describes what the app sends when it approves a version
-interface ApprovalBody {
-    versionNumber: number;
-
-    // the asset's status after the approval (Approved only if the newest version was approved)
-    status: AssetStatus;
-
-    // stored as "YYYY-MM-DD"
-    updatedAt: string;
-}
+// imports the functions that check the data the app sends
+import { readApproval, readAsset, readVersion } from "../validation.ts";
 
 // describes an asset row returned after a change, for the activity entry
 interface ChangedAssetRow {
@@ -67,7 +59,7 @@ async function insertVersion(client: PoolClient, assetId: string, version: Asset
 // POST /api/assets: creates an asset with its versions and linked tasks,
 // and sends back the activity entry
 assetRoutes.post("/", async (request, response) => {
-    const asset: Asset = request.body;
+    const asset = readAsset(request.body);
 
     const activity = await withTransaction(async (client) => {
         await client.query(
@@ -103,7 +95,7 @@ assetRoutes.post("/", async (request, response) => {
 // PUT /api/assets/:id: replaces an asset's details and linked tasks (its versions stay),
 // and sends back the activity entry
 assetRoutes.put("/:id", async (request, response) => {
-    const asset: Asset = request.body;
+    const asset = readAsset(request.body);
     const assetId = request.params.id;
 
     const activity = await withTransaction(async (client) => {
@@ -147,7 +139,7 @@ assetRoutes.put("/:id", async (request, response) => {
 // POST /api/assets/:id/versions: adds a version, which then needs review,
 // and sends back the activity entry
 assetRoutes.post("/:id/versions", async (request, response) => {
-    const version: AssetVersion = request.body;
+    const version = readVersion(request.body);
     const assetId = request.params.id;
 
     const activity = await withTransaction(async (client) => {
@@ -182,12 +174,14 @@ assetRoutes.post("/:id/versions", async (request, response) => {
 // PATCH /api/assets/:id/approval: approves one of an asset's versions,
 // and sends back the activity entry
 assetRoutes.patch("/:id/approval", async (request, response) => {
-    const { versionNumber, status, updatedAt }: ApprovalBody = request.body;
+    const { versionNumber, status, updatedAt } = readApproval(request.body);
 
     const activity = await withTransaction(async (client) => {
+        // EXISTS only lets the update happen if the asset has a version with that number
         const result = await client.query<ChangedAssetRow>(
             `UPDATE assets SET approved_version = $2, status = $3, updated_at = $4
              WHERE id = $1
+                AND EXISTS (SELECT 1 FROM asset_versions WHERE asset_id = $1 AND number = $2)
              RETURNING project_id AS "projectId", name`,
             [request.params.id, versionNumber, status, updatedAt],
         );
@@ -204,7 +198,7 @@ assetRoutes.patch("/:id/approval", async (request, response) => {
     });
 
     if (!activity) {
-        response.status(404).json({ error: "Asset not found." });
+        response.status(404).json({ error: "Asset or version not found." });
         return;
     }
 

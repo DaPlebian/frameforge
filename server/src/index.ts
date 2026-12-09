@@ -7,12 +7,12 @@
     Responsibilities:
     - Create the Express application.
     - Define the API's routes: a health check, loading all data, and saving changes.
-    - Turn any unexpected error into a 500 reply.
+    - Answer unknown addresses and error with clear replies (see errors.ts).
     - Listen for requests on the port set in .env.
 */
 
 // imports the Express web framework, and the type of an error-handling function
-import express, { type ErrorRequestHandler } from "express";
+import express from "express";
 
 // imports the database connection pool
 import { pool } from "./db.ts";
@@ -26,6 +26,9 @@ import { stageRoutes } from "./routes/stages.ts";
 import { taskRoutes } from "./routes/tasks.ts";
 import { assetRoutes } from "./routes/assets.ts";
 import { commentRoutes } from "./routes/comments.ts";
+
+// imports the functions that answer unknown addresses and errors
+import { handleError, handleUnknownRoute } from "./errors.ts";
 
 // the port the server listens on (3001 unless .env says otherwise)
 const PORT = Number(process.env.PORT ?? 3001);
@@ -70,11 +73,10 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/comments", commentRoutes);
 
-// handles any error a route throws; Express knows it handles errors because it takes four values
-const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
-    console.error("Request failed:", error);
-    response.status(500).json({ error: "Something went wrong on the server." });
-};
+// answers any other /api address with 404, as JSON (after every route, so it only gets the leftovers)
+app.use("/api", handleUnknownRoute);
+
+// handles any error a route throws (always added last)
 app.use(handleError);
 
 // starts listening for requests

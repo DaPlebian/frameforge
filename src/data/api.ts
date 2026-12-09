@@ -8,7 +8,8 @@
     - Load all of FrameForge's data from the server.
     - Save every change: projects, stages, tasks, assets, versions, and comments.
     - Return the activity entries the server records for those changes.
-    - Turn a failed request into an error the app can show.
+    - Turn a failed request into an error the app can show, using the server's own
+      explanation when it sends one.
 */
 
 // imports the data types
@@ -35,6 +36,23 @@ export interface SavedComment {
     activity: Activity;
 }
 
+// an error the server explained (for example, "Task title is required."),
+// so its message can be shown to the user as it is
+export class ServerError extends Error {}
+
+// turns a failed reply into an error: the server's own explanation if it sent one,
+// or a general error if it didn't (for example, when the server isn't running)
+async function readError(response: Response): Promise<Error> {
+    // .catch turns a reply with no JSON into null, instead of a second error
+    const reply = await response.json().catch(() => null);
+
+    if (typeof reply?.error === "string") {
+        return new ServerError(reply.error);
+    }
+
+    return new Error(`The server replied with status ${response.status}.`);
+}
+
 // asks the server for all of FrameForge's data
 export async function fetchData(): Promise<FrameForgeData> {
     // sends the request; Vite passes anything starting with /api on to the server
@@ -43,7 +61,7 @@ export async function fetchData(): Promise<FrameForgeData> {
     // fetch only fails by itself when the server can't be reached at all,
     // so an error reply (like 500) has to be checked for here
     if (!response.ok) {
-        throw new Error(`The server replied with status ${response.status}.`);
+        throw await readError(response);
     }
 
     // reads the reply's JSON text back into objects
@@ -68,7 +86,7 @@ async function sendChange<Result = void>(
     });
 
     if (!response.ok) {
-        throw new Error(`The server replied with status ${response.status}.`);
+        throw await readError(response);
     }
 
     // 204 means the server sent nothing back, so there is no JSON to read

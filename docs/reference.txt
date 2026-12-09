@@ -4,11 +4,11 @@ FRAMEFORGE - DEVELOPER REFERENCE SHEET
 
 This .txt file explains the HTML / JSX elements, Tailwind CSS
 classes, TypeScript, JavaScript, React, and React Router features
-used throughout FrameForge, plus the project's own patterns and
+used throughout FrameForge, the Express server and the PostgreSQL
+database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 14.3 (Comments, Activity History, and
-Analytics), December 2026.
+Up to date through Phase 15 (Server and Database), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -31,10 +31,12 @@ Contents:
     PART 18: Drag and Drop (dnd-kit)
     PART 19: Charts (Recharts)
     PART 20: Accessibility
-    PART 21: Data and Storage
+    PART 21: Loading and Saving Data
     PART 22: FrameForge Project Structure and Patterns
     PART 23: Workflow and Troubleshooting
     PART 24: FrameForge Comment Style
+    PART 25: The Server (Node and Express)
+    PART 26: The Database (PostgreSQL and SQL)
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -929,15 +931,30 @@ Never change state directly
     or item.name = ... on state.
 
 useEffect
-    Runs code after React updates the page.
+    Runs code after React updates the page. App uses one to load
+    the data from the server when the app starts:
 
     useEffect(() => {
-        saveData({ projects: projectList, ... });
-    }, [projectList, stageList, taskList, assetList, commentList, activityList]);
+        let ignore = false;
+        async function loadAllData() {
+            const data = await fetchData();
+            if (ignore) return;
+            setProjectList(data.projects); ...
+        }
+        loadAllData();
+        return () => { ignore = true; };
+    }, [loadAttempt]);
 
     The array lists what the effect depends on: the effect runs again
-    whenever one of them changes. Forgetting one (as happened with
-    stageList in 10.4) means changes to it won't be saved.
+    whenever one of them changes (Try Again adds 1 to loadAttempt).
+    Forgetting one means the effect misses that change.
+
+    The function it returns is the cleanup. It runs before the
+    effect runs again, so an older, slower load is ignored instead
+    of overwriting a newer one.
+
+    An effect can't be async itself, so it defines an async
+    function inside and calls it.
 
 State is a snapshot
     Inside a handler, taskList holds the tasks as they were when
@@ -1012,15 +1029,18 @@ Optional properties: ?
 
 Default values
     function IconButton({ danger = false }: IconButtonProps)
-    function logActivity(projectId: string, action: string,
-                         targetName: string, detail = "")
+    function recordActivity(client, projectId, action,
+                            targetName, detail = "")
     A parameter with a default can be left out, and TypeScript works
     out its type from the default (here, string).
 
 Unused parameters: _name
     tickFormatter={(_label, index) => ...}
     Starting a parameter's name with _ tells TypeScript it is unused
-    on purpose, so noUnusedParameters doesn't report it.
+    on purpose, so noUnusedParameters doesn't report it. ESLint is
+    set up the same way (argsIgnorePattern in eslint.config.js),
+    because Express's error handler must take four parameters:
+    (error, _request, response, _next).
 
 Name clashes with browser types
     Browsers already have global types called Comment, KeyboardEvent,
@@ -1063,7 +1083,39 @@ as (type assertion)
 
 unknown
     A value whose type isn't known yet. It must be checked or
-    asserted before use. Used for data read from localStorage.
+    asserted before use. The server's checks in validation.ts take
+    request bodies as unknown, and only return them once every
+    field has been checked.
+
+any
+    Switches type checking off. request.body and response.json()
+    are any, which is why their data is checked (server) or given
+    a type (api.ts) straight away.
+
+Generics: <Result>
+    A placeholder for a type, filled in where the function is used.
+
+    async function saveToServer<Result>(
+        save: () => Promise<Result>,
+    ): Promise<Result | null>
+
+    TypeScript works out Result from the function passed in, so
+    saveToServer(() => updateTask(task)) gives Activity | null.
+    <Result = void> sets a default (sendChange).
+    <Choice extends string> limits what the placeholder can be.
+    A query's row shape is a generic too:
+    client.query<{ projectId: string }>(...)
+
+Promise<Type>
+    What an async function returns: a value that arrives later.
+    await waits for it. Promise<Activity> holds an Activity once
+    the server replies.
+
+class ... extends Error
+    export class ValidationError extends Error {}
+    A new kind of error. error instanceof ValidationError tells it
+    apart from other errors, so the server can answer 400 instead
+    of 500. ServerError in api.ts works the same way.
 
 Narrowing
     After a check such as if (!asset) return, TypeScript knows the
@@ -1149,6 +1201,29 @@ let with if / else if
 try / catch / throw
     try { ...risky code... } catch (error) { ...handle it... }
     throw new Error("message") stops the code and jumps to the catch.
+    finally { ... } runs afterwards either way (withTransaction uses
+    it to always give the database connection back).
+
+async / await
+    An async function can wait for slow work (a request, a database
+    query) with await, without freezing the page or the server.
+    const data = await fetchData();
+    An error inside it becomes a failed Promise, which try / catch
+    around the await catches.
+
+Promise.all([...])
+    Starts several Promises at once and waits for all of them.
+    load-data.ts runs its nine queries this way.
+
+.catch(() => null)
+    Turns a failed Promise into a value instead of an error:
+    const reply = await response.json().catch(() => null);
+
+Regular expressions: /pattern/
+    Describe what text must look like. .test(text) checks it.
+    /^\d{4}-\d{2}-\d{2}$/.test("2026-12-17") is true.
+    ^ start   $ end   \d a digit   {4} exactly four
+    [0-9a-f] one of these characters   i (after the /) ignore case
 
 -----
 
@@ -1158,7 +1233,30 @@ crypto.randomUUID()
     Creates a unique ID string (UUID) for new projects, tasks, etc.
 
 JSON.stringify(value) / JSON.parse(text)
-    Turns data into text for storage, and text back into data.
+    Turns data into text (to send it in a request), and text back
+    into data.
+
+fetch(url, { method, headers, body })
+    Sends a request and returns a Promise of the response.
+    response.ok      - true for 200-299
+    response.status  - the number (201, 204, 400, 404, 500 ...)
+    response.json()  - reads the reply's JSON (not for 204)
+    fetch only throws when no reply arrives at all, so response.ok
+    must be checked.
+
+Number.isInteger(value)
+    true only for whole numbers (2, not 2.5 or "2").
+
+new Date(year, month + 1, 0).getDate()
+    The number of days in a month: day 0 of the NEXT month is the
+    last day of this one (getCalendarDays).
+
+date.getDay()
+    The weekday, from 0 (Sunday) to 6 (Saturday).
+
+toLocaleDateString("en-US", { month: "long", year: "numeric" })
+    Formats a date in words ("December 2026"). Other options:
+    weekday: "long", day: "numeric".
 
 Number("7") / String(7)
     Converts text to a number, or a number to text.
@@ -1251,6 +1349,12 @@ None of these change the original array except .sort() and .reverse().
 
 .flatMap(fn)
     Like .map, but joins the resulting lists into one list.
+    The calendar turns each project's tasks into events this way.
+
+Array.from({ length: n }, (_, index) => ...)
+    Builds a new list of n items from their positions. The calendar
+    builds its weeks of days this way:
+    Array.from({ length: weekCount * 7 }, (_, index) => addDays(gridStart, index))
 
 .at(index)
     Reads an item by position; negative numbers count from the end.
@@ -1289,11 +1393,14 @@ Set
     [...new Set(assets.map((asset) => asset.creator))]
 
 Map
-    A collection of key -> value pairs, used during upgrades to
-    remember which new ID replaced each old ID.
+    A collection of key -> value pairs, quick to look things up in.
 
-    const newIds = new Map<unknown, string>();
-    newIds.set(oldId, newId); newIds.get(oldId);
+    const eventsByDate = new Map<string, CalendarEvent[]>();
+    eventsByDate.set(date, events); eventsByDate.get(date) ?? [];
+
+    The calendar groups events by day (groupEventsByDate), and
+    load-data.ts groups rows by the task or asset they belong to
+    (groupByKey).
 
 Breadth-first search (getAllDependents)
     Keeps a list of items still to check, and a Set of items already
@@ -1514,45 +1621,56 @@ target="_blank" rel="noreferrer"
     from controlling or seeing the FrameForge tab.
 
 ==============================================================
-PART 21: DATA AND STORAGE
+PART 21: LOADING AND SAVING DATA
 ==============================================================
 
-localStorage
-    The browser's built-in storage. It only holds text, so data is
-    saved with JSON.stringify and read with JSON.parse.
+Where the data lives
+    Since Phase 15, everything is stored in a PostgreSQL database.
+    The app never touches the database itself: it sends requests to
+    the FrameForge server (PART 25), which runs the SQL (PART 26).
 
-FrameForge's keys
-    frameforge-data         - everything: { version, projects, stages, tasks,
-                              assets, comments, activities }
-    frameforge-data-backup  - a copy of unreadable data, so it is never lost
+    browser --/api/...--> Vite dev server --> Express server --> PostgreSQL
+                          (localhost:5173)    (localhost:3001)
+    vite.config.ts "proxy" passes every /api request on to the server.
 
-storage.ts
-    The only file that knows how data is stored (Phase 15 will
-    switch it to the backend without the rest of the app changing).
-    loadData()  - reads, checks, and upgrades the saved data, or
-                  returns the sample data the first time.
-    saveData()  - saves everything in the current format.
+api.ts
+    The only front-end file that talks to the server.
+    fetchData()    - loads everything once, when the app starts.
+    createTask(), updateTask(), deleteTask(), ...
+                   - one function per kind of change. Most return the
+                     activity entry the server recorded.
+    sendChange()   - the helper behind them: sends the request,
+                     throws if it failed, and reads the JSON reply.
+    ServerError    - an error the server explained ("Task title is
+                     required."), shown to the user as it is.
 
-Versions and migrations
-    CURRENT_VERSION (10 as of Phase 14) is increased whenever the
-    shape of saved data changes, and a matching step is added to
-    "migrations". Old data is upgraded one version at a time:
+Loading
+    App loads everything in a useEffect (PART 13). loadStatus is
+    "loading", "ready", or "error". LoadScreen shows the first and
+    last; its Try Again button loads again.
 
-    0 -> 1  removed project progress
-    1 -> 2  "To Do" became "Not Started"
-    2 -> 3  project "In Progress" became "Active"
-    3 -> 4  added start dates and task descriptions
-    4 -> 5  number IDs became UUIDs
-    5 -> 6  added production stages
-    6 -> 7  added task dependencies (dependsOn)
-    7 -> 8  added assets
-    8 -> 9  added comments
-    9 -> 10 added the activity history
+Saving waits for the server ("pessimistic" saving)
+    Each handler works out the change, saves it, and only changes
+    the screen once the server has said yes:
+
+        const activity = await saveToServer(() => updateTask(updatedTask));
+        if (activity === null) return;       // not saved: nothing changes
+        setTaskList(...);                    // saved: show it
+        addActivity(activity);
+
+    If saving fails, ErrorToast shows a red message and modals stay
+    open, so nothing typed is lost. Check with === null, not with
+    !result: a successful delete returns undefined.
+
+What the server decides
+    New comments' and activity entries' IDs, author, and exact time
+    (NOW()) come from the server, so the app can't fake them.
+    Calendar dates (due dates, updatedAt) still come from the app,
+    because only the browser knows the user's local date.
 
 Sample data
-    Only loaded when nothing has been saved yet. Upgraded data gets
-    empty lists for new features (sample items would point at
-    sample IDs that don't exist in your data).
+    npm run db:reset (in server/) DELETES everything and refills the
+    database with the sample data from projects.ts.
 
     When two pieces of sample data point at each other (a sample
     comment on a sample asset), create the ID first in a shared
@@ -1560,19 +1678,17 @@ Sample data
     A crypto.randomUUID() on one side means they never match.
 
 Derived data is never stored
-    Analytics (counts, percentages, overdue tasks) are worked out each
-    time the tab is drawn. Nothing about them is saved, and no storage
-    version was needed. "Overdue" depends on today's date, so a
-    stored number would be wrong tomorrow.
+    Analytics (counts, percentages, overdue tasks) and calendar
+    events are worked out each time the page is drawn. "Overdue"
+    depends on today's date, so a stored number would be wrong
+    tomorrow.
 
-Every address has its own storage
-    localhost:5173 (dev), localhost:4173 (preview), and the Vercel
-    site each keep separate data.
-
-Resetting to the sample data
-    DevTools (F12) -> Application -> Local Storage -> the address ->
-    right-click frameforge-data -> Delete -> refresh.
-    This replaces your own data with the samples.
+Before Phase 15
+    Data was saved in the browser's localStorage by storage.ts, with
+    numbered upgrades ("migrations", versions 0 to 10). storage.ts was
+    removed in Phase 15.5 and is still in the Git history. Data saved
+    in a browser was not moved to the database; db:reset gives
+    the same sample data.
 
 ==============================================================
 PART 22: FRAMEFORGE PROJECT STRUCTURE AND PATTERNS
@@ -1588,23 +1704,41 @@ src/pages/
     One file per page or tab: Dashboard, Projects, Tasks,
     AssetLibrary, ProjectDetails (layout), ProjectOverview,
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
-    ProjectAnalysis (the Analytics tab), TaskDetails, ComingSoon.
+    ProjectAnalysis (the Analytics tab), TaskDetails, Calendar,
+    ComingSoon.
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
     StatCard, IconButton, AssetCategoryIcon, NotFound, the modals
     (Project, Task, Stage, Asset), ConfirmDialog (red, deleting),
     WarningDialog (amber, "are you sure?"), CommentSection,
-    ActivityFeed, and HorizontalBarChart.
+    ActivityFeed, HorizontalBarChart, LoadScreen (loading and
+    load errors), and ErrorToast (save errors).
 
 src/utils/
     Helper functions with no JSX: dates, tasks, stages,
-    dependencies, assets, comments, analytics.
+    dependencies, assets, comments, analytics, calendar.
 
 src/data/
     projects.ts (types, status lists, sample data), templates.ts
-    (pipeline templates), storage.ts (saving and loading),
+    (pipeline templates), api.ts (talking to the server),
     user.ts (CURRENT_USER_NAME = "You", until accounts in Phase 16).
+    The server imports projects.ts and user.ts too, so both sides
+    share the same types and lists.
+
+server/
+    The API server, with its own package.json (see PART 25).
+    schema.sql            - creates the tables (PART 26)
+    .env                  - the database password (never committed)
+    .env.example          - what .env must contain
+    src/index.ts          - starts Express and connects the routes
+    src/db.ts             - the connection pool and withTransaction
+    src/load-data.ts      - reads everything for GET /api/data
+    src/routes/           - one file per kind of data
+    src/activity.ts       - recordActivity()
+    src/validation.ts     - checks every request body
+    src/errors.ts         - turns errors into 400 / 404 / 409 / 500
+    src/reset-db.ts       - npm run db:reset
 
 docs/
     This reference sheet.
@@ -1626,10 +1760,14 @@ How the data is linked:
     Activity.projectId - the project the entry belongs to
 
 Each link is saved in ONE place and looked up from both ends.
+In the database, lists become their own tables (PART 26):
+dependsOn is task_dependencies, taskIds is asset_tasks, and
+versions is asset_versions.
 For example, a task's "Blocking" list and "Related Assets" are found
 by searching for other items that point at it.
 
-Deleting keeps the links tidy:
+Deleting keeps the links tidy (the database does this itself with
+ON DELETE CASCADE / SET NULL, and App does the same on screen):
     Deleting a project removes its stages, tasks, assets, comments,
     and activity history.
     Deleting a stage moves its tasks and assets to "No Stage".
@@ -1653,17 +1791,25 @@ Rules FrameForge follows:
     - Adding a version sets the asset to Awaiting Review.
     - Approvals only move forward: approvedVersion records the most
       recent approved version, and only newer versions can be approved.
-    - App fills in a comment's or activity entry's author and time.
-      Pages can't choose who wrote something or when.
+    - The server fills in a comment's or activity entry's author
+      and time. Pages can't choose who wrote something or when.
     - Only your own comments (author === CURRENT_USER_NAME) can be
-      deleted.
+      deleted. The page hides the button, and the server's DELETE
+      only matches comments by the current user.
+    - The server checks every request (validation.ts), even though
+      the forms check them too. The forms make it convenient; the
+      server makes it safe.
     - Comments are shown oldest first, like a conversation. Activity
       is stored and shown newest first.
     - Activity entries store NAMES as text (action, targetName,
       detail), not IDs, so history still reads correctly after
       something is renamed or deleted.
-    - Activity is recorded by logActivity() in App's handlers.
+    - Activity is recorded by the server (recordActivity), in the
+      same transaction as the change, so both are saved or neither
+      is. App shows the returned entry with addActivity().
       Moving a stage and deleting a comment are not recorded.
+    - The calendar shows project deadlines and task due dates, but
+      leaves out archived projects and their tasks.
 
 Where modals live:
     Project and Task modals live in App.tsx, because many pages
@@ -1680,6 +1826,28 @@ Commands (run in the frameforge folder):
     npm run build     - checks the TypeScript, then builds the app
     npm run preview   - serves the built app (localhost:4173)
     npm run lint      - checks the code with ESLint
+
+Server commands (run in the server folder: cd server, and cd .. to
+go back):
+
+    npm run dev       - starts the API server (localhost:3001), and
+                        restarts it when a file is saved
+    npm start         - starts it without restarting
+    npm run typecheck - checks the server's TypeScript
+    npm run db:reset  - DELETES all data, recreates the tables, and
+                        adds the sample data
+
+Running the app needs TWO terminals: npm run dev in server/, and
+npm run dev in frameforge/. PostgreSQL runs in the background as a
+Windows service.
+
+Looking inside the database:
+
+    psql -U postgres -d frameforge
+    \dt                  lists the tables
+    \d tasks             shows one table's columns
+    SELECT ...;          any query (end it with ;)
+    \q                   quits
 
 After each step:
 
@@ -1727,8 +1895,37 @@ Sample comments don't show on a sample asset
     A size warning from the build, not an error (see PART 19).
 
 The built or live site shows old data
-    That address has its own saved data from an earlier version.
-    Reset it as described in PART 21.
+    The local addresses (5173 and 4173) all show the database, so
+    they always match. The live Vercel site has no server until
+    Phase 18, so it can't load data yet.
+
+"Couldn't load your data" (the load error screen)
+    The app couldn't reach the server, or the server couldn't reach
+    the database. Check that npm run dev is running in server/, and
+    open localhost:3001/api/health: "connected" means the database
+    is fine.
+
+"Your change couldn't be saved. Check that the server is running..."
+    No reply came back from the server. Start it, then try again.
+
+"Your change couldn't be saved: ..."
+    The server replied and said what was wrong (see PART 25 for the
+    status codes). For example, "Project not found." means it was
+    deleted somewhere else; reload the page.
+
+"DATABASE_URL is missing"
+    server/.env doesn't exist or has no DATABASE_URL. Copy
+    .env.example to .env and fill in the password.
+
+password authentication failed for user "postgres"
+    The password in server/.env doesn't match PostgreSQL's.
+
+EADDRINUSE: address already in use :::3001
+    Another server is already running. Stop it with Ctrl+C in its
+    terminal.
+
+relation "tasks" does not exist
+    The tables haven't been created. Run npm run db:reset.
 
 ==============================================================
 PART 24: FRAMEFORGE COMMENT STYLE
@@ -1775,3 +1972,195 @@ Components:
 
 Every import and export gets a // comment above it.
     // imports ... / // makes the X component available to other files
+
+==============================================================
+PART 25: THE SERVER (NODE AND EXPRESS)
+==============================================================
+
+Node.js
+    Runs JavaScript (and, in recent versions, TypeScript) outside the
+    browser. The server's .ts files run directly; npm run typecheck
+    only checks them, because Node just removes the types.
+    --env-file=.env reads settings such as DATABASE_URL into
+    process.env.
+
+Express
+    A small framework for answering HTTP requests.
+
+    const app = express();
+    app.use(express.json());           reads JSON bodies into request.body
+    app.get("/api/data", handler);     answers GET /api/data
+    app.use("/api/tasks", taskRoutes); places a Router under an address
+    app.listen(3001);                  starts listening
+
+Router
+    Groups related routes in their own file.
+    export const taskRoutes = Router();
+    taskRoutes.put("/:id", ...)    answers PUT /api/tasks/<id>
+    request.params.id              the <id> part of the address
+
+A route handler
+    taskRoutes.put("/:id", async (request, response) => {
+        const task = readTask(request.body);   // check first (400 if bad)
+        ...                                    // save it
+        response.json(activity);               // reply
+    });
+
+    response.json(data)          replies with JSON (status 200)
+    response.status(201).json()  replies with a chosen status
+    response.sendStatus(204)     replies with no body
+
+HTTP methods
+    GET     reads                     (GET /api/data)
+    POST    creates                   (POST /api/tasks)
+    PUT     replaces a whole item     (PUT /api/tasks/:id)
+    PATCH   changes part of an item   (PATCH /api/tasks/:id, status only)
+    DELETE  deletes                   (DELETE /api/tasks/:id)
+
+Nested addresses
+    Something that belongs to an item goes under its address:
+    POST /api/assets/:id/versions    adds a version to that asset
+    PATCH /api/assets/:id/approval   approves one of its versions
+
+Status codes
+    200 OK              - done; the reply has data (an activity entry)
+    201 Created         - something new was saved
+    204 No Content      - done; nothing to send back
+    400 Bad Request     - the data sent was wrong (validation.ts)
+    404 Not Found       - no item with that ID, or no such address
+    409 Conflict        - an item with that ID or number already exists
+    500 Server Error    - a bug or an outage on the server's side
+    502 Bad Gateway     - Vite couldn't reach the server (not running)
+    503 Unavailable     - /api/health: the database isn't reachable
+    Error replies look like { "error": "Task title is required." }.
+
+Errors (errors.ts)
+    In Express 5, an error thrown in an async route goes straight
+    to the error handler, the one with FOUR parameters, added last:
+
+    ValidationError       -> 400 with its message
+    invalid JSON          -> 400
+    PostgreSQL error code -> 400 or 409 (DATABASE_ERRORS)
+    anything else         -> 500, and the details are logged in the
+                             server's terminal (never sent to the app)
+
+    app.use("/api", handleUnknownRoute) comes after every route, so
+    it only answers /api addresses no route handled (404).
+
+Validation (validation.ts)
+    Anyone can send a request without using the app, so the server
+    checks every request body before it touches the database:
+    the right type, required text not empty, real "YYYY-MM-DD"
+    dates, valid IDs, values from the fixed lists, end dates not
+    before start dates. readTask(request.body) returns a Task with
+    only the expected fields, or throws a ValidationError that says
+    what was wrong. The database's own rules (PART 26) are the
+    last line of defense.
+
+Sharing code with the front end
+    The server imports ../../src/data/projects.ts and user.ts, so
+    types, status lists, and sample data exist in ONE place. That's
+    why those files use .ts at the end of their imports.
+
+Secrets
+    server/.env holds the database password. It is listed in
+    .gitignore and never committed; .env.example shows what goes in
+    it, without the real password.
+
+==============================================================
+PART 26: THE DATABASE (POSTGRESQL AND SQL)
+==============================================================
+
+PostgreSQL
+    A relational database: data is kept in tables of rows and
+    columns. The frameforge database holds one table per kind of
+    data, created by server/schema.sql.
+
+Tables
+    projects, stages, tasks, assets, comments, activities
+        - one row per item
+    task_dependencies, asset_tasks, asset_versions
+        - "join tables": one row per item in a list. A column can't
+          hold a list, so Task.dependsOn becomes one row per link.
+
+Column types
+    UUID         an ID (gen_random_uuid() creates one)
+    TEXT         any length of text
+    INTEGER      a whole number
+    DATE         a calendar date, kept as "YYYY-MM-DD" text in the app
+    TIMESTAMPTZ  an exact moment; sent to the app as an ISO timestamp
+
+Column rules (constraints)
+    PRIMARY KEY         the unique ID of each row
+    NOT NULL            must have a value
+    DEFAULT ...         the value used when none is given
+    CHECK (...)         must pass a test: CHECK (name <> ''),
+                        CHECK (status IN ('Planning', 'Active', ...))
+    REFERENCES projects (id)
+                        a foreign key: must be the ID of a real row
+    ON DELETE CASCADE   deleting the project deletes this row too
+    ON DELETE SET NULL  deleting the stage empties this column instead
+
+Naming
+    SQL uses snake_case (project_id), the app uses camelCase
+    (projectId). Queries rename columns with AS:
+    SELECT project_id AS "projectId" FROM tasks
+    The quotes keep the capital letter. "order" is a reserved word
+    in SQL, so a stage's order is stored as "position".
+
+Reading: SELECT
+    SELECT id, title FROM tasks WHERE project_id = $1 ORDER BY due_date;
+    LIMIT 200          only the first 200 rows
+    ORDER BY x DESC    largest (or newest) first
+
+Changing: INSERT, UPDATE, DELETE
+    INSERT INTO tasks (id, title, ...) VALUES ($1, $2, ...);
+    UPDATE tasks SET status = $2 WHERE id = $1;
+    DELETE FROM tasks WHERE id = $1;
+    An UPDATE or DELETE without WHERE changes EVERY row.
+
+RETURNING
+    Makes INSERT, UPDATE, or DELETE send back the rows it changed:
+    DELETE FROM tasks WHERE id = $1 RETURNING project_id, title
+    No rows back means nothing matched, so the route answers 404.
+
+Parameters: $1, $2, ...
+    Values are ALWAYS sent separately from the SQL text:
+    pool.query("SELECT * FROM tasks WHERE id = $1", [taskId])
+    PostgreSQL never treats them as SQL, which prevents SQL
+    injection. Never build SQL from input text with `${...}`.
+    Only values can be parameters, not table or column names.
+
+CASE, COALESCE, EXISTS
+    CASE WHEN task_id IS NOT NULL THEN 'task' ELSE 'asset' END
+        - picks a value, like a ternary
+    COALESCE(task_id, asset_id)
+        - the first value that isn't NULL
+    EXISTS (SELECT 1 FROM asset_versions WHERE ...)
+        - true if the inner query finds any row (approving only
+          works for a version that exists)
+
+Transactions
+    BEGIN ... COMMIT saves several changes together; ROLLBACK undoes
+    all of them. withTransaction() in db.ts does this: if anything
+    inside throws, nothing is saved. Every change and its activity
+    entry share one transaction.
+
+Connection pool
+    pool.query() borrows a connection for one query. A transaction
+    needs ONE connection for all its queries, so withTransaction
+    borrows a client with pool.connect() and always releases it
+    (finally).
+
+Indexes
+    CREATE INDEX ON tasks (project_id);
+    Lets PostgreSQL find a project's rows without reading the
+    whole table.
+
+Error codes the server translates (errors.ts)
+    22P02  a value has the wrong format (e.g. "abc" as a UUID)
+    22007  a date isn't valid
+    23502  a NOT NULL column got no value
+    23503  a foreign key points at a row that doesn't exist
+    23505  a duplicate primary key (same ID or version number)
+    23514  a CHECK rule failed
