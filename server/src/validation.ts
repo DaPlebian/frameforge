@@ -335,3 +335,60 @@ export function readCommentDetails(body: unknown): CommentDetails {
         text: checkText(details.text, "Comment text"),
     };
 }
+
+// matches email addresses: some text, @, some text, a dot, some text (e.g. "sam@frameforge.test")
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// the shortest and longest passwords accepted
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 200;
+
+// describes what someone sends to create an account
+export interface SignUpDetails {
+    name: string;
+    email: string;
+    password: string;
+}
+
+// describes what someone sends to sign in
+export type SignInDetails = Pick<SignUpDetails, "email" | "password">;
+
+// checks an email address, and returns it in lowercase, so "Sam@Example.com" and
+// "sam@example.com" are the same account
+function checkEmail(value: unknown): string {
+    const email = checkText(value, "Email").trim().toLowerCase();
+
+    if (!EMAIL_PATTERN.test(email)) {
+        throw new ValidationError("Enter a valid email address.");
+    }
+
+    return email;
+}
+
+// checks the details for a new account
+export function readSignUp(body: unknown): SignUpDetails {
+    const details = checkObject(body, "The sign-up details");
+    const password = checkText(details.password, "Password");
+
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+        throw new ValidationError(
+            `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters long.`,
+        );
+    }
+
+    return {
+        name: checkText(details.name, "Name").trim(),
+        email: checkEmail(details.email),
+        password,
+    };
+}
+
+// checks the details for signing in
+export function readSignIn(body: unknown): SignInDetails {
+    const details = checkObject(body, "The sign-in details");
+
+    return {
+        email: checkEmail(details.email),
+        password: checkText(details.password, "Password"),
+    };
+}

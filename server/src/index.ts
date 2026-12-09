@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Create the Express application.
-    - Define the API's routes: a health check, loading all data, and saving changes.
+    - Define the API's routes: a health check, loading all data, saving changes, and accounts.
     - Answer unknown addresses and error with clear replies (see errors.ts).
     - Listen for requests on the port set in .env.
 */
@@ -26,6 +26,9 @@ import { stageRoutes } from "./routes/stages.ts";
 import { taskRoutes } from "./routes/tasks.ts";
 import { assetRoutes } from "./routes/assets.ts";
 import { commentRoutes } from "./routes/comments.ts";
+
+// imports the routes for signing up, signing in, and signing out
+import { authRoutes } from "./routes/auth.ts";
 
 // imports the functions that answer unknown addresses and errors
 import { handleError, handleUnknownRoute } from "./errors.ts";
@@ -72,6 +75,7 @@ app.use("/api/stages", stageRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/comments", commentRoutes);
+app.use("/api/auth", authRoutes); 
 
 // answers any other /api address with 404, as JSON (after every route, so it only gets the leftovers)
 app.use("/api", handleUnknownRoute);

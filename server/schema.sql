@@ -17,8 +17,26 @@
 -- removes the old tables (and their data), so the tables can be created from scratch
 DROP TABLE IF EXISTS
     activities, comments, asset_tasks, asset_versions, assets,
-    task_dependencies, tasks, stages, projects
+    task_dependencies, tasks, stages, projects, sessions, users
 CASCADE;
+
+-- USERS: one row per account; the password is only ever stored as a hash
+CREATE TABLE users (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name          TEXT NOT NULL CHECK (name <> ''),
+    email         TEXT NOT NULL UNIQUE CHECK (email = LOWER(email)),
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- SESSIONS: one row per signed-in browser; the browser's cookie holds the token,
+-- and this table only holds a hash of it
+CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- PROJECTS: everything else belongs to a project
 CREATE TABLE projects (
@@ -131,3 +149,4 @@ CREATE INDEX ON stages (project_id);
 CREATE INDEX ON tasks (project_id);
 CREATE INDEX ON assets (project_id);
 CREATE INDEX ON activities (project_id, created_at DESC);
+CREATE INDEX ON sessions (user_id);

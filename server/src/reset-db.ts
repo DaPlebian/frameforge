@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Run schema.sql to create empty tables.
-    - Insert the sample projects, stages, tasks, assets, comments, and activity.
+    - Insert the sample accounts, projects, stages, tasks, assets, comments, and activity.
     - Do everything in one transaction, so a failure changes nothing.
 
     Note:
@@ -19,6 +19,9 @@ import { readFile } from "node:fs/promises";
 // imports the database connection pool
 import { pool } from "./db.ts";
 
+// imports the function that hashes passwords
+import { hashPassword } from "./passwords.ts";
+
 // imports the sample data shared with the front end
 import {
     sampleActivities,
@@ -27,7 +30,12 @@ import {
     sampleProjects,
     sampleStages,
     sampleTasks,
+    sampleUsers,
 } from "../../src/data/projects.ts";
+
+// the password every sample account uses, so they are easy to try
+// (fine for sample data; real accounts each choose their own)
+const SAMPLE_PASSWORD = "frameforge123";
 
 // reads schema.sql from the server folder (one level up from this file)
 const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
@@ -41,6 +49,14 @@ try {
 
     // deletes the old tables and creates empty ones
     await client.query(schema);
+
+    // inserts the sample accounts, each with its own hash of the sample password
+    for (const user of sampleUsers) {
+        await client.query(
+            "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4)",
+            [user.id, user.name, user.email, await hashPassword(SAMPLE_PASSWORD)], 
+        );
+    }
 
     // inserts the projects
     for (const project of sampleProjects) {
@@ -172,9 +188,13 @@ try {
     await client.query("COMMIT");
 
     console.log(
-        `Database reset: ${sampleProjects.length} projects, ${sampleStages.length} stages, ` +
+        `Database reset: ${sampleUsers.length} accounts, ` +
+            `${sampleProjects.length} projects, ${sampleStages.length} stages, ` +
             `${sampleTasks.length} tasks, ${sampleAssets.length} assets, ` +
             `${sampleComments.length} comments, ${sampleActivities.length} activity entries.`,
+    );
+    console.log(
+        `Sample accounts use the password "${SAMPLE_PASSWORD}" (e.g. alex@frameforge.test).`,
     );
 } catch (error) {
     // undoes everything since BEGIN, leaving the database exactly as it was

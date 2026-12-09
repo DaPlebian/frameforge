@@ -220,6 +220,13 @@ export interface Comment {
 // describes the parts of a comment the page provides (App adds the ID, author, and time)
 export type CommentDetails = Pick<Comment, "projectId" | "targetType" | "targetId" | "text">;
 
+// describes a FrameForge account (the password never leaves the server)
+export interface User {
+    id: string;
+    name: string;
+    email: string;
+}
+
 // describes one entry in the activity history: something a person did, and when
 // e.g. "You moved Rig the main character to In Progress"
 export interface Activity {
@@ -254,6 +261,15 @@ export interface FrameForgeData {
     comments: Comment[];
     activities: Activity[];
 }
+
+// the sample accounts created by "npm run db:reset"
+// (their shared password is set in server/src/reset-db.ts)
+export const sampleUsers: User[] = [
+    { id: crypto.randomUUID(), name: "Alex Morgan", email: "alex@frameforge.test" },
+    { id: crypto.randomUUID(), name: "Sam Patel", email: "sam@frameforge.test" },
+    { id: crypto.randomUUID(), name: "Jordan Lee", email: "jordan@frameforge.test" },
+    { id: crypto.randomUUID(), name: "Riley Chen", email: "riley@frameforge.test" },
+];
 
 // creates the sample project IDs first, so the sample tasks can refer to them
 const sampleProjectIds = {
