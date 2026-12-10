@@ -393,6 +393,7 @@ function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAsse
                     stages={stages}
                     tasks={tasks}
                     initialAsset={editingAsset}
+                    projectId={project.id}
                 />
             )}
 

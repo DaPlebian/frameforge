@@ -7,7 +7,8 @@
     Responsibilities:
     - Find the asset whose ID is in the address and display its information.
     - Display the version history, newest first, marking the newest and approved versions.
-    - Let the user add a new version and approve a version.
+    - Let the user add a new version (uploading its file, or with a path or link),
+      and approve a version.
     - List the tasks the asset is used in, linking to each one.
     - Allow the asset to be edited or deleted.
     - Provide navigation back to the Assets tab.
@@ -70,6 +71,10 @@ import type {
 import CommentSection from "../components/CommentSection";
 import { getComments } from "../utils/comments";
 
+// imports the hook that keeps track of a new version's file, and the input that shows it
+import { useVersionFile } from "../hooks/useVersionFile";
+import VersionFileInput from "../components/VersionFileInput";
+
 // imports the type of the information shared by ProjectDetails
 import type { ProjectOutletContext } from "./ProjectDetails";
 
@@ -125,29 +130,29 @@ interface AddVersionFormProps {
     // the number the new version will get
     nextNumber: number;
 
+    // the ID of the asset's project (uploaded files are stored in it)
+    projectId: string;
+
     onAdd: (details: VersionDetails) => void;
     onCancel: () => void;
 }
 
 // defines the form for adding a new version
-function AddVersionForm({ nextNumber, onAdd, onCancel }: AddVersionFormProps) {
-    // stores the new version's file and note
-    const [fileLocation, setFileLocation] = useState("");
+function AddVersionForm({ nextNumber, projectId, onAdd, onCancel }: AddVersionFormProps) {
+    // keeps track of the new version's file, and stores its note
+    const versionFile = useVersionFile(projectId);
     const [note, setNote] = useState("");
 
-    // handles the form when the user submits it
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // handles the form when the user submits it (async, since the file is uploaded first)
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         // prevents the browser from refreshing the page
         event.preventDefault();
 
-        // makes sure the version has a file
-        if (!fileLocation.trim()) return;
+        // uploads the file (or uses the typed location), and stops if that fails
+        const chosenFile = await versionFile.upload();
+        if (!chosenFile) return;
 
-        onAdd({
-            fileLocation: fileLocation.trim(),
-            file: null,
-            note: note.trim() || `Version ${nextNumber}.`,
-        });
+        onAdd({ ...chosenFile, note: note.trim() || `Version ${nextNumber}.` });
     }
 
     return (
@@ -157,29 +162,18 @@ function AddVersionForm({ nextNumber, onAdd, onCancel }: AddVersionFormProps) {
         >
             <p className="mb-3 text-sm font-medium text-violet-300">New Version: v{nextNumber}</p>
 
-            <div className="grid grid-cols-2 gap-3">
-                {/* File Location */}
-                <input
-                    type="text"
-                    value={fileLocation}
-                    onChange={(event) => setFileLocation(event.target.value)}
-                    placeholder="File location or link"
-                    aria-label="File location"
-                    required
-                    autoFocus
-                    className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-2.5 text-sm text-white outline-none transition focus:border-violet-500"
-                />
+            {/* File: an upload, or a path or link */}
+            <VersionFileInput versionFile={versionFile} />
 
-                {/* Version Note */}
-                <input
-                    type="text"
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                    placeholder="What changed?"
-                    aria-label="Version note"
-                    className="w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-2.5 text-sm text-white outline-none transition focus:border-violet-500"
-                />
-            </div>
+            {/* Version Note */}
+            <input
+                type="text"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="What changed?"
+                aria-label="Version note"
+                className="mt-3 w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-2.5 text-sm text-white outline-none transition focus:border-violet-500"
+            />
 
             <p className="mt-2 text-xs text-slate-500">
                 New versions need to be reviewed, so the asset's status will change to Awaiting
@@ -191,16 +185,18 @@ function AddVersionForm({ nextNumber, onAdd, onCancel }: AddVersionFormProps) {
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white"
+                    disabled={versionFile.isUploading}
+                    className="rounded-lg px-4 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white disabled:opacity-50"
                 >
                     Cancel
                 </button>
 
                 <button
                     type="submit"
-                    className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-500"
+                    disabled={versionFile.isUploading}
+                    className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
                 >
-                    Add Version
+                    {versionFile.isUploading ? "Uploading…" : "Add Version"}
                 </button>
             </div>
         </form>
@@ -455,6 +451,7 @@ function AssetPage({
                         {addingVersion && (
                             <AddVersionForm
                                 nextNumber={latestNumber + 1}
+                                projectId={asset.projectId}
                                 onAdd={handleAddVersion}
                                 onCancel={() => setAddingVersion(false)}
                             />
@@ -567,6 +564,7 @@ function AssetPage({
                     stages={stages}
                     tasks={tasks}
                     initialAsset={asset}
+                    projectId={asset.projectId}
                 />
             )}
 

@@ -8,13 +8,14 @@
     - Collect asset information from the user.
     - Pre-fill the form when an existing asset is being edited.
     - Let the user choose the asset's production stage and the tasks it is used in.
-    - Collect the first version's file location when a new asset is added.
+    - Collect the first version's file when a new asset is added: an upload, or a path or link.
     - Send the completed asset information back to the page that opened it.
 
     How It Works:
     - New assets start as a "3D Model" with the "In Production" status.
-    - The file location is only asked for when adding an asset:
+    - The file is only asked for when adding an asset:
       later files are added as new versions from the asset's page.
+    - A chosen file is uploaded when the form is submitted, before the asset is saved.
 
     This component does not directly modify the asset list.
     App.tsx is responsible for adding or updating the asset.
@@ -42,6 +43,10 @@ import { getLatestVersion } from "../utils/assets";
 // imports the helper that sorts tasks with unfinished ones first
 import { sortUnfinishedFirst } from "../utils/tasks";
 
+// imports the hook that keeps track of the first version's file, and the input that shows it
+import { useVersionFile } from "../hooks/useVersionFile";
+import VersionFileInput from "./VersionFileInput";
+
 // defines the information this component receives
 interface AssetModalProps {
     // function that closes the modal
@@ -58,10 +63,13 @@ interface AssetModalProps {
 
     // the asset being edited (null when adding a new asset)
     initialAsset: Asset | null;
+
+    // the ID of the project the asset belongs to (uploaded files are stored in it)
+    projectId: string;
 }
 
 // defines the AssetModal component
-function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModalProps) {
+function AssetModal({ onClose, onSave, stages, tasks, initialAsset, projectId }: AssetModalProps) {
     // stores the asset information currently entered into the form
     const [name, setName] = useState(initialAsset?.name ?? "");
 
@@ -79,8 +87,8 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
     // stores the IDs of the tasks this asset is used in
     const [taskIds, setTaskIds] = useState<string[]>(initialAsset?.taskIds ?? []);
 
-    // stores the first version's file and note (only used when adding a new asset)
-    const [fileLocation, setFileLocation] = useState("");
+    // keeps track of the first version's file, and its note (only used when adding a new asset)
+    const versionFile = useVersionFile(projectId);
     const [versionNote, setVersionNote] = useState("");
 
     // finds the newest version of the asset being edited (undefined when adding)
@@ -99,13 +107,17 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
     }
 
     // handles the form when the user submits it
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // (async, since a new asset's file is uploaded first)
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         // prevents the browser from refreshing the page
         event.preventDefault();
 
-        // makes sure the asset has a name and a creator, and a new asset has a file
+        // makes sure the asset has a name and a creator
         if (!name.trim() || !creator.trim()) return;
-        if (!initialAsset && !fileLocation.trim()) return;
+
+        // a new asset uploads its file first (or uses the typed location), and stops if that fails
+        const chosenFile = initialAsset ? null : await versionFile.upload();
+        if (!initialAsset && !chosenFile) return;
 
         onSave(
             {
@@ -119,13 +131,7 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
                 status,
             },
             // only a new asset sends its first version
-            initialAsset
-                ? null
-                : {
-                      fileLocation: fileLocation.trim(),
-                      file: null,
-                      note: versionNote.trim() || "First version.",
-                  },
+            chosenFile && { ...chosenFile, note: versionNote.trim() || "First version." },
         );
     }
 
@@ -155,7 +161,8 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white"
+                        disabled={versionFile.isUploading}
+                        className="rounded-lg px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white disabled:opacity-50"
                     >
                         ✕
                     </button>
@@ -338,19 +345,10 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
                             Version 1
                         </legend>
 
-                        {/* File Location */}
-                        <label className="mb-2 block text-xs font-medium text-slate-400">
-                            File Location
-                        </label>
-
-                        <input
-                            type="text"
-                            value={fileLocation}
-                            onChange={(event) => setFileLocation(event.target.value)}
-                            placeholder="e.g. models/hero_v001.blend or a shared drive link"
-                            required
-                            className="mb-4 w-full rounded-xl border border-white/10 bg-[#11121A] px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500"
-                        />
+                        {/* File: an upload, or a path or link */}
+                        <div className="mb-4">
+                            <VersionFileInput versionFile={versionFile} />
+                        </div>
 
                         {/* Version Note */}
                         <label className="mb-2 block text-xs font-medium text-slate-400">
@@ -373,7 +371,8 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5"
+                        disabled={versionFile.isUploading}
+                        className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/5 disabled:opacity-50"
                     >
                         Cancel
                     </button>
@@ -381,9 +380,14 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
                     {/* Submit Button */}
                     <button
                         type="submit"
-                        className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
+                        disabled={versionFile.isUploading}
+                        className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
                     >
-                        {initialAsset ? "Save Changes" : "Add Asset"}
+                        {versionFile.isUploading
+                            ? "Uploading…"
+                            : initialAsset
+                              ? "Save Changes"
+                              : "Add Asset"}
                     </button>
                 </div>
             </form>

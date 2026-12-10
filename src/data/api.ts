@@ -11,6 +11,7 @@
     - Sign in, create accounts, sign out, and find out who is signed in.
     - Change the signed-in user's name, email, and password, and sign them out elsewhere.
     - Add, change, and remove project members.
+    - Upload files, reporting how much has been sent.
     - Turn a failed request into an error the app can show, using the server's own explanation.
 */
 
@@ -32,6 +33,9 @@ import type {
     User,
 } from "./projects";
 
+// imports the type that describes an uploaded file
+import type { StoredFile } from "./files";
+
 // describes where loading the data is up to ("signedOut" means nobody is signed in)
 export type LoadStatus = "loading" | "ready" | "error" | "signedOut";
 
@@ -49,6 +53,13 @@ interface EndedSessions {
 export interface SavedMember {
     member: ProjectMember;
     activity: Activity;
+}
+
+// describes what the server sends back after a file is uploaded
+// (duplicateOf is the name of a file in the project with exactly the same contents, if any)
+export interface UploadedFile {
+    file: StoredFile;
+    duplicateOf: string | null;
 }
 
 // describes what the server sends back after a new comment is saved
@@ -296,4 +307,54 @@ export function changeMemberRole(projectId: string, userId: string, role: Projec
 // removes a member from a project (or, with the user's own ID, leaves it)
 export function removeMember(projectId: string, userId: string) {
     return sendChange<Activity>("DELETE", `/api/members/${projectId}/${userId}`);
+}
+
+// uploads a file to a project, calling onProgress with how much has been sent (0 to 100)
+// fetch can't report an upload's progress, so this uses the older XMLHttpRequest instead
+export function uploadFile(
+    projectId: string,
+    file: File,
+    onProgress: (percent: number) => void,
+): Promise<UploadedFile> {
+    // a Promise wraps XMLHttpRequest's events, so the upload can be awaited like fetch
+    return new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+
+        // URLSearchParams writes the details safely into the address (e.g. spaces in the name)
+        const details = new URLSearchParams({ projectId, name: file.name });
+        request.open("POST", `/api/files?${details}`);
+
+        // tells the server the body is a file, and asks for the reply as JSON
+        request.setRequestHeader("Content-Type", "application/octet-stream");
+        request.responseType = "json";
+
+        // runs again and again while the file is being sent
+        request.upload.onprogress = (event) => {
+            if (event.lengthComputable) {
+                onProgress(Math.round((event.loaded / event.total) * 100));
+            }
+        };
+
+        // runs once the server has replied
+        request.onload = () => {
+            if (request.status >= 200 && request.status < 300) {
+                resolve(request.response);
+                return;
+            }
+
+            // uses the server's own explanation if it sent one, like readError does
+            const message = request.response?.error;
+            reject(
+                typeof message === "string"
+                    ? new ServerError(message, request.status)
+                    : new Error(`The server replied with status ${request.status}.`),
+            );
+        };
+
+        // runs if the server couldn't be reached at all
+        request.onerror = () => reject(new Error("The file couldn't be sent."));
+
+        // sends the file itself as the request body
+        request.send(file);
+    });
 }
