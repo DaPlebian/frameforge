@@ -8,7 +8,9 @@
     - Create an asset together with its first version and linked tasks.
     - Update an asset's details, replacing its linked tasks.
     - Add a new version, and approve a version.
-    - Delete an asset (the database removes its versions, links, and comments).
+    - Delete an asset (the database removes its versions, links, and comments),
+      and its uploaded files.
+    - Only let a version use a file uploaded to the same project, and not used by another version.
     - Record every change in the activity history.
     - Check the user's role on the project before every change.
 */
@@ -26,11 +28,14 @@ import { recordActivity } from "../activity.ts";
 // imports the functions that check the user's role before a change
 import { requireItemRole, requireProjectRole } from "../permissions.ts";
 
-// imports the data type shared with the front end
-import type { AssetVersion } from "../../../src/data/projects.ts";
+// imports the error that carries its own status code
+import { HttpError } from "../errors.ts";
 
-// imports the functions that check the data the app sends
-import { readApproval, readAsset, readVersion } from "../validation.ts";
+// imports the function that deletes files from disk
+import { deleteFiles } from "../file-storage.ts";
+
+// imports the functions that check the data the app sends, and the checked version's type
+import { readApproval, readAsset, readVersion, type CheckedVersion } from "../validation.ts";
 
 // describes an asset row returned after a change, for the activity entry
 interface ChangedAssetRow {
@@ -51,12 +56,51 @@ async function insertAssetTasks(client: PoolClient, assetId: string, taskIds: st
     }
 }
 
-// saves one version of an asset
-async function insertVersion(client: PoolClient, assetId: string, version: AssetVersion) {
+// checks that an uploaded file can be used by a new version:
+// it must belong to the asset's project, and no other version may use it already
+async function checkVersionFile(client: PoolClient, projectId: string, fileId: string) {
+    const result = await client.query<{ projectId: string; inUse: boolean }>(
+        `SELECT project_id AS "projectId",
+                EXISTS (SELECT 1 FROM asset_versions WHERE file_id = $1) AS "inUse"
+         FROM files
+         WHERE id = $1`,
+        [fileId],
+    );
+
+    const file = result.rows[0];
+
+    // a file from another project is treated as missing, so it reveals nothing about that project
+    if (!file || file.projectId !== projectId) {
+        throw new HttpError(400, "The version's file wasn't found in this project.");
+    }
+
+    if (file.inUse) {
+        throw new HttpError(409, "That file already belongs to another version.");
+    }
+}
+
+// saves one version of an asset, after checking its uploaded file (if it has one)
+async function insertVersion(
+    client: PoolClient,
+    projectId: string,
+    assetId: string,
+    version: CheckedVersion,
+) {
+    if (version.fileId) {
+        await checkVersionFile(client, projectId, version.fileId);
+    }
+
     await client.query(
-        `INSERT INTO asset_versions (asset_id, number, file_location, note, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [assetId, version.number, version.fileLocation, version.note, version.createdAt],
+        `INSERT INTO asset_versions (asset_id, number, file_location, file_id, note, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+            assetId,
+            version.number,
+            version.fileLocation,
+            version.fileId,
+            version.note,
+            version.createdAt,
+        ],
     );
 }
 
@@ -87,7 +131,7 @@ assetRoutes.post("/", async (request, response) => {
         );
 
         for (const version of asset.versions) {
-            await insertVersion(client, asset.id, version);
+            await insertVersion(client, asset.projectId, asset.id, version);
         }
 
         await insertAssetTasks(client, asset.id, asset.taskIds);
@@ -175,7 +219,7 @@ assetRoutes.post("/:id/versions", async (request, response) => {
         const updated = result.rows[0];
         if (!updated) return null;
 
-        await insertVersion(client, assetId, version);
+        await insertVersion(client, updated.projectId, assetId, version);
 
         return recordActivity(
             client,
@@ -232,9 +276,12 @@ assetRoutes.patch("/:id/approval", async (request, response) => {
     response.json(activity);
 });
 
-// DELETE /api/assets/:id: deletes an asset, and sends back the activity entry
+// DELETE /api/assets/:id: deletes an asset and its uploaded files, and sends back the activity entry
 // ON DELETE CASCADE removes its versions, task links, and comments
 assetRoutes.delete("/:id", async (request, response) => {
+    // the IDs of the asset's uploaded files, filled in below
+    let fileIds: string[] = [];
+
     const activity = await withTransaction(async (client) => {
         await requireItemRole(
             client,
@@ -244,6 +291,14 @@ assetRoutes.delete("/:id", async (request, response) => {
             "contributor",
         );
 
+        // reads the versions' file IDs first, since deleting the asset deletes its versions
+        const files = await client.query<{ fileId: string }>(
+            `SELECT file_id AS "fileId" FROM asset_versions
+             WHERE asset_id = $1 AND file_id IS NOT NULL`,
+            [request.params.id],
+        );
+        fileIds = files.rows.map((row) => row.fileId);
+
         const result = await client.query<ChangedAssetRow>(
             `DELETE FROM assets WHERE id = $1
              RETURNING project_id AS "projectId", name`,
@@ -252,6 +307,9 @@ assetRoutes.delete("/:id", async (request, response) => {
 
         const deleted = result.rows[0];
         if (!deleted) return null;
+
+        // removes the files' rows too (ANY matches every ID in the list)
+        await client.query("DELETE FROM files WHERE id = ANY($1)", [fileIds]);
 
         return recordActivity(
             client,
@@ -266,6 +324,9 @@ assetRoutes.delete("/:id", async (request, response) => {
         response.status(404).json({ error: "Asset not found." });
         return;
     }
+
+    // deletes the files from disk only once the database change is saved
+    await deleteFiles(fileIds);
 
     response.json(activity);
 });

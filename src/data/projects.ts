@@ -23,6 +23,9 @@
 // imports the helper that creates a project's stages from a template
 import { createStagesFromTemplate } from "./templates.ts";
 
+// imports the type that describes an uploaded file
+import type { StoredFile } from "./files.ts";
+
 // lists every possible project status, in the order a project usually moves through them
 export const PROJECT_STATUSES = ["Planning", "Active", "On Hold", "Completed", "Archived"] as const;
 
@@ -144,7 +147,11 @@ export interface AssetVersion {
     number: number;
 
     // where this version's file is kept: a file path or a link
+    // (for an uploaded file, the file's name)
     fileLocation: string;
+
+    // the uploaded file, or null when fileLocation is a typed path or link
+    file: StoredFile | null;
 
     // what changed in this version
     note: string;
@@ -194,7 +201,7 @@ export type AssetDetails = Pick<
 >;
 
 // describes the parts of a version the user fills in: its file and what changed
-export type VersionDetails = Pick<AssetVersion, "fileLocation" | "note">;
+export type VersionDetails = Pick<AssetVersion, "fileLocation" | "file" | "note">;
 
 // the kinds of things a comment can be attached to
 export type CommentTarget = "task" | "asset";
@@ -501,12 +508,14 @@ export const sampleAssets: Asset[] = [
         versions: [
             {
                 number: 1,
+                file: null,
                 fileLocation: "models/hero_v001.blend",
                 note: "Blockout of the main shapes and proportions.",
                 createdAt: "2026-11-24",
             },
             {
                 number: 2,
+                file: null,
                 fileLocation: "models/hero_v002.blend",
                 note: "Added facial detail and clothing.",
                 createdAt: "2026-12-02",
@@ -531,6 +540,7 @@ export const sampleAssets: Asset[] = [
         versions: [
             {
                 number: 1,
+                file: null,
                 fileLocation: "concept/hero_sheet_v001.png",
                 note: "First complete character sheet.",
                 createdAt: "2026-11-05",
@@ -554,6 +564,7 @@ export const sampleAssets: Asset[] = [
         versions: [
             {
                 number: 1,
+                file: null,
                 fileLocation: "storyboards/opening_v001.pdf",
                 note: "First pass of shots 1 to 12.",
                 createdAt: "2026-11-15",
@@ -577,6 +588,7 @@ export const sampleAssets: Asset[] = [
         versions: [
             {
                 number: 1,
+                file: null,
                 fileLocation: "audio/footsteps_temp.wav",
                 note: "Temporary sounds until the final ones are recorded.",
                 createdAt: "2026-12-01",
@@ -600,12 +612,14 @@ export const sampleAssets: Asset[] = [
         versions: [
             {
                 number: 1,
+                file: null,
                 fileLocation: "textures/forest_ground_v001.png",
                 note: "First version of the texture.",
                 createdAt: "2026-11-18",
             },
             {
                 number: 2,
+                file: null,
                 fileLocation: "textures/forest_ground_v002.png",
                 note: "Removed the visible seams where the texture repeats.",
                 createdAt: "2026-11-27",

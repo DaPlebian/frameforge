@@ -121,7 +121,11 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset }: AssetModal
             // only a new asset sends its first version
             initialAsset
                 ? null
-                : { fileLocation: fileLocation.trim(), note: versionNote.trim() || "First version." },
+                : {
+                      fileLocation: fileLocation.trim(),
+                      file: null,
+                      note: versionNote.trim() || "First version.",
+                  },
         );
     }
 

@@ -143,7 +143,11 @@ function AddVersionForm({ nextNumber, onAdd, onCancel }: AddVersionFormProps) {
         // makes sure the version has a file
         if (!fileLocation.trim()) return;
 
-        onAdd({ fileLocation: fileLocation.trim(), note: note.trim() || `Version ${nextNumber}.` });
+        onAdd({
+            fileLocation: fileLocation.trim(),
+            file: null,
+            note: note.trim() || `Version ${nextNumber}.`,
+        });
     }
 
     return (

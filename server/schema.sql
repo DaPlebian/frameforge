@@ -86,6 +86,19 @@ CREATE TABLE task_dependencies (
     CHECK (task_id <> depends_on_id)
 );
 
+-- FILES: information about each uploaded file (the file itself is kept in server/uploads,
+-- named by its id); deleting the uploader's account keeps the file
+CREATE TABLE files (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    uploaded_by UUID REFERENCES users (id) ON DELETE SET NULL,
+    name        TEXT NOT NULL CHECK (name <> ''),
+    type        TEXT NOT NULL,
+    size        INTEGER NOT NULL CHECK (size > 0),
+    hash        TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ASSETS: approved_version is empty until a version has been approved
 CREATE TABLE assets (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -107,10 +120,13 @@ CREATE TABLE assets (
 );
 
 -- ASSET VERSIONS: one row per version (Asset.versions); an asset can't have two version 2s
+-- (file_id is the uploaded file, or empty when file_location is a typed path or link;
+-- UNIQUE stops two versions from sharing one uploaded file)
 CREATE TABLE asset_versions (
     asset_id      UUID NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
     number        INTEGER NOT NULL CHECK (number >= 1),
     file_location TEXT NOT NULL,
+    file_id       UUID UNIQUE REFERENCES files (id) ON DELETE SET NULL,
     note          TEXT NOT NULL DEFAULT '',
     created_at    DATE NOT NULL,
     PRIMARY KEY (asset_id, number)
@@ -157,19 +173,6 @@ CREATE TABLE project_members (
     role       TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'contributor', 'viewer')),
     joined_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (project_id, user_id)
-);
-
--- FILES: information about each uploaded file (the file itself is kept in server/uploads,
--- named by its id); deleting the uploader's account keeps the file
-CREATE TABLE files (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
-    uploaded_by UUID REFERENCES users (id) ON DELETE SET NULL,
-    name        TEXT NOT NULL CHECK (name <> ''),
-    type        TEXT NOT NULL,
-    size        INTEGER NOT NULL CHECK (size > 0),
-    hash        TEXT NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- INDEXES: let the database find a project's rows without reading every row

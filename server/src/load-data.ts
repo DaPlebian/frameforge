@@ -137,12 +137,19 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
              ORDER BY name`,
             [userId],
         ),
+        // LEFT JOIN keeps versions without an uploaded file (their file is null);
+        // json_build_object turns the file's columns into one object, named like StoredFile
         pool.query<VersionRow>(
-            `SELECT asset_id AS "assetId", number, file_location AS "fileLocation", note,
-                    created_at AS "createdAt"
-             FROM asset_versions
-             WHERE asset_id IN (SELECT id FROM assets WHERE project_id IN (${MY_PROJECTS}))
-             ORDER BY number`,
+            `SELECT v.asset_id AS "assetId", v.number, v.file_location AS "fileLocation",
+                    v.note, v.created_at AS "createdAt",
+                    CASE WHEN f.id IS NULL THEN NULL ELSE json_build_object(
+                        'id', f.id, 'projectId', f.project_id, 'name', f.name,
+                        'type', f.type, 'size', f.size, 'createdAt', f.created_at
+                    ) END AS file
+             FROM asset_versions v
+             LEFT JOIN files f ON f.id = v.file_id
+             WHERE v.asset_id IN (SELECT id FROM assets WHERE project_id IN (${MY_PROJECTS}))
+             ORDER BY v.number`,
             [userId],
         ),
         pool.query<AssetTaskRow>(
@@ -189,6 +196,7 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
         versions: (versionsByAsset.get(asset.id) ?? []).map((row) => ({
             number: row.number,
             fileLocation: row.fileLocation,
+            file: row.file,
             note: row.note,
             createdAt: row.createdAt,
         })),

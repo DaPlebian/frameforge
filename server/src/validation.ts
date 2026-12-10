@@ -257,20 +257,31 @@ export function readTaskStatus(body: unknown): TaskStatus {
     return checkChoice(request.status, "Task status", TASK_STATUSES);
 }
 
+// describes a version once it has been checked: only its file's ID is kept
+// (the route looks the file up itself, rather than trusting the details the app sent)
+export type CheckedVersion = Omit<AssetVersion, "file"> & { fileId: string | null };
+
+// describes an asset once it has been checked, with its versions checked the same way
+export type CheckedAsset = Omit<Asset, "versions"> & { versions: CheckedVersion[] };
+
 // checks one version of an asset
-export function readVersion(body: unknown): AssetVersion {
+export function readVersion(body: unknown): CheckedVersion {
     const version = checkObject(body, "The version");
+
+    // the file is null for a typed path or link, or the uploaded file's details
+    const file = version.file === null ? null : checkObject(version.file, "The version's file");
 
     return {
         number: checkWholeNumber(version.number, "Version number", 1),
         fileLocation: checkText(version.fileLocation, "File location"),
+        fileId: file === null ? null : checkId(file.id, "File ID"),
         note: checkText(version.note, "Version note", false),
         createdAt: checkDate(version.createdAt, "Version date"),
     };
 }
 
 // checks an asset, including its versions
-export function readAsset(body: unknown): Asset {
+export function readAsset(body: unknown): CheckedAsset {
     const asset = checkObject(body, "The asset");
 
     if (!Array.isArray(asset.versions) || asset.versions.length === 0) {
