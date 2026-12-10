@@ -7,7 +7,8 @@
     Responsibilities:
     - Create a project together with its template stages, with its creator as the owner.
     - Update a project's details (administrators and the owner only).
-    - Delete a project, which the database deletes everything in (the owner only).
+    - Delete a project, which the database deletes everything in, and its uploaded files
+      (the owner only).
     - Record creating and updating a project in the activity history.
 */
 
@@ -22,6 +23,9 @@ import { recordActivity } from "../activity.ts";
 
 // imports the functions that check the user's role before a change
 import { requireProjectRole } from "../permissions.ts";
+
+// imports the function that deletes files from disk
+import { deleteFiles } from "../file-storage.ts";
 
 // imports the functions that check the data the app sends
 import { readNewProject, readProject } from "../validation.ts";
@@ -123,15 +127,21 @@ projectRoutes.put("/:id", async (request, response) => {
 // DELETE /api/projects/:id: deletes a project; ON DELETE CASCADE removes everything in it,
 // including its activity history, so there is no entry to record
 projectRoutes.delete("/:id", async (request, response) => {
-    const result = await withTransaction(async (client) => {
+    const fileIds = await withTransaction(async (client) => {
         await requireProjectRole(client, request.params.id, response.locals.user, "owner");
-        return client.query("DELETE FROM projects WHERE id = $1", [request.params.id]);
+
+        // ON DELETE CASCADE removes the files' rows, so their IDs are read first
+        const files = await client.query<{ id: string }>(
+            "SELECT id FROM files WHERE project_id = $1",
+            [request.params.id],
+        );
+
+        await client.query("DELETE FROM projects WHERE id = $1", [request.params.id]);
+        return files.rows.map((file) => file.id);
     });
 
-    if (result.rowCount === 0) {
-        response.status(404).json({ error: "Project not found." });
-        return;
-    }
+    // deletes the files from disk only once the database change is saved
+    await deleteFiles(fileIds);
 
     // 204 means "done, and there's nothing to send back"
     response.sendStatus(204);

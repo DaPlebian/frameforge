@@ -8,6 +8,7 @@
     - Run schema.sql to create empty tables.
     - Insert the sample accounts, projects, stages, tasks, assets, comments, and activity.
     - Do everything in one transaction, so a failure changes nothing.
+    - Delete every uploaded file, since the database no longer knows about them.
 
     Note:
     This DELETES all data in the database. Run it with "npm run db:reset".
@@ -21,6 +22,9 @@ import { pool } from "./db.ts";
 
 // imports the function that hashes passwords
 import { hashPassword } from "./passwords.ts";
+
+// imports the function that deletes every uploaded file
+import { deleteAllFiles } from "./file-storage.ts";
 
 // imports the sample data shared with the front end
 import {
@@ -202,6 +206,9 @@ try {
 
     // saves everything at once
     await client.query("COMMIT");
+
+    // the files table is empty again, so the uploaded files go too
+    await deleteAllFiles();
 
     console.log(
         `Database reset: ${sampleUsers.length} accounts, ` +

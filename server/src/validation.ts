@@ -34,6 +34,9 @@ import {
     type TaskStatus,
 } from "../../src/data/projects.ts";
 
+// imports the upload rules shared with the front end
+import { FILE_TYPES, getFileExtension, getFileType } from "../../src/data/files.ts";
+
 // a problem with the data the app sent; the error handler answers it with 400 Bad Request
 export class ValidationError extends Error {}
 
@@ -406,7 +409,7 @@ export function readSignIn(body: unknown): SignInDetails {
 export type ProfileDetails = Pick<SignUpDetails, "name" | "email">;
 
 // checks a new name and email for the signed-in user
-export function readProfile(body:unknown): ProfileDetails {
+export function readProfile(body: unknown): ProfileDetails {
     const details = checkObject(body, "The profile details");
 
     return {
@@ -428,7 +431,7 @@ export function readPasswordChange(body: unknown): PasswordChange {
     return {
         currentPassword: checkText(details.currentPassword, "Current password"),
         newPassword: checkNewPassword(details.newPassword, "New password"),
-    }
+    };
 }
 
 // describes what an administrator sends to add someone to a project
@@ -451,4 +454,42 @@ export function readNewMember(body: unknown): NewMemberDetails {
 export function readMemberRole(body: unknown): ProjectRole {
     const details = checkObject(body, "The role change");
     return checkChoice(details.role, "Role", ASSIGNABLE_ROLES);
+}
+
+// describes an uploaded file, once it has been checked
+export interface FileUpload {
+    projectId: string;
+    name: string;
+    type: string;
+    contents: Buffer;
+}
+
+// checks an upload: the details come in the address (?projectId=...&name=...),
+// and the file's contents are the whole request body
+export function readFileUpload(query: unknown, body: unknown): FileUpload {
+    const details = checkObject(query, "The upload details");
+    const name = checkText(details.name, "File name").trim();
+    const type = getFileType(name);
+
+    // refuses file types FrameForge doesn't accept, and explains which ones it does
+    if (!type) {
+        const extension = getFileExtension(name);
+
+        throw new ValidationError(
+            `${extension ? `.${extension} files` : "Files without an extension"} can't be uploaded. ` +
+                `FrameForge accepts: ${Object.keys(FILE_TYPES).join(", ")}.`,
+        );
+    }
+
+    // express.raw only gives a Buffer (raw bytes) when the request was sent as a file
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+        throw new ValidationError("The file is empty, or wasn't sent as a file.");
+    }
+
+    return {
+        projectId: checkId(details.projectId, "Project ID"),
+        name,
+        type,
+        contents: body,
+    };
 }

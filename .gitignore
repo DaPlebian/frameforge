@@ -15,6 +15,9 @@ dist-ssr
 # Secrets (passwords and keys)
 .env
 
+# Uploaded files (they belong to the database they were uploaded to, not to the code)
+server/uploads
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

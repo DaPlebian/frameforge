@@ -17,7 +17,7 @@
 -- removes the old tables (and their data), so the tables can be created from scratch
 DROP TABLE IF EXISTS
     activities, comments, asset_tasks, asset_versions, assets,
-    task_dependencies, tasks, stages, project_members, projects, sessions, users
+    task_dependencies, tasks, stages, files, project_members, projects, sessions, users
 CASCADE;
 
 -- USERS: one row per account; the password is only ever stored as a hash
@@ -159,6 +159,19 @@ CREATE TABLE project_members (
     PRIMARY KEY (project_id, user_id)
 );
 
+-- FILES: information about each uploaded file (the file itself is kept in server/uploads,
+-- named by its id); deleting the uploader's account keeps the file
+CREATE TABLE files (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    uploaded_by UUID REFERENCES users (id) ON DELETE SET NULL,
+    name        TEXT NOT NULL CHECK (name <> ''),
+    type        TEXT NOT NULL,
+    size        INTEGER NOT NULL CHECK (size > 0),
+    hash        TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- INDEXES: let the database find a project's rows without reading every row
 CREATE INDEX ON stages (project_id);
 CREATE INDEX ON tasks (project_id);
@@ -166,6 +179,9 @@ CREATE INDEX ON assets (project_id);
 CREATE INDEX ON activities (project_id, created_at DESC);
 CREATE INDEX ON sessions (user_id);
 CREATE INDEX ON project_members (user_id);
+
+-- finds a project's files with the same contents (the same hash), to spot duplicate uploads
+CREATE INDEX ON files (project_id, hash);
 
 -- allows only one owner per project: a unique index over just the rows WHERE role = 'owner'
 CREATE UNIQUE INDEX ON project_members (project_id) WHERE role = 'owner';

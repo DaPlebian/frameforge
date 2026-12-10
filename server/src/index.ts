@@ -6,7 +6,7 @@
 
     Responsibilities:
     - Create the Express application.
-    - Define the API's routes: a health check, loading all data, saving changes, and accounts.
+    - Define the API's routes: a health check, loading all data, saving changes, files, and accounts.
     - Answer unknown addresses and error with clear replies (see errors.ts).
     - Listen for requests on the port set in .env.
 */
@@ -32,6 +32,9 @@ import { authRoutes } from "./routes/auth.ts";
 
 // imports the routes that manage project members
 import { memberRoutes } from "./routes/members.ts";
+
+// imports the routes that upload and send files
+import { fileRoutes } from "./routes/files.ts";
 
 // imports the function that turns away anyone who isn't signed in
 import { requireSignIn } from "./sessions.ts";
@@ -84,6 +87,7 @@ app.use("/api/tasks", requireSignIn, taskRoutes);
 app.use("/api/assets", requireSignIn, assetRoutes);
 app.use("/api/comments", requireSignIn, commentRoutes);
 app.use("/api/members", requireSignIn, memberRoutes);
+app.use("/api/files", requireSignIn, fileRoutes);
 
 // the account routes stay open, since people have to reach them to sign in
 app.use("/api/auth", authRoutes);

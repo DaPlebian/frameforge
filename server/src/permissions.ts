@@ -37,6 +37,7 @@ const PROJECT_ITEMS = {
     stages: "Stage",
     tasks: "Task",
     assets: "Asset",
+    files: "File",
 };
 
 // returns the user's role on a project, or null if they aren't a member

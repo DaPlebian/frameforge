@@ -9,6 +9,7 @@
     - Answer problems with the data sent with 400 (or 409 for duplicates),
       saying what was wrong.
     - Answer an HttpError with the status code and message it carries.
+    - Answer an upload that is too large with 413.
     - Answer anything unexpected with 500, and log it for the developer.
 */
 
@@ -17,6 +18,9 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 
 // imports the error the validation checks throw
 import { ValidationError } from "./validation.ts";
+
+// imports the largest upload allowed, for the "too large" message
+import { MAX_FILE_SIZE_MB } from "../../src/data/files.ts";
 
 // an error that becomes a reply with its own status code and message
 // (e.g. throw new HttpError(403, "...") from anywhere in a route)
@@ -63,6 +67,14 @@ export const handleError: ErrorRequestHandler = (error, _request, response, _nex
     // a route decided on the reply itself (e.g. 403 for a change the user's role doesn't allow)
     if (error instanceof HttpError) {
         response.status(error.status).json({ error: error.message });
+        return;
+    }
+
+    // an upload was bigger than express.raw's limit allows (413 means "content too large")
+    if (error.type === "entity.too.large") {
+        response
+            .status(413)
+            .json({ error: `That file is too large. The limit is ${MAX_FILE_SIZE_MB} MB.` });
         return;
     }
 
