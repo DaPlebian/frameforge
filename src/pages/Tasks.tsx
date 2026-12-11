@@ -35,6 +35,9 @@ import {
 // imports the hook that reads the signed-in user
 import { useCurrentUser } from "../data/user";
 
+// imports the helper that checks the user's role on a project
+import { hasProjectRole } from "../utils/roles";
+
 // imports the date formatting helper
 import { formatDate } from "../utils/dates";
 
@@ -75,6 +78,14 @@ function Tasks({
 }: TasksProps) {
     // reads the signed-in user, to find the tasks assigned to them
     const currentUser = useCurrentUser();
+
+    // returns true if the user can change tasks in the given project (Contributor or higher)
+    function canEditTasks(projectId: string) {
+        return hasProjectRole(members, projectId, currentUser?.id, "contributor");
+    }
+
+    // true if there is at least one project the user can add tasks to
+    const canAddTasks = projects.some((project) => canEditTasks(project.id));
 
     // stores the currently selected task filters
     // the page starts on the user's own tasks ("Mine"); "All" shows everyone's, "Unassigned" nobody's
@@ -134,14 +145,16 @@ function Tasks({
                     </p>
                 </div>
 
-                {/* New Task Button */}
-                <button
-                    onClick={onNewTask}
-                    className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
-                >
-                    <Plus size={18} />
-                    New Task
-                </button>
+                {/* New Task Button: hidden if the user can't add tasks to any project */}
+                {canAddTasks && (
+                    <button
+                        onClick={onNewTask}
+                        className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
+                    >
+                        <Plus size={18} />
+                        New Task
+                    </button>
+                )}
             </section>
 
             {/* TASK LIST: Filters and the Matching Tasks */}
@@ -271,21 +284,24 @@ function Tasks({
                                 {/* Task Status Badge */}
                                 <StatusBadge status={task.status} className="w-full" />
 
-                                {/* Edit Task Button */}
-                                <button
-                                    onClick={() => onEditTask(task)}
-                                    className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
-                                >
-                                    Edit
-                                </button>
+                                {/* Edit and Delete Buttons: only for Contributors and higher */}
+                                {canEditTasks(task.projectId) && (
+                                    <>
+                                        <button
+                                            onClick={() => onEditTask(task)}
+                                            className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-300"
+                                        >
+                                            Edit
+                                        </button>
 
-                                {/* Delete Task Button */}
-                                <button
-                                    onClick={() => onDeleteTask(task)}
-                                    className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:border-red-500/50 hover:bg-red-500/10"
-                                >
-                                    Delete
-                                </button>
+                                        <button
+                                            onClick={() => onDeleteTask(task)}
+                                            className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:border-red-500/50 hover:bg-red-500/10"
+                                        >
+                                            Delete
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         </div>
                     ))}

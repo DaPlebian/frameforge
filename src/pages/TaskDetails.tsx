@@ -57,6 +57,10 @@ import type {
     TaskStatus,
 } from "../data/projects";
 
+// imports the hook that reads the signed-in user, and the helper that checks their role
+import { useCurrentUser } from "../data/user";
+import { hasProjectRole } from "../utils/roles";
+
 // imports the comment section and the helper that finds a task's comments
 import CommentSection from "../components/CommentSection";
 import { getComments } from "../utils/comments";
@@ -191,6 +195,10 @@ function TaskDetails({
     const task = tasks.find((item) => item.id === taskId);
     const project = projects.find((item) => item.id === task?.projectId);
 
+    // reads the signed-in user; only Contributors and higher can edit or delete the task
+    const currentUser = useCurrentUser();
+    const canEdit = hasProjectRole(members, task?.projectId, currentUser?.id, "contributor");
+
     // displays a message when no task has this ID
     if (!task || !project) {
         return (
@@ -262,26 +270,28 @@ function TaskDetails({
                         <p className="mt-2 text-sm text-slate-400">Task Details</p>
                     </div>
 
-                    {/* Task Actions */}
-                    <div className="flex items-center gap-2">
-                        {/* Edit Task Button */}
-                        <button
-                            onClick={() => onEditTask(task)}
-                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
-                        >
-                            <Pencil size={14} />
-                            Edit
-                        </button>
+                    {/* Task Actions: only for Contributors and higher */}
+                    {canEdit && (
+                        <div className="flex items-center gap-2">
+                            {/* Edit Task Button */}
+                            <button
+                                onClick={() => onEditTask(task)}
+                                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
+                            >
+                                <Pencil size={14} />
+                                Edit
+                            </button>
 
-                        {/* Delete Task Button */}
-                        <button
-                            onClick={() => onDeleteTask(task)}
-                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
-                        >
-                            <Trash2 size={14} />
-                            Delete
-                        </button>
-                    </div>
+                            {/* Delete Task Button */}
+                            <button
+                                onClick={() => onDeleteTask(task)}
+                                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+                            >
+                                <Trash2 size={14} />
+                                Delete
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Blocked Notice: only shown while the task waits on unfinished tasks */}

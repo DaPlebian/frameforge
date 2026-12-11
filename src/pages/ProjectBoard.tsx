@@ -61,8 +61,8 @@ import { formatDate, getTodayISO } from "../utils/dates";
 // imports the task helper functions
 import { getTaskStageName, sortUnfinishedFirst } from "../utils/tasks";
 
-// imports the list of task statuses and the Stage, Task, and TaskStatus types
-import { TASK_STATUSES, type Stage, type Task, type TaskStatus } from "../data/projects";
+// imports the list of task statuses, the role comparison helper, and the Stage, Task, and TaskStatus types
+import { hasRole, TASK_STATUSES, type Stage, type Task, type TaskStatus } from "../data/projects";
 
 // imports the type describing the information the project page shares with its tabs
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -160,22 +160,29 @@ interface BoardCardProps {
     stages: Stage[];
     projectId: string;
     blocked: boolean;
+
+    // false for Viewers, who can open the card but not drag it
+    canMove: boolean;
 }
 
 // defines a single task card on the board, which can be dragged to another column
-function BoardCard({ task, stages, projectId, blocked }: BoardCardProps) {
-    // makes the card draggable, using the task's ID to identify it
-    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+function BoardCard({ task, stages, projectId, blocked, canMove }: BoardCardProps) {
+    // makes the card draggable, using the task's ID to identify it ('disabled' turns dragging off)
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+        id: task.id,
+        disabled: !canMove,
+    });
 
     return (
         <Link
             ref={setNodeRef}
-            {...attributes}
-            {...listeners}
+            // adds the drag handlers and screen-reader details only for users who can drag
+            {...(canMove ? attributes : {})}
+            {...(canMove ? listeners : {})}
             to={`/projects/${projectId}/tasks/${task.id}`}
             // stops the browser's own link dragging, so dnd-kit can handle the drag instead
             draggable={false}
-            className={`group block cursor-grab touch-none rounded-xl border border-white/10 bg-[#191A25] p-4 outline-none transition hover:border-violet-500/40 focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/30 ${
+            className={`group block ${canMove ? "cursor-grab touch-none" : ""} rounded-xl border border-white/10 bg-[#191A25] p-4 outline-none transition hover:border-violet-500/40 focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/30 ${
                 isDragging ? "opacity-40" : ""
             }`}
         >
@@ -193,10 +200,20 @@ interface BoardColumnProps {
 
     // the IDs of the project's blocked tasks
     blockedTaskIds: Set<string>;
+
+    // whether the user can drag cards (Contributor or higher)
+    canMove: boolean;
 }
 
 // defines a single status column on the board
-function BoardColumn({ status, tasks, stages, projectId, blockedTaskIds }: BoardColumnProps) {
+function BoardColumn({
+    status,
+    tasks,
+    stages,
+    projectId,
+    blockedTaskIds,
+    canMove,
+}: BoardColumnProps) {
     // makes the column a drop area, using its status to identify it
     // 'isOver' is true while a dragged card is above this column
     const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -230,6 +247,7 @@ function BoardColumn({ status, tasks, stages, projectId, blockedTaskIds }: Board
                         stages={stages}
                         projectId={projectId}
                         blocked={blockedTaskIds.has(task.id)}
+                        canMove={canMove}
                     />
                 ))}
 
@@ -253,7 +271,10 @@ interface ProjectBoardProps {
 // defines the ProjectBoard component
 function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
     // reads the project, its stages, and its tasks from the project page
-    const { project, stages, tasks } = useOutletContext<ProjectOutletContext>();
+    const { project, stages, tasks, role } = useOutletContext<ProjectOutletContext>();
+
+    // only Contributors and higher can drag cards to change a task's status
+    const canMove = hasRole(role, "contributor");
 
     // stores the ID of the task currently being dragged (null when nothing is being dragged)
     const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
@@ -393,7 +414,8 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                     <h3 className="text-xl font-semibold">Task Board</h3>
 
                     <p className="mt-1 text-sm text-slate-500">
-                        This project's tasks, grouped by status. Drag a card to change its status.
+                        This project's tasks, grouped by status.
+                        {canMove && " Drag a card to change its status."}
                     </p>
                 </div>
 
@@ -434,6 +456,7 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                             stages={stages}
                             projectId={project.id}
                             blockedTaskIds={blockedTaskIds}
+                            canMove={canMove}
                         />
                     ))}
                 </div>

@@ -67,12 +67,13 @@ import { sortUnfinishedFirst } from "../utils/tasks";
 import { canShowInBrowser, getFileExtension, isImageFile, type StoredFile } from "../data/files";
 import { formatFileSize, getFileAddress } from "../utils/files";
 
-// imports the AssetDetails, AssetVersion, CommentDetails, and VersionDetails types
-import type {
-    AssetDetails,
-    AssetVersion,
-    CommentDetails,
-    VersionDetails,
+// imports the role comparison helper and the AssetDetails, AssetVersion, CommentDetails, and VersionDetails types
+import {
+    hasRole,
+    type AssetDetails,
+    type AssetVersion,
+    type CommentDetails,
+    type VersionDetails,
 } from "../data/projects";
 
 // imports the comment section and the helper that finds an asset's comments
@@ -383,7 +384,12 @@ function AssetPage({
     onDeleteComment,
 }: AssetPageProps) {
     // reads the project and its stages, tasks, assets, and comments from ProjectDetails
-    const { project, stages, tasks, assets, comments } = useOutletContext<ProjectOutletContext>();
+    const { project, stages, tasks, assets, comments, role } =
+        useOutletContext<ProjectOutletContext>();
+
+    // Contributors and higher can change the asset and add versions; only Administrators and the owner approve
+    const canEdit = hasRole(role, "contributor");
+    const canApprove = hasRole(role, "admin");
 
     // reads the asset's ID from the address
     const { assetId } = useParams();
@@ -467,25 +473,28 @@ function AssetPage({
                 <div className="flex shrink-0 items-center gap-2">
                     <StatusBadge status={asset.status} className="mr-2" />
 
-                    {/* Edit Asset Button */}
-                    <button
-                        type="button"
-                        onClick={() => setShowAssetModal(true)}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
-                    >
-                        <Pencil size={14} />
-                        Edit
-                    </button>
+                    {/* Edit and Delete Buttons: only for Contributors and higher */}
+                    {canEdit && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setShowAssetModal(true)}
+                                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-violet-400 transition hover:bg-violet-500/10 hover:text-violet-300"
+                            >
+                                <Pencil size={14} />
+                                Edit
+                            </button>
 
-                    {/* Delete Asset Button */}
-                    <button
-                        type="button"
-                        onClick={() => setShowDeleteDialog(true)}
-                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
-                    >
-                        <Trash2 size={14} />
-                        Delete
-                    </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowDeleteDialog(true)}
+                                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+                            >
+                                <Trash2 size={14} />
+                                Delete
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -528,8 +537,8 @@ function AssetPage({
                                 Version History
                             </h4>
 
-                            {/* Add Version Button: hidden while the form is open */}
-                            {!addingVersion && (
+                            {/* Add Version Button: hidden while the form is open, and from Viewers */}
+                            {canEdit && !addingVersion && (
                                 <button
                                     type="button"
                                     onClick={() => setAddingVersion(true)}
@@ -559,7 +568,9 @@ function AssetPage({
                                     version={version}
                                     isNewest={version.number === latestNumber}
                                     isApproved={version.number === asset.approvedVersion}
-                                    canApprove={version.number > (asset.approvedVersion ?? 0)}
+                                    canApprove={
+                                        canApprove && version.number > (asset.approvedVersion ?? 0)
+                                    }
                                     onApprove={() => onApproveVersion(asset.id, version.number)}
                                 />
                             ))}

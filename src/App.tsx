@@ -51,6 +51,9 @@ import { getLatestVersion } from "./utils/assets";
 // imports the helper that finds a project's stages in pipeline order
 import { getProjectStages } from "./utils/stages";
 
+// imports the helper that checks the signed-in user's role on a project
+import { hasProjectRole } from "./utils/roles";
+
 // imports the functions that load and save FrameForge's data on the server, and the loading states
 import {
     addAssetVersion,
@@ -366,6 +369,11 @@ function App() {
         setEditingProject(project);
         setShowProjectModal(true);
     }
+
+    // the projects the user can add tasks to (Contributor or higher), for the task modal
+    const editableProjects = projectList.filter((project) =>
+        hasProjectRole(memberList, project.id, currentUser?.id, "contributor"),
+    );
 
     // opens the task modal to create a new task
     function handleNewTask() {
@@ -1174,7 +1182,7 @@ function App() {
                             setEditingTask(null);
                         }}
                         onSave={handleSaveTask}
-                        projects={projectList}
+                        projects={editableProjects}
                         stages={stageList}
                         tasks={taskList}
                         members={memberList}

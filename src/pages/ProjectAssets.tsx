@@ -51,8 +51,14 @@ import {
     sortByRecentlyUpdated,
 } from "../utils/assets";
 
-// imports the Asset, AssetDetails, Stage, and VersionDetails types
-import type { Asset, AssetDetails, Stage, VersionDetails } from "../data/projects";
+// imports the role comparison helper and the Asset, AssetDetails, Stage, and VersionDetails types
+import {
+    hasRole,
+    type Asset,
+    type AssetDetails,
+    type Stage,
+    type VersionDetails,
+} from "../data/projects";
 
 // imports the type of the information shared by ProjectDetails
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -95,12 +101,15 @@ function ViewButton({ label, icon: Icon, active, onClick }: ViewButtonProps) {
 interface AssetCardProps {
     asset: Asset;
     stages: Stage[];
+
+    // whether the Edit and Delete buttons are shown (Contributor or higher)
+    canEdit: boolean;
     onEdit: () => void;
     onDelete: () => void;
 }
 
 // defines a single asset card in the grid view
-function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
+function AssetCard({ asset, stages, canEdit, onEdit, onDelete }: AssetCardProps) {
     const latestVersion = getLatestVersion(asset);
 
     return (
@@ -111,8 +120,17 @@ function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
 
                 <div className="flex items-center gap-1">
                     <StatusBadge status={asset.status} className="mr-1" />
-                    <IconButton label="Edit asset" icon={Pencil} onClick={onEdit} />
-                    <IconButton label="Delete asset" icon={Trash2} onClick={onDelete} danger />
+                    {canEdit && (
+                        <>
+                            <IconButton label="Edit asset" icon={Pencil} onClick={onEdit} />
+                            <IconButton
+                                label="Delete asset"
+                                icon={Trash2}
+                                onClick={onDelete}
+                                danger
+                            />
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -153,12 +171,15 @@ function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
 interface AssetListProps {
     assets: Asset[];
     stages: Stage[];
+
+    // whether each row's Edit and Delete buttons are shown (Contributor or higher)
+    canEdit: boolean;
     onEdit: (asset: Asset) => void;
     onDelete: (asset: Asset) => void;
 }
 
 // defines the list view: a table with more information about every asset
-function AssetList({ assets, stages, onEdit, onDelete }: AssetListProps) {
+function AssetList({ assets, stages, canEdit, onEdit, onDelete }: AssetListProps) {
     return (
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
             {/* List Heading */}
@@ -227,20 +248,24 @@ function AssetList({ assets, stages, onEdit, onDelete }: AssetListProps) {
                     {/* Last Updated */}
                     <span className="text-sm text-slate-400">{formatDate(asset.updatedAt)}</span>
 
-                    {/* Asset Actions */}
+                    {/* Asset Actions: the empty cell stays, so the columns still line up */}
                     <div className="flex items-center justify-end">
-                        <IconButton
-                            label="Edit asset"
-                            icon={Pencil}
-                            onClick={() => onEdit(asset)}
-                        />
+                        {canEdit && (
+                            <>
+                                <IconButton
+                                    label="Edit asset"
+                                    icon={Pencil}
+                                    onClick={() => onEdit(asset)}
+                                />
 
-                        <IconButton
-                            label="Delete asset"
-                            icon={Trash2}
-                            onClick={() => onDelete(asset)}
-                            danger
-                        />
+                                <IconButton
+                                    label="Delete asset"
+                                    icon={Trash2}
+                                    onClick={() => onDelete(asset)}
+                                    danger
+                                />
+                            </>
+                        )}
                     </div>
                 </div>
             ))}
@@ -259,7 +284,10 @@ interface ProjectAssetsProps {
 // defines the ProjectAssets component
 function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAssetsProps) {
     // reads the project, its stages, tasks, and assets from ProjectDetails
-    const { project, stages, tasks, assets } = useOutletContext<ProjectOutletContext>();
+    const { project, stages, tasks, assets, role } = useOutletContext<ProjectOutletContext>();
+
+    // only Contributors and higher can add, edit, or delete assets
+    const canEdit = hasRole(role, "contributor");
 
     // stores which view is showing, starting with the grid
     const [view, setView] = useState<AssetView>("grid");
@@ -344,21 +372,24 @@ function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAsse
                     </div>
 
                     {/* Add Asset Button */}
-                    <button
-                        type="button"
-                        onClick={handleNewAsset}
-                        className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
-                    >
-                        <Plus size={16} />
-                        Add Asset
-                    </button>
+                    {canEdit && (
+                        <button
+                            type="button"
+                            onClick={handleNewAsset}
+                            className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
+                        >
+                            <Plus size={16} />
+                            Add Asset
+                        </button>
+                    )}
                 </div>
             </div>
 
             {/* ASSETS: a message when there are none, otherwise the chosen view */}
             {sortedAssets.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-sm text-slate-500">
-                    This project has no assets yet. Use Add Asset to add its first file.
+                    This project has no assets yet.
+                    {canEdit && " Use Add Asset to add its first file."}
                 </div>
             ) : view === "grid" ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -367,6 +398,7 @@ function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAsse
                             key={asset.id}
                             asset={asset}
                             stages={stages}
+                            canEdit={canEdit}
                             onEdit={() => handleEditAsset(asset)}
                             onDelete={() => setDeletingAsset(asset)}
                         />
@@ -376,6 +408,7 @@ function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAsse
                 <AssetList
                     assets={sortedAssets}
                     stages={stages}
+                    canEdit={canEdit}
                     onEdit={handleEditAsset}
                     onDelete={setDeletingAsset}
                 />

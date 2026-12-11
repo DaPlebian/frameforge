@@ -55,8 +55,8 @@ import { countTasksByStatus, getCompletionPercentage, sortUnfinishedFirst } from
 // imports the stage helper functions and the StageStatus type
 import { getStageStatus, getStageTasks, type StageStatus } from "../utils/stages";
 
-// imports the Stage, StageDetails, and Task types
-import type { Stage, StageDetails, Task } from "../data/projects";
+// imports the role comparison helper and the Stage, StageDetails, and Task types
+import { hasRole, type Stage, type StageDetails, type Task } from "../data/projects";
 
 // imports the type describing the information the project page shares with its tabs
 import type { ProjectOutletContext } from "./ProjectDetails";
@@ -152,7 +152,10 @@ function ProjectPipeline({
     onDeleteStage,
 }: ProjectPipelineProps) {
     // reads the project, its stages (in pipeline order), and its tasks from the project page
-    const { project, stages, tasks } = useOutletContext<ProjectOutletContext>();
+    const { project, stages, tasks, role } = useOutletContext<ProjectOutletContext>();
+
+    // only Administrators and the owner can add, move, edit, or delete stages
+    const canManage = hasRole(role, "admin");
 
     // tracks whether the stage modal is currently visible
     const [showStageModal, setShowStageModal] = useState(false);
@@ -316,14 +319,16 @@ function ProjectPipeline({
                     </div>
 
                     {/* Add Stage Button */}
-                    <button
-                        type="button"
-                        onClick={handleNewStage}
-                        className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
-                    >
-                        <Plus size={16} />
-                        Add Stage
-                    </button>
+                    {canManage && (
+                        <button
+                            type="button"
+                            onClick={handleNewStage}
+                            className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
+                        >
+                            <Plus size={16} />
+                            Add Stage
+                        </button>
+                    )}
                 </div>
 
                 {/* Stage Card Grid */}
@@ -339,34 +344,36 @@ function ProjectPipeline({
                                 <p className="text-xs text-violet-400">Stage {index + 1}</p>
 
                                 {/* Stage Actions */}
-                                <div className="flex items-center">
-                                    <IconButton
-                                        label="Move stage earlier"
-                                        icon={ChevronLeft}
-                                        onClick={() => onMoveStage(stage.id, -1)}
-                                        disabled={index === 0}
-                                    />
+                                {canManage && (
+                                    <div className="flex items-center">
+                                        <IconButton
+                                            label="Move stage earlier"
+                                            icon={ChevronLeft}
+                                            onClick={() => onMoveStage(stage.id, -1)}
+                                            disabled={index === 0}
+                                        />
 
-                                    <IconButton
-                                        label="Move stage later"
-                                        icon={ChevronRight}
-                                        onClick={() => onMoveStage(stage.id, 1)}
-                                        disabled={index === stages.length - 1}
-                                    />
+                                        <IconButton
+                                            label="Move stage later"
+                                            icon={ChevronRight}
+                                            onClick={() => onMoveStage(stage.id, 1)}
+                                            disabled={index === stages.length - 1}
+                                        />
 
-                                    <IconButton
-                                        label="Edit stage"
-                                        icon={Pencil}
-                                        onClick={() => handleEditStage(stage)}
-                                    />
+                                        <IconButton
+                                            label="Edit stage"
+                                            icon={Pencil}
+                                            onClick={() => handleEditStage(stage)}
+                                        />
 
-                                    <IconButton
-                                        label="Delete stage"
-                                        icon={Trash2}
-                                        onClick={() => setDeletingStage(stage)}
-                                        danger
-                                    />
-                                </div>
+                                        <IconButton
+                                            label="Delete stage"
+                                            icon={Trash2}
+                                            onClick={() => setDeletingStage(stage)}
+                                            danger
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             {/* Stage Name and Status */}

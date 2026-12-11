@@ -6,11 +6,12 @@
 
     Responsibilities:
     - Find the signed-in user's role on a project.
+    - Check whether a user's role on a project allows an action.
     - Describe what each role allows, for the Members tab.
 */
 
-// imports the data types
-import type { ProjectMember, ProjectRole } from "../data/projects";
+// imports the role comparison helper and the data types
+import { hasRole, type ProjectMember, type ProjectRole } from "../data/projects";
 
 // what each role lets a member do (matches the checks in server/src/permissions.ts)
 export const ROLE_DESCRIPTIONS: Record<ProjectRole, string> = {
@@ -29,4 +30,15 @@ export function findProjectRole(
     const member = members.find((item) => item.projectId === projectId && item.userId === userId);
 
     return member?.role ?? null;
+}
+
+// returns true if a user's role on a project is at least the given role (false if they aren't a member)
+export function hasProjectRole(
+    members: ProjectMember[],
+    projectId: string | undefined,
+    userId: string | undefined,
+    minimum: ProjectRole,
+): boolean {
+    const role = findProjectRole(members, projectId, userId);
+    return role !== null && hasRole(role, minimum);
 }
