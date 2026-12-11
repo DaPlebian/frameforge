@@ -8,8 +8,8 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 16 (Accounts, Members, Assignees, and
-Settings), December 2026.
+Up to date through Phase 17 (File Uploads: storing, previewing,
+and downloading asset files), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -102,9 +102,19 @@ These tags define the structure and content of the webpage.
 <a>
     A link to another website.
     Inside FrameForge, use the router's <Link> instead (see PART 17).
+    Uploaded files use a plain <a> too, because /api/files/... is the
+    server's address, not one of the app's pages.
+    download makes the browser SAVE the file instead of opening it:
+    <a href={address} download>Download</a>
 
 <img>
     Displays an image.
+    loading="lazy" waits to fetch it until it's about to scroll into
+    view, so a long asset list doesn't load every picture at once.
+    alt="..." describes the image for screen readers; alt="" marks
+    it as decoration (the asset's name is already written beside it).
+    onError={...} runs if the image fails to load. AssetThumbnail
+    then shows the category icon instead.
 
 <svg>
     Displays scalable vector graphics.
@@ -141,6 +151,12 @@ Forms:
     the saved password or offers to save a new one.
     Date inputs use the "YYYY-MM-DD" format, the same format
     FrameForge stores dates in.
+    type="file" opens the computer's file picker. accept=".png,.jpg"
+    only offers those types in it (dragging can still skip it, so
+    the app checks again). The chosen file is
+    event.target.files?.[0] (a File, with .name, .size, and .type).
+    VersionFileInput hides it with sr-only inside a <label>, so
+    clicking anywhere on the label's dashed box opens the picker.
 
 <textarea>
     A multi-line text box (used for descriptions).
@@ -365,6 +381,15 @@ overflow-y-auto
 overflow-x-auto
     Adds a horizontal scrollbar only when the content is too wide
     (used for the board's columns).
+
+-----
+
+Images:
+
+object-cover
+    Crops an image to fill its box without stretching it (the square
+    thumbnails). object-contain would shrink it to fit instead,
+    leaving empty space.
 
 ==============================================================
 PART 4: SPACING
@@ -790,9 +815,17 @@ onKeyDown
         postComment();
     }
 
+onDragOver and onDrop
+    Let a file be dragged onto an element. onDragOver must call
+    event.preventDefault(), or the browser opens the file itself
+    instead of dropping it. The dropped file is
+    event.dataTransfer.files[0].
+
 style={{ width: "50%" }}
     Applies inline CSS styling through a JavaScript object.
-    Used for values that change at runtime, such as progress bars.
+    Used for values that change at runtime, such as progress bars:
+    style={{ width: `${progress}%` }} (Tailwind can't build a class
+    for a number that changes while the app runs).
 
 {" "}
     Adds a space between pieces of JSX that sit on different lines.
@@ -891,6 +924,12 @@ Checkboxes use checked={...} instead of value={...}.
 
 event.preventDefault()
     Called first in onSubmit, so the browser doesn't reload the page.
+
+Async submits
+    async function handleSubmit(event) { ... await ... }
+    The upload forms wait for the file to upload, then save. While it
+    runs, the buttons are disabled={isUploading}, so the form can't
+    be sent twice or closed halfway.
 
 required, min, autoFocus
     Built-in browser form features: a required field, the earliest
@@ -997,6 +1036,16 @@ Custom hooks
     a component only imports one name. The rules of hooks above apply
     to it too.
 
+    useVersionFile(projectId) (src/hooks/) holds a new version's file
+    state (mode, file, location, progress, error) and its upload()
+    function. The New Asset form and the Add Version form both call
+    it, and pass what it returns to <VersionFileInput versionFile={...} />,
+    so the logic is written once. Each call has its OWN state: two
+    forms using the hook don't share anything.
+
+    AssetModal calls it even when editing (where it goes unused),
+    because a hook can't sit inside an if.
+
 -----
 
 Patterns used throughout FrameForge:
@@ -1095,10 +1144,11 @@ Record<Keys, Value>
 keyof typeof OBJECT
     The names of an object's keys, as a type.
 
-    const PROJECT_ITEMS = { stages: "Stage", tasks: "Task", assets: "Asset" };
-    table: keyof typeof PROJECT_ITEMS    // "stages" | "tasks" | "assets"
+    const PROJECT_ITEMS = { stages: "Stage", tasks: "Task", assets: "Asset",
+                            files: "File" };
+    table: keyof typeof PROJECT_ITEMS    // "stages" | "tasks" | "assets" | "files"
 
-    requireItemRole uses it, so only those three table names can ever
+    requireItemRole uses it, so only those four table names can ever
     be put into its SQL (a table name can't be a $1 parameter).
 
 Pick<Type, "a" | "b">
@@ -1108,6 +1158,18 @@ Pick<Type, "a" | "b">
 Omit<Type, "a">
     A new type with every property EXCEPT some.
     Omit<Task, "id"> is a task before it has an ID.
+
+Intersection types: &
+    "All of these together." Combined with Omit, it swaps a property:
+    type CheckedVersion = Omit<AssetVersion, "file"> & { fileId: string | null };
+    A checked version has every AssetVersion property except file,
+    plus fileId (the server only trusts the file's ID).
+
+ReturnType<typeof fn>
+    The type of whatever a function returns.
+    type VersionFile = ReturnType<typeof useVersionFile>;
+    VersionFileInput's prop uses it, so it never has to be updated
+    by hand when the hook returns something new.
 
 satisfies
     Checks that a value matches a type without changing how it is
@@ -1178,6 +1240,10 @@ Types from libraries
     KeyboardEvent<HTMLTextAreaElement> - a key press in a textarea
                         (import it from "react", not the browser's)
     UniqueIdentifier  - an ID used by dnd-kit
+    DragEvent<HTMLLabelElement> - a drag over or drop on an element
+    File              - a file chosen in the browser (built in)
+    Buffer            - raw bytes on the server (Node's type), such
+                        as an uploaded file's contents
 
 ==============================================================
 PART 15: JAVASCRIPT OPERATORS AND SYNTAX
@@ -1257,6 +1323,12 @@ Promise.all([...])
     Turns a failed Promise into a value instead of an error:
     const reply = await response.json().catch(() => null);
 
+new Promise((resolve, reject) => { ... })
+    Turns code that reports back through events into a Promise that
+    can be awaited. Call resolve(value) when it worked and
+    reject(error) when it didn't. uploadFile wraps XMLHttpRequest
+    this way, so the forms can simply await uploadFile(...).
+
 Regular expressions: /pattern/
     Describe what text must look like. .test(text) checks it.
     /^\d{4}-\d{2}-\d{2}$/.test("2026-12-17") is true.
@@ -1282,6 +1354,24 @@ fetch(url, { method, headers, body })
     fetch only throws when no reply arrives at all, so response.ok
     must be checked.
 
+XMLHttpRequest
+    The older way of sending requests. fetch can't report how much
+    of an upload has been sent, but XMLHttpRequest can:
+    request.upload.onprogress = (event) =>
+        onProgress(Math.round((event.loaded / event.total) * 100));
+    request.onload runs when the reply arrives, request.onerror when
+    the server can't be reached, and request.send(file) sends the
+    file as the body. responseType = "json" reads the reply as JSON.
+
+new URLSearchParams({ projectId, name })
+    Writes values into an address's ?...&... part safely, so a file
+    name with spaces or & in it can't break the address.
+
+Object.hasOwn(object, key)
+    true only for the object's OWN keys. FILE_TYPES[extension] alone
+    would also find built-in names every object has, so a file called
+    "x.constructor" would look allowed.
+
 Number.isInteger(value)
     true only for whole numbers (2, not 2.5 or "2").
 
@@ -1306,6 +1396,13 @@ Math.max(-1, ...numbers)
 
 Math.round(number)
     Rounds to the nearest whole number.
+
+(2.456).toFixed(1)
+    Text with exactly 1 decimal place: "2.5" (formatFileSize).
+
+name.lastIndexOf(".")
+    The position of the LAST "." (-1 if none), so
+    "hero.v2.blend" gives "blend" as the extension.
 
 "text".trim()
     Removes spaces from the start and end.
@@ -1732,9 +1829,34 @@ What the server decides
     Calendar dates (due dates, updatedAt) still come from the app,
     because only the browser knows the user's local date.
 
+Uploading files (since Phase 17)
+    A version's file is either an upload or a typed path or link.
+    An upload happens in two steps, when the form is submitted:
+
+    1. uploadFile(projectId, file, onProgress) sends the file to
+       POST /api/files and gets back its details (a StoredFile).
+    2. The version is saved as usual, with file set to those details
+       and fileLocation set to the file's name.
+
+    If step 1 fails, the form shows why and stays open. The app
+    checks the type and size as soon as a file is chosen
+    (checkFileBeforeUpload), so the user hears about a problem
+    straight away; the server checks again.
+
+    A file is shown from GET /api/files/<id>: <img> for previews and
+    thumbnails, and <a> for Open and Download. The browser sends the
+    session cookie with those too, so only project members see them.
+
+    Each StoredFile also says:
+        duplicateOf - the name of another file in the project with
+                      exactly the same contents (or null)
+        missing     - true when the file is gone from the disk
+    Both are worked out by the server each time the data loads.
+
 Sample data
     npm run db:reset (in server/) DELETES everything and refills the
-    database with the sample data from projects.ts.
+    database with the sample data from projects.ts. It also empties
+    server/uploads, since the database no longer knows those files.
 
     When two pieces of sample data point at each other (a sample
     comment on a sample asset), create the ID first in a shared
@@ -1774,7 +1896,9 @@ src/pages/
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
-    StatCard, IconButton, AssetCategoryIcon, NotFound, the modals
+    StatCard, IconButton, AssetCategoryIcon, AssetThumbnail (the
+    newest image, or the category icon), VersionFileInput (the
+    Upload File / Path or Link box), NotFound, the modals
     (Project, Task, Stage, Asset), ConfirmDialog (red, deleting),
     WarningDialog (amber, "are you sure?"), CommentSection,
     ActivityFeed, HorizontalBarChart, LoadScreen (loading and
@@ -1785,14 +1909,19 @@ src/utils/
     Helper functions with no JSX: dates, tasks, stages,
     dependencies, assets, comments, analytics, calendar, users
     (initials and first names), roles (role descriptions and
-    findProjectRole).
+    findProjectRole), files (sizes, the file picker's accepted types,
+    checks before uploading, and a file's address).
+
+src/hooks/
+    Custom hooks: useVersionFile (a new version's file and upload).
 
 src/data/
     projects.ts (types, status lists, sample data), templates.ts
     (pipeline templates), api.ts (talking to the server),
-    user.ts (CurrentUserContext and useCurrentUser).
-    The server imports projects.ts too, so both sides share the same
-    types, lists, and role helpers.
+    user.ts (CurrentUserContext and useCurrentUser), files.ts
+    (StoredFile, the accepted file types, and the 25 MB limit).
+    The server imports projects.ts and files.ts too, so both sides
+    share the same types, lists, rules, and role helpers.
 
 server/
     The API server, with its own package.json (see PART 25).
@@ -1804,8 +1933,12 @@ server/
     src/load-data.ts      - reads everything for GET /api/data
     src/routes/           - one file per kind of data, plus
                             auth.ts (sign up / in / out, and the
-                            Settings page's account changes) and
-                            members.ts (adding and removing members)
+                            Settings page's account changes),
+                            members.ts (adding and removing members),
+                            and files.ts (uploading and sending files)
+    src/file-storage.ts   - keeps uploaded files in server/uploads
+    uploads/              - the uploaded files, named by their IDs
+                            (git-ignored)
     src/passwords.ts      - hashes and checks passwords
     src/sessions.ts       - session cookies and requireSignIn
     src/permissions.ts    - checks the user's role on a project
@@ -1830,6 +1963,10 @@ How the data is linked:
     Asset.stageId      - its stage, or null
     Asset.taskIds      - tasks (same project) that use the asset
     Comment.projectId  - the project its task or asset belongs to
+    AssetVersion.file  - its uploaded file (a StoredFile), or null
+                         for a typed path or link
+    StoredFile.projectId
+                       - the project a file was uploaded to
     Task.assigneeId    - the member doing it, or null (Unassigned)
     ProjectMember.projectId + userId
                        - one person's place in one project, with
@@ -1855,7 +1992,8 @@ ON DELETE CASCADE / SET NULL, and App does the same on screen):
     Deleting a stage moves its tasks and assets to "No Stage".
     Deleting a task removes it from dependsOn and taskIds lists,
     and removes its comments.
-    Deleting an asset removes its comments.
+    Deleting an asset removes its comments and its uploaded files.
+    Deleting a project removes its uploaded files too.
     Removing a member (or leaving) unassigns their tasks in that
     project. Deleting an account removes its memberships and
     sessions, leaves its tasks unassigned, and keeps its comments
@@ -1877,6 +2015,14 @@ Rules FrameForge follows:
     - Adding a version sets the asset to Awaiting Review.
     - Approvals only move forward: approvedVersion records the most
       recent approved version, and only newer versions can be approved.
+    - Uploads must be one of the accepted types (FILE_TYPES) and at
+      most 25 MB. SVG isn't accepted, because it can contain scripts.
+    - A version can only use a file uploaded to the same project, and
+      one file belongs to one version.
+    - Uploading needs the Contributor role; any member can open and
+      download a project's files.
+    - An upload with the same contents as another file in the project
+      is still saved; the app only warns about it.
     - The server fills in a comment's or activity entry's author
       and time. Pages can't choose who wrote something or when.
     - Only your own comments (authorId === your ID) can be deleted.
@@ -2027,6 +2173,20 @@ EADDRINUSE: address already in use :::3001
 relation "tasks" does not exist
     The tables haven't been created. Run npm run db:reset.
 
+"That file is too large. The limit is 25 MB." (413)
+    The upload was over MAX_FILE_SIZE in src/data/files.ts. The app
+    normally stops it before sending.
+
+"This file is missing from storage." / the red missing note
+    The database still has the file's row, but server/uploads no
+    longer has the file (deleted by hand, or uploaded on another
+    computer). Upload it again as a new version. server/uploads is
+    git-ignored, so uploads never travel with git pull.
+
+A version's thumbnail or preview doesn't appear
+    Only images get one (png, jpg, gif, webp). Other files show a
+    file icon, and a missing image falls back to the category icon.
+
 ==============================================================
 PART 24: FRAMEFORGE COMMENT STYLE
 ==============================================================
@@ -2095,11 +2255,18 @@ Express
                                        runs requireSignIn first
     app.listen(3001);                  starts listening
 
+    express.raw({ type: "application/octet-stream", limit: MAX_FILE_SIZE })
+                                       reads a body as raw bytes (a
+                                       Buffer) instead of JSON; only the
+                                       upload route uses it
+
 Router
     Groups related routes in their own file.
     export const taskRoutes = Router();
     taskRoutes.put("/:id", ...)    answers PUT /api/tasks/<id>
     request.params.id              the <id> part of the address
+    request.query.name             the name=... part after the ? in
+                                   /api/files?projectId=...&name=...
 
 A route handler
     taskRoutes.put("/:id", async (request, response) => {
@@ -2111,6 +2278,8 @@ A route handler
     response.json(data)          replies with JSON (status 200)
     response.status(201).json()  replies with a chosen status
     response.sendStatus(204)     replies with no body
+    response.sendFile(path, { headers })
+                                 streams a file from disk as the reply
 
 HTTP methods
     GET     reads                     (GET /api/data)
@@ -2137,8 +2306,11 @@ Status codes
                           or a wrong email or password
     403 Forbidden       - signed in, but your role is too low
     409 Conflict        - an item with that ID or number already exists,
-                          an email already has an account, or someone
-                          is already a member
+                          an email already has an account, someone
+                          is already a member, or a file already
+                          belongs to another version
+    413 Content Too Large
+                        - an upload is over the 25 MB limit
     500 Server Error    - a bug or an outage on the server's side
     502 Bad Gateway     - Vite couldn't reach the server (not running)
     503 Unavailable     - /api/health: the database isn't reachable
@@ -2155,6 +2327,7 @@ Errors (errors.ts)
     HttpError             -> the status and message it carries:
                              throw new HttpError(403, "...")
     invalid JSON          -> 400
+    an upload too large   -> 413 (express.raw's "entity.too.large")
     PostgreSQL error code -> 400 or 409 (DATABASE_ERRORS)
     anything else         -> 500, and the details are logged in the
                              server's terminal (never sent to the app)
@@ -2247,6 +2420,35 @@ Roles and permissions (permissions.ts)
     hasRole(role, minimum) compares positions in PROJECT_ROLES, so
     hasRole("admin", "contributor") is true.
 
+Files (routes/files.ts and file-storage.ts)
+    POST /api/files?projectId=...&name=...
+        The body is the file itself, sent as application/octet-stream.
+        readFileUpload checks the name's extension against FILE_TYPES
+        and that the body isn't empty; express.raw already enforced
+        the size limit. The row is saved first and the file written
+        last, inside one transaction, so a failed write undoes the row.
+    GET /api/files/:id
+        requireItemRole(client, "files", ...) lets any member through.
+        The reply's headers:
+            Content-Type             from FrameForge's own list, never
+                                     what the uploader claimed
+            Content-Disposition      inline (images, video, audio, and
+                                     PDFs open in the browser) or
+                                     attachment (downloads), with the
+                                     original name, encoded with
+                                     encodeURIComponent
+            X-Content-Type-Options   nosniff: the browser must not
+                                     guess a different type
+    Each file is saved under its ID (a UUID), never its uploaded name,
+    so two "hero.png" files can't clash and a name like "../x" can't
+    reach outside the folder.
+    createHash("sha256").update(contents).digest("hex") gives the
+    same text for the same contents every time, which is how
+    duplicates are spotted.
+    Only file-storage.ts touches server/uploads, so moving the files
+    to a storage service (Phase 18) only changes that one file.
+    Disk files are deleted only AFTER the database change is saved.
+
 Secrets
     server/.env holds the database password. It is listed in
     .gitignore and never committed; .env.example shows what goes in
@@ -2269,6 +2471,9 @@ Tables
         - one row per item
     project_members
         - one row per person per project, with their role
+    files
+        - one row per uploaded file: its name, type, size, and SHA-256
+          hash (the file itself is in server/uploads, named by its id)
     task_dependencies, asset_tasks, asset_versions
         - "join tables": one row per item in a list. A column can't
           hold a list, so Task.dependsOn becomes one row per link.
@@ -2295,6 +2500,13 @@ Column rules (constraints)
     PRIMARY KEY (project_id, user_id)
                         a "composite" key: the PAIR must be unique,
                         so someone can only be in a project once
+    UNIQUE              no two rows can share a value. NULLs never
+                        count as equal, so asset_versions.file_id
+                        UNIQUE allows any number of versions with
+                        no uploaded file, but one version per file.
+
+    A table must be created AFTER every table it REFERENCES, which is
+    why files comes before asset_versions in schema.sql.
 
 Naming
     SQL uses snake_case (project_id), the app uses camelCase
@@ -2350,6 +2562,20 @@ JOIN
     "m" and "u" are short names (aliases) for the tables. Each
     membership row gets its user's name and email next to it.
 
+LEFT JOIN
+    Like JOIN, but keeps rows that have NO match, with NULLs for the
+    other table's columns. load-data.ts uses it so versions without
+    an uploaded file are still loaded:
+    FROM asset_versions v LEFT JOIN files f ON f.id = v.file_id
+
+json_build_object('id', f.id, 'name', f.name, ...)
+    Builds one JSON object from several columns, already named the
+    way the app wants (each version's file, as a StoredFile).
+    A subquery can be one of its values: duplicateOf is
+    (SELECT d.name FROM files d WHERE d.hash = f.hash AND d.id <> f.id
+     ORDER BY d.created_at LIMIT 1), the oldest OTHER file with the
+    same contents.
+
 Subqueries: IN (SELECT ...)
     A query inside a query. load-data.ts filters every table with:
 
@@ -2358,6 +2584,11 @@ Subqueries: IN (SELECT ...)
 
     This ${...} is safe, because MY_PROJECTS is fixed text written
     in the code; the user's ID still goes in as $1.
+
+= ANY($1)
+    Matches any value in a list sent as one parameter:
+    DELETE FROM files WHERE id = ANY($1)   with [fileIds]
+    Deletes all of an asset's files in one query.
 
 ON CONFLICT DO NOTHING
     INSERT INTO project_members (...) VALUES (...) ON CONFLICT DO NOTHING
