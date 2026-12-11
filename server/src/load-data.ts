@@ -8,11 +8,15 @@
     - Read only the projects the user belongs to, and what is in them.
     - Read every table, renaming the columns to match the front end's types.
     - Turn the join table rows back into lists (dependsOn, versions, taskIds).
+    - Mark uploaded files that share their contents with another file, or are missing.
     - Return the data in the same shape the front end works with.
 */
 
 // imports the database connection pool
 import { pool } from "./db.ts";
+
+// imports the function that checks whether an uploaded file is still on disk
+import { fileExists } from "./file-storage.ts";
 
 // imports the data types shared with the front end
 import type {
@@ -139,12 +143,19 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
         ),
         // LEFT JOIN keeps versions without an uploaded file (their file is null);
         // json_build_object turns the file's columns into one object, named like StoredFile
+        // duplicateOf is the oldest other file in the project with the same hash (the same contents),
+        // and missing is checked on disk below
         pool.query<VersionRow>(
             `SELECT v.asset_id AS "assetId", v.number, v.file_location AS "fileLocation",
                     v.note, v.created_at AS "createdAt",
                     CASE WHEN f.id IS NULL THEN NULL ELSE json_build_object(
                         'id', f.id, 'projectId', f.project_id, 'name', f.name,
-                        'type', f.type, 'size', f.size, 'createdAt', f.created_at
+                        'type', f.type, 'size', f.size, 'createdAt', f.created_at,
+                        'duplicateOf', (SELECT d.name FROM files d
+                                        WHERE d.project_id = f.project_id AND d.hash = f.hash
+                                            AND d.id <> f.id
+                                        ORDER BY d.created_at LIMIT 1),
+                        'missing', false
                     ) END AS file
              FROM asset_versions v
              LEFT JOIN files f ON f.id = v.file_id
@@ -178,6 +189,13 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
             [userId, MAX_ACTIVITIES],
         ),
     ]);
+
+    // checks that every uploaded file is still on disk
+    for (const row of versionResult.rows) {
+        if (row.file) {
+            row.file.missing = !(await fileExists(row.file.id));
+        }
+    }
 
     // groups the join table rows by the task or asset they belong to
     const dependenciesByTask = groupByKey(dependencyResult.rows, (row) => row.taskId);

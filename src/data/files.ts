@@ -8,7 +8,8 @@
     - Define the information FrameForge keeps about each uploaded file.
     - List the file types FrameForge accepts, and the largest file it accepts.
     - Find a file's type from its name.
-    - Decide which files a browser may show directly (images, video, audio, PDFs).
+    - Decide which files a browser may show directly (images, video, audio, PDFs),
+      and which are images that can be shown as thumbnails.
 
     Note:
     The server imports this file too, so the app and the server always agree on the rules.
@@ -33,6 +34,12 @@ export interface StoredFile {
 
     // when it was uploaded, as an ISO timestamp
     createdAt: string;
+
+    // the name of another file in the project with exactly the same contents, or null if none
+    duplicateOf: string | null;
+
+    // true when the file has gone missing from storage (checked when the data loads)
+    missing: boolean;
 }
 
 // the largest file FrameForge accepts, in megabytes and in bytes
@@ -98,4 +105,9 @@ export function canShowInBrowser(type: string): boolean {
         type.startsWith("audio/") ||
         type === "application/pdf"
     );
+}
+
+// checks whether a file is an image,  so it can shown as a thumbnail
+export function isImageFile(file: StoredFile): boolean {
+    return file.type.startsWith("image/");
 }

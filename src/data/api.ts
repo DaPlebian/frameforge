@@ -55,13 +55,6 @@ export interface SavedMember {
     activity: Activity;
 }
 
-// describes what the server sends back after a file is uploaded
-// (duplicateOf is the name of a file in the project with exactly the same contents, if any)
-export interface UploadedFile {
-    file: StoredFile;
-    duplicateOf: string | null;
-}
-
 // describes what the server sends back after a new comment is saved
 export interface SavedComment {
     comment: Comment;
@@ -315,7 +308,7 @@ export function uploadFile(
     projectId: string,
     file: File,
     onProgress: (percent: number) => void,
-): Promise<UploadedFile> {
+): Promise<StoredFile> {
     // a Promise wraps XMLHttpRequest's events, so the upload can be awaited like fetch
     return new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();

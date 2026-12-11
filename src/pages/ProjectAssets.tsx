@@ -25,8 +25,8 @@ import { Link, useOutletContext } from "react-router";
 // imports icons from the Lucide React library
 import { LayoutGrid, List, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 
-// imports the asset category icon
-import AssetCategoryIcon from "../components/AssetCategoryIcon";
+// imports the asset thumbnail (its newest image, or its category icon)
+import AssetThumbnail from "../components/AssetThumbnail";
 
 // imports the asset modal used for adding and editing assets
 import AssetModal from "../components/AssetModal";
@@ -105,9 +105,9 @@ function AssetCard({ asset, stages, onEdit, onDelete }: AssetCardProps) {
 
     return (
         <article className="flex flex-col rounded-2xl border border-white/10 bg-[#191A25] p-5 transition hover:border-white/20">
-            {/* Category Icon, Status, and Actions */}
+            {/* Thumbnail, Status, and Actions */}
             <div className="flex items-start justify-between gap-3">
-                <AssetCategoryIcon category={asset.category} size={22} className="h-12 w-12" />
+                <AssetThumbnail asset={asset} size={22} className="h-12 w-12" />
 
                 <div className="flex items-center gap-1">
                     <StatusBadge status={asset.status} className="mr-1" />
@@ -184,11 +184,7 @@ function AssetList({ assets, stages, onEdit, onDelete }: AssetListProps) {
                 >
                     {/* Asset Name and Category */}
                     <div className="flex min-w-0 items-center gap-3">
-                        <AssetCategoryIcon
-                            category={asset.category}
-                            size={18}
-                            className="h-9 w-9"
-                        />
+                        <AssetThumbnail asset={asset} size={18} className="h-9 w-9" />
 
                         <div className="min-w-0">
                             <Link

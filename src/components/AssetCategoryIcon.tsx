@@ -11,7 +11,7 @@
     - className: Tailwind classes for the tile's size (e.g. "h-12 w-12").
 
     Note:
-    The icon stands in for a thumbnail until Phase 17 adds real file uploads.
+    AssetThumbnail shows this icon when an asset has no uploaded image.
 */
 
 // imports icons from the Lucide React library

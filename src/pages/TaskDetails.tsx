@@ -61,8 +61,8 @@ import type {
 import CommentSection from "../components/CommentSection";
 import { getComments } from "../utils/comments";
 
-// imports the asset category icon
-import AssetCategoryIcon from "../components/AssetCategoryIcon";
+// imports the asset thumbnail (its newest image, or its category icon)
+import AssetThumbnail from "../components/AssetThumbnail";
 
 // imports the helper that finds an asset's newest version
 import { getLatestVersion } from "../utils/assets";
@@ -469,11 +469,7 @@ function TaskDetails({
                                     to={`/projects/${asset.projectId}/assets/${asset.id}`}
                                     className="group flex items-center gap-3 rounded-xl border border-white/5 px-3 py-3 transition hover:border-white/15 hover:bg-white/[0.03]"
                                 >
-                                    <AssetCategoryIcon
-                                        category={asset.category}
-                                        size={16}
-                                        className="h-9 w-9"
-                                    />
+                                    <AssetThumbnail asset={asset} size={16} className="h-9 w-9" />
 
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-medium text-slate-200 transition group-hover:text-violet-300">

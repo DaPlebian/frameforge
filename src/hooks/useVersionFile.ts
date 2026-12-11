@@ -92,7 +92,7 @@ export function useVersionFile(projectId: string) {
 
         try {
             const uploaded = await uploadFile(projectId, file, setProgress);
-            return { fileLocation: uploaded.file.name, file: uploaded.file };
+            return { fileLocation: uploaded.name, file: uploaded };
         } catch (uploadError) {
             console.error("Could not upload the file:", uploadError);
 

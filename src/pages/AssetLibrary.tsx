@@ -23,8 +23,9 @@ import { Link } from "react-router";
 // imports icons from the Lucide React library
 import { X } from "lucide-react";
 
-// imports the asset category icon and the shared status badge
-import AssetCategoryIcon from "../components/AssetCategoryIcon";
+// imports the asset thumbnail (its newest image, or its category icon) and the shared status badge
+import AssetThumbnail from "../components/AssetThumbnail";
+
 import { StatusBadge } from "../components/Badges";
 
 // imports the date helpers
@@ -256,11 +257,7 @@ function AssetLibrary({ projects, stages, assets }: AssetLibraryProps) {
                         >
                             {/* Asset Name (links to the asset's page) and Category */}
                             <div className="flex min-w-0 items-center gap-3">
-                                <AssetCategoryIcon
-                                    category={asset.category}
-                                    size={18}
-                                    className="h-9 w-9"
-                                />
+                                <AssetThumbnail asset={asset} size={18} className="h-9 w-9" />
 
                                 <div className="min-w-0">
                                     <Link

@@ -8,6 +8,7 @@
     - Write a file's size in a readable way (e.g. "2.4 MB").
     - List the accepted file types for a file picker.
     - Check a chosen file before it is uploaded, so the user hears about a problem straight away.
+    - Give the address an uploaded file is opened or downloaded from.
 */
 
 // imports the upload rules shared with the server
@@ -18,6 +19,11 @@ import {
     MAX_FILE_SIZE,
     MAX_FILE_SIZE_MB,
 } from "../data/files";
+
+// returns the address an uploaded file is opened or downloaded from
+export function getFileAddress(fileId: string): string {
+    return `/api/files/${fileId}`;
+}
 
 // writes a size in bytes as B, KB, or MB (e.g. 2516582 gives "2.4 MB")
 export function formatFileSize(bytes: number): string {

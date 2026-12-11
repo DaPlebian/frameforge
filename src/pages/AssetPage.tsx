@@ -7,6 +7,8 @@
     Responsibilities:
     - Find the asset whose ID is in the address and display its information.
     - Display the version history, newest first, marking the newest and approved versions.
+    - Show each uploaded file's preview, size, and Open and Download buttons, and
+      warn about files that are missing or share their contents with another file.
     - Let the user add a new version (uploading its file, or with a path or link),
       and approve a version.
     - List the tasks the asset is used in, linking to each one.
@@ -33,7 +35,9 @@ import {
     BadgeCheck,
     CalendarDays,
     Check,
+    Download,
     ExternalLink,
+    FileText,
     Hash,
     History,
     Info,
@@ -47,7 +51,7 @@ import {
 } from "lucide-react";
 
 // imports the shared components
-import AssetCategoryIcon from "../components/AssetCategoryIcon";
+import AssetThumbnail from "../components/AssetThumbnail";
 import AssetModal from "../components/AssetModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import NotFound from "../components/NotFound";
@@ -58,6 +62,10 @@ import { getAssetStageName, getLatestVersion, hasOlderApprovedVersion } from "..
 import { isTaskBlocked } from "../utils/dependencies";
 import { formatDate } from "../utils/dates";
 import { sortUnfinishedFirst } from "../utils/tasks";
+
+// imports the upload helpers and the StoredFile type
+import { canShowInBrowser, getFileExtension, isImageFile, type StoredFile } from "../data/files";
+import { formatFileSize, getFileAddress } from "../utils/files";
 
 // imports the AssetDetails, AssetVersion, CommentDetails, and VersionDetails types
 import type {
@@ -123,6 +131,87 @@ function FileLocation({ location }: FileLocationProps) {
     }
 
     return <span className="break-all font-mono text-xs text-slate-400">{location}</span>;
+}
+
+// defines the information an uploaded file's panel needs
+interface UploadedFileInfoProps {
+    file: StoredFile;
+}
+
+// displays an uploaded file: a preview (images only), its name and size, Open and Download
+// buttons, and a warning if it's missing or has the same contents as another file
+function UploadedFileInfo({ file }: UploadedFileInfoProps) {
+    const address = getFileAddress(file.id);
+
+    return (
+        <div className="mt-2">
+            <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-[#11121A] p-2">
+                {/* Preview: the image itself, or a file icon */}
+                {isImageFile(file) && !file.missing ? (
+                    <a href={address} target="_blank" rel="noreferrer" className="shrink-0">
+                        <img
+                            src={address}
+                            alt={`Preview of ${file.name}`}
+                            loading="lazy"
+                            className="h-16 w-16 rounded-lg bg-white/5 object-cover"
+                        />
+                    </a>
+                ) : (
+                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-500">
+                        <FileText size={20} />
+                    </span>
+                )}
+
+                {/* Name, Size, Type, and Buttons */}
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-slate-200">{file.name}</p>
+                    <p className="text-xs text-slate-500">
+                        {formatFileSize(file.size)} · {getFileExtension(file.name).toUpperCase()}
+                    </p>
+
+                    {/* Open and Download: hidden when the file is missing */}
+                    {!file.missing && (
+                        <div className="-ml-2 mt-1 flex flex-wrap items-center gap-1">
+                            {canShowInBrowser(file.type) && (
+                                <a
+                                    href={address}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+                                >
+                                    <ExternalLink size={14} />
+                                    Open
+                                </a>
+                            )}
+
+                            {/* 'download' makes the browser save the file instead of opening it */}
+                            <a
+                                href={address}
+                                download
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-violet-300 transition hover:bg-violet-500/10 hover:text-violet-200"
+                            >
+                                <Download size={14} />
+                                Download
+                            </a>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Warnings */}
+            {file.missing && (
+                <p className="mt-1.5 text-xs text-red-400">
+                    This file is missing from storage. Upload it again as a new version.
+                </p>
+            )}
+
+            {file.duplicateOf && (
+                <p className="mt-1.5 text-xs text-amber-400">
+                    Same contents as "{file.duplicateOf}", which was also uploaded to this project.
+                </p>
+            )}
+        </div>
+    );
 }
 
 // defines the information the add version form needs
@@ -247,9 +336,14 @@ function VersionRow({ version, isNewest, isApproved, canApprove, onApprove }: Ve
                     )}
                 </div>
 
-                <div className="mt-1">
-                    <FileLocation location={version.fileLocation} />
-                </div>
+                {/* the uploaded file, or the typed path or link */}
+                {version.file ? (
+                    <UploadedFileInfo file={version.file} />
+                ) : (
+                    <div className="mt-1">
+                        <FileLocation location={version.fileLocation} />
+                    </div>
+                )}
 
                 <p className="mt-1 text-xs text-slate-500">Added {formatDate(version.createdAt)}</p>
             </div>
@@ -359,7 +453,7 @@ function AssetPage({
             {/* ASSET HEADING: Icon, Name, Status, and Actions */}
             <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-4">
-                    <AssetCategoryIcon category={asset.category} size={26} className="h-14 w-14" />
+                    <AssetThumbnail asset={asset} size={26} className="h-14 w-14" />
 
                     <div className="min-w-0">
                         <h3 className="truncate text-2xl font-bold tracking-tight">{asset.name}</h3>

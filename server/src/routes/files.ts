@@ -56,7 +56,8 @@ fileRoutes.post("/", readFileBody, async (request, response) => {
             [upload.projectId, hash],
         );
 
-        const result = await client.query<StoredFile>(
+        // the new row has every detail except the two worked out separately
+        const result = await client.query<Omit<StoredFile, "duplicateOf" | "missing">>(
             `INSERT INTO files (project_id, uploaded_by, name, type, size, hash)
              VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING id, project_id AS "projectId", name, type, size, created_at AS "createdAt"`,
@@ -70,13 +71,18 @@ fileRoutes.post("/", readFileBody, async (request, response) => {
             ],
         );
 
-        const file = result.rows[0];
+        // a duplicate is still saved
+        // the app only warns about it
+        const file: StoredFile = {
+            ...result.rows[0],
+            duplicateOf: duplicate.rows[0]?.name ?? null,
+            missing: false,
+        };
 
         // saves the file itself last: if writing it fails, the transaction undoes the new row too
         await saveFile(file.id, upload.contents);
 
-        // a duplicate is still saved; the app only warns about it
-        return { file, duplicateOf: duplicate.rows[0]?.name ?? null };
+        return file;
     });
 
     response.status(201).json(saved);
