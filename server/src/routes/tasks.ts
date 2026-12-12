@@ -36,6 +36,9 @@ import type { TaskStatus } from "../../../src/data/projects.ts";
 // imports the functions that check the data the app sends
 import { readTask, readTaskStatus } from "../validation.ts";
 
+// imports the check that refuses changes made from an out-of-date copy
+import { checkRevision } from "../revisions.ts";
+
 // groups the task routes; index.ts places them under /api/tasks
 export const taskRoutes = Router();
 
@@ -108,6 +111,7 @@ taskRoutes.put("/:id", async (request, response) => {
     // becomes null if no task has this ID
     const activity = await withTransaction(async (client) => {
         await requireItemRole(client, "tasks", taskId, response.locals.user, "contributor");
+        await checkRevision(client, "tasks", taskId, task.revision);
 
         // reads the task as it was, to tell a status change apart from any other edit
         const before = await client.query<{ projectId: string; status: TaskStatus }>(
@@ -123,7 +127,7 @@ taskRoutes.put("/:id", async (request, response) => {
         await client.query(
             `UPDATE tasks
              SET stage_id = $2, assignee_id = $3, title = $4, description = $5, priority = $6,
-                 status = $7, start_date = $8, due_date = $9
+                 status = $7, start_date = $8, due_date = $9, revision = revision + 1
              WHERE id = $1`,
             [
                 taskId,
@@ -172,6 +176,7 @@ taskRoutes.put("/:id", async (request, response) => {
 });
 
 // PATCH /api/tasks/:id: changes only a task's status (used by the Board tab)
+// (the revision isn't checked: dropping a card always means "this status now")
 taskRoutes.patch("/:id", async (request, response) => {
     const status = readTaskStatus(request.body);
 
@@ -185,7 +190,7 @@ taskRoutes.patch("/:id", async (request, response) => {
         );
 
         const result = await client.query<{ projectId: string; title: string }>(
-            `UPDATE tasks SET status = $2 WHERE id = $1
+            `UPDATE tasks SET status = $2, revision = revision + 1 WHERE id = $1
              RETURNING project_id AS "projectId", title`,
             [request.params.id, status],
         );

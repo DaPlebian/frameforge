@@ -39,8 +39,11 @@ CREATE TABLE sessions (
 );
 
 -- PROJECTS: everything else belongs to a project
+-- (projects, stages, tasks, and assets have a revision: it goes up by 1 with each saved change,
+-- so a change made from an out-of-date copy can be noticed and refused)
 CREATE TABLE projects (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    revision    INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
     name        TEXT NOT NULL CHECK (name <> ''),
     description TEXT NOT NULL DEFAULT '',
     category    TEXT NOT NULL,
@@ -54,6 +57,7 @@ CREATE TABLE projects (
 -- ("order" is a reserved word in SQL, so the column is called "position")
 CREATE TABLE stages (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    revision    INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
     project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     name        TEXT NOT NULL CHECK (name <> ''),
     description TEXT NOT NULL DEFAULT '',
@@ -64,6 +68,7 @@ CREATE TABLE stages (
 -- and deleting an account keeps its tasks, but leaves them unassigned
 CREATE TABLE tasks (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    revision    INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
     project_id  UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     stage_id    UUID REFERENCES stages (id) ON DELETE SET NULL,
     assignee_id UUID REFERENCES users (id) ON DELETE SET NULL,
@@ -102,6 +107,7 @@ CREATE TABLE files (
 -- ASSETS: approved_version is empty until a version has been approved
 CREATE TABLE assets (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    revision         INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
     project_id       UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     stage_id         UUID REFERENCES stages (id) ON DELETE SET NULL,
     name             TEXT NOT NULL CHECK (name <> ''),

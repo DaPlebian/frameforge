@@ -346,7 +346,30 @@ function App() {
                     : "Your change couldn't be saved. Check that the server is running, then try again.",
             );
 
+            // someone else changed (409) or deleted (404) the item, so loads the newest data
+            if (error instanceof ServerError && (error.status === 409 || error.status === 404)) {
+                refreshData();
+            }
+
             return null;
+        }
+    }
+
+    // loads the newest data again without the loading screen, so open forms keep what was typed
+    // (used after a conflict, to show the user what someone else changed)
+    async function refreshData() {
+        try {
+            const data = await fetchData();
+
+            setProjectList(data.projects);
+            setMemberList(data.members);
+            setStageList(data.stages);
+            setTaskList(data.tasks);
+            setAssetList(data.assets);
+            setCommentList(data.comments);
+            setActivityList(data.activities);
+        } catch (error) {
+            console.error("Could not reload FrameForge's data:", error);
         }
     }
 
@@ -390,20 +413,34 @@ function App() {
     // saves a newly created project or updates an existing project
     // new projects also receive the stages of the chosen template
     // if saving fails, the modal stays open so nothing the user typed is lost
-    async function handleSaveProject(projectData: Omit<Project, "id">, templateId: string) {
+    async function handleSaveProject(
+        projectData: Omit<Project, "id" | "revision">,
+        templateId: string,
+    ) {
         // checks whether the user is editing an existing project
         if (editingProject) {
-            // combines the project's ID with its new details
-            const updatedProject: Project = { ...editingProject, ...projectData };
+            // finds the newest copy of the project (after a conflict, the one just reloaded)
+            const latest =
+                projectList.find((project) => project.id === editingProject.id) ?? editingProject;
+
+            // combines the project's ID and newest revision with its new details
+            const updatedProject: Project = {
+                ...editingProject,
+                ...projectData,
+                revision: latest.revision,
+            };
 
             // saves the change on the server first, and stops if that fails
             const activity = await saveToServer(() => updateProject(updatedProject));
             if (activity === null) return;
 
             // updates the matching project without changing its ID
+            // (the server added 1 to its revision, so the app does too)
             setProjectList((currentProjects) =>
                 currentProjects.map((project) =>
-                    project.id === updatedProject.id ? updatedProject : project,
+                    project.id === updatedProject.id
+                        ? { ...updatedProject, revision: updatedProject.revision + 1 }
+                        : project,
                 ),
             );
 
@@ -413,6 +450,7 @@ function App() {
             const newProject: Project = {
                 ...projectData,
                 id: crypto.randomUUID(),
+                revision: 1,
             };
 
             // creates the new project's stages from the chosen template
@@ -449,19 +487,26 @@ function App() {
 
     // saves a newly created task or updates an existing task
     // if saving fails, the modal stays open so nothing the user typed is lost
-    async function handleSaveTask(taskData: Omit<Task, "id">) {
+    async function handleSaveTask(taskData: Omit<Task, "id" | "revision">) {
         // checks whether an existing task is being edited
         if (editingTask) {
-            // combines the task's ID with its new details
-            const updatedTask: Task = { ...editingTask, ...taskData };
+            // finds the newest copy of the task (after a conflict, the one just reloaded)
+            const latest = taskList.find((task) => task.id === editingTask.id) ?? editingTask;
+
+            // combines the task's ID and newest revision with its new details
+            const updatedTask: Task = { ...editingTask, ...taskData, revision: latest.revision };
 
             // saves the change on the server first, and stops if that fails
             const activity = await saveToServer(() => updateTask(updatedTask));
             if (activity === null) return;
 
-            // updates the selected task while preserving its ID
+            // updates the task without changing its ID, and adds 1 to its revision like the server
             setTaskList((currentTasks) =>
-                currentTasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
+                currentTasks.map((task) =>
+                    task.id === updatedTask.id
+                        ? { ...updatedTask, revision: updatedTask.revision + 1 }
+                        : task,
+                ),
             );
 
             addActivity(activity);
@@ -470,6 +515,7 @@ function App() {
             const newTask: Task = {
                 ...taskData,
                 id: crypto.randomUUID(),
+                revision: 1,
             };
 
             // saves the new task on the server first, and stops if that fails
@@ -589,8 +635,11 @@ function App() {
         const activity = await saveToServer(() => updateTaskStatus(taskId, status));
         if (activity === null) return;
 
+        // changes the status, and adds 1 to the revision like the server did
         setTaskList((currentTasks) =>
-            currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
+            currentTasks.map((task) =>
+                task.id === taskId ? { ...task, status, revision: task.revision + 1 } : task,
+            ),
         );
 
         addActivity(activity);
@@ -608,6 +657,7 @@ function App() {
         const newStage: Stage = {
             ...details,
             id: crypto.randomUUID(),
+            revision: 1,
             projectId,
             order: lastOrder + 1,
         };
@@ -632,8 +682,13 @@ function App() {
         const activity = await saveToServer(() => updateStage(updatedStage));
         if (activity === null) return;
 
+        // shows the new details, and adds 1 to the revision like the server did
         setStageList((currentStages) =>
-            currentStages.map((item) => (item.id === stageId ? updatedStage : item)),
+            currentStages.map((item) =>
+                item.id === stageId
+                    ? { ...updatedStage, revision: updatedStage.revision + 1 }
+                    : item,
+            ),
         );
 
         addActivity(activity);
@@ -709,6 +764,7 @@ function App() {
         const newAsset: Asset = {
             ...details,
             id: crypto.randomUUID(),
+            revision: 1,
             projectId,
             versions: [{ ...firstVersion, number: 1, createdAt: today }],
             // a new asset saved as Approved has its first version approved
@@ -746,8 +802,13 @@ function App() {
         const activity = await saveToServer(() => updateAsset(updatedAsset));
         if (activity === null) return;
 
+        // shows the new details, and adds 1 to the revision like the server did
         setAssetList((currentAssets) =>
-            currentAssets.map((item) => (item.id === assetId ? updatedAsset : item)),
+            currentAssets.map((item) =>
+                item.id === assetId
+                    ? { ...updatedAsset, revision: updatedAsset.revision + 1 }
+                    : item,
+            ),
         );
 
         addActivity(activity);
@@ -798,6 +859,7 @@ function App() {
                           versions: [...item.versions, newVersion],
                           status: "Awaiting Review",
                           updatedAt: today,
+                          revision: item.revision + 1,
                       }
                     : item,
             ),
@@ -841,14 +903,20 @@ function App() {
 
         // saves the approval on the server first, and stops if that fails
         const activity = await saveToServer(() =>
-            approveAssetVersion(assetId, versionNumber, status, today),
+            approveAssetVersion(assetId, versionNumber, status, today, asset.revision),
         );
         if (activity === null) return;
 
         setAssetList((currentAssets) =>
             currentAssets.map((item) =>
                 item.id === assetId
-                    ? { ...item, approvedVersion: versionNumber, status, updatedAt: today }
+                    ? {
+                          ...item,
+                          approvedVersion: versionNumber,
+                          status,
+                          updatedAt: today,
+                          revision: item.revision + 1,
+                      }
                     : item,
             ),
         );

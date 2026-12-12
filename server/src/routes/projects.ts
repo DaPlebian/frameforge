@@ -24,6 +24,9 @@ import { recordActivity } from "../activity.ts";
 // imports the functions that check the user's role before a change
 import { requireProjectRole } from "../permissions.ts";
 
+// imports the check that refuses changes made from an out-of-date copy
+import { checkRevision } from "../revisions.ts";
+
 // imports the function that deletes files from disk
 import { deleteFiles } from "../file-storage.ts";
 
@@ -87,11 +90,12 @@ projectRoutes.put("/:id", async (request, response) => {
     // becomes null if no project has this ID
     const activity = await withTransaction(async (client) => {
         await requireProjectRole(client, projectId, response.locals.user, "admin");
+        await checkRevision(client, "projects", projectId, project.revision);
 
         const result = await client.query(
             `UPDATE projects
              SET name = $2, description = $3, category = $4, status = $5,
-                 start_date = $6, deadline = $7
+                 start_date = $6, deadline = $7, revision = revision + 1
              WHERE id = $1`,
             [
                 projectId,

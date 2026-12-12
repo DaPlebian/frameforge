@@ -163,6 +163,7 @@ export function readProject(body: unknown): Project {
 
     return {
         id: checkId(project.id, "Project ID"),
+        revision: checkWholeNumber(project.revision, "Revision", 1),
         name: checkText(project.name, "Project name"),
         description: checkText(project.description, "Project description", false),
         category: checkText(project.category, "Project category"),
@@ -178,6 +179,7 @@ export function readStage(body: unknown): Stage {
 
     return {
         id: checkId(stage.id, "Stage ID"),
+        revision: checkWholeNumber(stage.revision, "Revision", 1),
         projectId: checkId(stage.projectId, "Project ID"),
         name: checkText(stage.name, "Stage name"),
         description: checkText(stage.description, "Stage description", false),
@@ -238,6 +240,7 @@ export function readTask(body: unknown): Task {
 
     return {
         id,
+        revision: checkWholeNumber(task.revision, "Revision", 1),
         projectId: checkId(task.projectId, "Project ID"),
         stageId: checkOptionalId(task.stageId, "Stage ID"),
         assigneeId: checkOptionalId(task.assigneeId, "Assignee ID"),
@@ -305,6 +308,7 @@ export function readAsset(body: unknown): CheckedAsset {
 
     return {
         id: checkId(asset.id, "Asset ID"),
+        revision: checkWholeNumber(asset.revision, "Revision", 1),
         projectId: checkId(asset.projectId, "Project ID"),
         stageId: checkOptionalId(asset.stageId, "Stage ID"),
         taskIds: checkIdList(asset.taskIds, "the asset's tasks"),
@@ -328,6 +332,9 @@ export interface Approval {
 
     // stored as "YYYY-MM-DD"
     updatedAt: string;
+
+    // the asset's revision when the user approved, to notice changes made since
+    revision: number;
 }
 
 // checks the approval of one of an asset's versions
@@ -338,6 +345,7 @@ export function readApproval(body: unknown): Approval {
         versionNumber: checkWholeNumber(approval.versionNumber, "Version number", 1),
         status: checkChoice(approval.status, "Asset status", ASSET_STATUSES),
         updatedAt: checkDate(approval.updatedAt, "Updated date"),
+        revision: checkWholeNumber(approval.revision, "Revision", 1),
     };
 }
 

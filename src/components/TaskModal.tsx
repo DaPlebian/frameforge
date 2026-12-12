@@ -57,7 +57,7 @@ interface TaskModalProps {
     onClose: () => void;
 
     // sends the completed task information back to App.tsx
-    onSave: (task: Omit<Task, "id">) => void;
+    onSave: (task: Omit<Task, "id" | "revision">) => void;
 
     // provides the available projects for the dropdown menu
     projects: Project[];

@@ -82,6 +82,9 @@ export type AssetStatus = (typeof ASSET_STATUSES)[number];
 export interface Project {
     // unique identifier (UUID)
     id: string;
+
+    // counts saved changes, starting at 1 (a save made from an older revision is refused)
+    revision: number;
     name: string;
     description: string;
     category: string;
@@ -98,6 +101,9 @@ export interface Project {
 export interface Stage {
     // unique identifier (UUID)
     id: string;
+
+    // counts saved changes, starting at 1 (a save made from an older revision is refused)
+    revision: number;
 
     // the ID of the project this stage belongs to
     projectId: string;
@@ -116,6 +122,9 @@ export type StageDetails = Pick<Stage, "name" | "description">;
 export interface Task {
     // unique identifier (UUID)
     id: string;
+
+    // counts saved changes, starting at 1 (a save made from an older revision is refused)
+    revision: number;
     title: string;
     description: string;
 
@@ -164,6 +173,9 @@ export interface AssetVersion {
 export interface Asset {
     // unique identifier (UUID)
     id: string;
+
+    // counts saved changes, starting at 1 (a save made from an older revision is refused)
+    revision: number;
 
     // the ID of the project this asset belongs to
     projectId: string;
@@ -346,6 +358,7 @@ const sampleProjectIds = {
 export const sampleProjects: Project[] = [
     {
         id: sampleProjectIds.shortFilm,
+        revision: 1,
         name: "Animated Short Film",
         description: "A stylized 3D animated short film.",
         category: "Animation",
@@ -356,6 +369,7 @@ export const sampleProjects: Project[] = [
 
     {
         id: sampleProjectIds.gamePrototype,
+        revision: 1,
         name: "Indie Game Prototype",
         description: "Developing a playable game prototype.",
         category: "Game Development",
@@ -366,6 +380,7 @@ export const sampleProjects: Project[] = [
 
     {
         id: sampleProjectIds.environments,
+        revision: 1,
         name: "Environment Design",
         description: "Creating a collection of 3D environments.",
         category: "3D Art",
@@ -376,6 +391,7 @@ export const sampleProjects: Project[] = [
 
     {
         id: sampleProjectIds.portfolio,
+        revision: 1,
         name: "Portfolio Website",
         description: "Planning a personal creative portfolio.",
         category: "Web Design",
@@ -410,6 +426,7 @@ const sampleTaskIds = {
 export const sampleTasks: Task[] = [
     {
         id: sampleTaskIds.characterModel,
+        revision: 1,
         title: "Finish character modeling",
         description:
             "Complete the high-poly model of the main character and prepare it for retopology.",
@@ -426,6 +443,7 @@ export const sampleTasks: Task[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         title: "Rig the main character",
         description: "Build the skeleton and controls so the character is ready for animation.",
         projectId: sampleProjectIds.shortFilm,
@@ -442,6 +460,7 @@ export const sampleTasks: Task[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         title: "Create player movement system",
         description: "Implement walking, running, and jumping with responsive controls.",
         projectId: sampleProjectIds.gamePrototype,
@@ -457,6 +476,7 @@ export const sampleTasks: Task[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         title: "Finalize environment lighting",
         description: "Balance the key, fill, and ambient lights across all three environments.",
         projectId: sampleProjectIds.environments,
@@ -472,6 +492,7 @@ export const sampleTasks: Task[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         title: "Research website layouts",
         description: "Collect reference portfolios and note layouts that suit a creative showcase.",
         projectId: sampleProjectIds.portfolio,
@@ -495,6 +516,7 @@ const sampleAssetIds = {
 export const sampleAssets: Asset[] = [
     {
         id: sampleAssetIds.characterModel,
+        revision: 1,
         projectId: sampleProjectIds.shortFilm,
         // the "Modeling" stage
         stageId: sampleProjectStages.shortFilm[2].id,
@@ -528,6 +550,7 @@ export const sampleAssets: Asset[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         projectId: sampleProjectIds.shortFilm,
         // the "Pre-production" stage
         stageId: sampleProjectStages.shortFilm[0].id,
@@ -552,6 +575,7 @@ export const sampleAssets: Asset[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         projectId: sampleProjectIds.shortFilm,
         // the "Storyboarding" stage
         stageId: sampleProjectStages.shortFilm[1].id,
@@ -576,6 +600,7 @@ export const sampleAssets: Asset[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         projectId: sampleProjectIds.gamePrototype,
         // the "Prototyping" stage
         stageId: sampleProjectStages.gamePrototype[1].id,
@@ -600,6 +625,7 @@ export const sampleAssets: Asset[] = [
 
     {
         id: crypto.randomUUID(),
+        revision: 1,
         projectId: sampleProjectIds.environments,
         // the "Production" stage
         stageId: sampleProjectStages.environments[1].id,

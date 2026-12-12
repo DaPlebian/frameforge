@@ -37,6 +37,9 @@ import { deleteFiles } from "../file-storage.ts";
 // imports the functions that check the data the app sends, and the checked version's type
 import { readApproval, readAsset, readVersion, type CheckedVersion } from "../validation.ts";
 
+// imports the check that refuses changes made from an out-of-date copy
+import { checkRevision } from "../revisions.ts";
+
 // describes an asset row returned after a change, for the activity entry
 interface ChangedAssetRow {
     projectId: string;
@@ -156,11 +159,12 @@ assetRoutes.put("/:id", async (request, response) => {
 
     const activity = await withTransaction(async (client) => {
         await requireItemRole(client, "assets", assetId, response.locals.user, "contributor");
+        await checkRevision(client, "assets", assetId, asset.revision);
 
         const result = await client.query<ChangedAssetRow>(
             `UPDATE assets
              SET stage_id = $2, name = $3, description = $4, category = $5, creator = $6,
-                 status = $7, approved_version = $8, updated_at = $9
+                 status = $7, approved_version = $8, updated_at = $9, revision = revision + 1
              WHERE id = $1
              RETURNING project_id AS "projectId", name`,
             [
@@ -210,7 +214,8 @@ assetRoutes.post("/:id/versions", async (request, response) => {
         await requireItemRole(client, "assets", assetId, response.locals.user, "contributor");
 
         const result = await client.query<ChangedAssetRow>(
-            `UPDATE assets SET status = 'Awaiting Review', updated_at = $2
+            `UPDATE assets
+             SET status = 'Awaiting Review', updated_at = $2, revision = revision + 1
              WHERE id = $1
              RETURNING project_id AS "projectId", name`,
             [assetId, version.createdAt],
@@ -241,15 +246,17 @@ assetRoutes.post("/:id/versions", async (request, response) => {
 // PATCH /api/assets/:id/approval: approves one of an asset's versions,
 // and sends back the activity entry
 assetRoutes.patch("/:id/approval", async (request, response) => {
-    const { versionNumber, status, updatedAt } = readApproval(request.body);
+    const { versionNumber, status, updatedAt, revision } = readApproval(request.body);
 
     const activity = await withTransaction(async (client) => {
         // approving a version is a decision for administrators and the owner
         await requireItemRole(client, "assets", request.params.id, response.locals.user, "admin");
+        await checkRevision(client, "assets", request.params.id, revision);
 
         // EXISTS only lets the update happen if the asset has a version with that number
         const result = await client.query<ChangedAssetRow>(
-            `UPDATE assets SET approved_version = $2, status = $3, updated_at = $4
+            `UPDATE assets
+             SET approved_version = $2, status = $3, updated_at = $4, revision = revision + 1
              WHERE id = $1
                 AND EXISTS (SELECT 1 FROM asset_versions WHERE asset_id = $1 AND number = $2)
              RETURNING project_id AS "projectId", name`,

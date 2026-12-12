@@ -34,7 +34,7 @@ interface ProjectModalProps {
 
     // sends the completed project information and the chosen template's ID back to App.tsx
     // the template ID is "" when starting from scratch, and is ignored when editing
-    onSave: (project: Omit<Project, "id">, templateId: string) => void;
+    onSave: (project: Omit<Project, "id" | "revision">, templateId: string) => void;
 
     // existing project being edited (undefined when creating)
     editingProject?: Project | null;

@@ -101,6 +101,7 @@ export function createStagesFromTemplate(templateId: string, projectId: string):
     // turns each stage name into a full stage with its own ID and position
     return template.stages.map((name, index) => ({
         id: crypto.randomUUID(),
+        revision: 1,
         projectId,
         name,
         description: "",

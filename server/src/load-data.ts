@@ -95,7 +95,7 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
         activityResult,
     ] = await Promise.all([
         pool.query<Project>(
-            `SELECT id, name, description, category, status,
+            `SELECT id, revision, name, description, category, status,
                     start_date AS "startDate", deadline
              FROM projects
              WHERE id IN (${MY_PROJECTS})
@@ -111,14 +111,15 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
             [userId],
         ),
         pool.query<Stage>(
-            `SELECT id, project_id AS "projectId", name, description, position AS "order"
+            `SELECT id, revision, project_id AS "projectId", name, description,
+                    position AS "order"
              FROM stages
              WHERE project_id IN (${MY_PROJECTS})
              ORDER BY project_id, position`,
             [userId],
         ),
         pool.query<TaskRow>(
-            `SELECT id, project_id AS "projectId", stage_id AS "stageId",
+            `SELECT id, revision, project_id AS "projectId", stage_id AS "stageId",
                     assignee_id AS "assigneeId", title, description, priority, status,
                     start_date AS "startDate", due_date AS "dueDate"
              FROM tasks
@@ -133,8 +134,8 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
             [userId],
         ),
         pool.query<AssetRow>(
-            `SELECT id, project_id AS "projectId", stage_id AS "stageId", name, description,
-                    category, creator, status, approved_version AS "approvedVersion",
+            `SELECT id, revision, project_id AS "projectId", stage_id AS "stageId", name,
+                    description, category, creator, status, approved_version AS "approvedVersion",
                     updated_at AS "updatedAt"
              FROM assets
              WHERE project_id IN (${MY_PROJECTS})

@@ -206,11 +206,13 @@ export function approveAssetVersion(
     versionNumber: number,
     status: AssetStatus,
     updatedAt: string,
+    revision: number,
 ) {
     return sendChange<Activity>("PATCH", `/api/assets/${assetId}/approval`, {
         versionNumber,
         status,
         updatedAt,
+        revision,
     });
 }
 
