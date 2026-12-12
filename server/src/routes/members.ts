@@ -182,6 +182,12 @@ memberRoutes.delete("/:projectId/:userId", async (request, response) => {
             userId,
         ]);
 
+        // removes their notifications about this project, which they can no longer open
+        await client.query("DELETE FROM notifications WHERE project_id = $1 AND user_id = $2", [
+            projectId,
+            userId,
+        ]);
+
         return isLeaving
             ? recordActivity(client, user, projectId, "left", "the project")
             : recordActivity(client, user, projectId, "removed", member.name, "from the project");

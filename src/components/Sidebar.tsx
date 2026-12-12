@@ -20,6 +20,7 @@ import { NavLink } from "react-router";
 
 // imports icons and the icon type from the Lucide React library
 import {
+    Bell,
     CalendarDays,
     FolderKanban,
     FolderOpen,
@@ -61,6 +62,7 @@ const navigationItems: SidebarLinkProps[] = [
     { to: "/tasks", label: "My Tasks", icon: ListTodo },
     { to: "/assets", label: "Asset Library", icon: FolderOpen },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
+    { to: "/notifications", label: "Notifications", icon: Bell },
 ];
 
 // defines a single sidebar link, highlighted when its page is open

@@ -36,6 +36,9 @@ import { memberRoutes } from "./routes/members.ts";
 // imports the routes that upload and send files
 import { fileRoutes } from "./routes/files.ts";
 
+// imports the notification routes
+import { notificationRoutes } from "./routes/notifications.ts";
+
 // imports the function that turns away anyone who isn't signed in
 import { requireSignIn } from "./sessions.ts";
 
@@ -88,6 +91,7 @@ app.use("/api/assets", requireSignIn, assetRoutes);
 app.use("/api/comments", requireSignIn, commentRoutes);
 app.use("/api/members", requireSignIn, memberRoutes);
 app.use("/api/files", requireSignIn, fileRoutes);
+app.use("/api/notifications", requireSignIn, notificationRoutes);
 
 // the account routes stay open, since people have to reach them to sign in
 app.use("/api/auth", authRoutes);

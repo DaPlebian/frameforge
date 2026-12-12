@@ -39,6 +39,9 @@ import { readTask, readTaskStatus } from "../validation.ts";
 // imports the check that refuses changes made from an out-of-date copy
 import { checkRevision } from "../revisions.ts";
 
+// imports the helpers that create notifications
+import { notify } from "../notifications.ts";
+
 // groups the task routes; index.ts places them under /api/tasks
 export const taskRoutes = Router();
 
@@ -91,6 +94,15 @@ taskRoutes.post("/", async (request, response) => {
 
         await insertDependencies(client, task.id, task.dependsOn);
 
+        // tells the assignee about their new task
+        await notify(client, task.assigneeId, response.locals.user, {
+            projectId: task.projectId,
+            kind: "assigned",
+            targetType: "task",
+            targetId: task.id,
+            message: `${response.locals.user.name} assigned you "${task.title}".`,
+        });
+
         return recordActivity(
             client,
             response.locals.user,
@@ -114,8 +126,13 @@ taskRoutes.put("/:id", async (request, response) => {
         await checkRevision(client, "tasks", taskId, task.revision);
 
         // reads the task as it was, to tell a status change apart from any other edit
-        const before = await client.query<{ projectId: string; status: TaskStatus }>(
-            `SELECT project_id AS "projectId", status FROM tasks WHERE id = $1`,
+        const before = await client.query<{
+            projectId: string;
+            status: TaskStatus;
+            assigneeId: string | null;
+        }>(
+            `SELECT project_id AS "projectId", status, assignee_id AS "assigneeId"
+             FROM tasks WHERE id = $1`,
             [taskId],
         );
 
@@ -145,6 +162,23 @@ taskRoutes.put("/:id", async (request, response) => {
         // replaces the old dependencies with the new list
         await client.query("DELETE FROM task_dependencies WHERE task_id = $1", [taskId]);
         await insertDependencies(client, taskId, task.dependsOn);
+
+        // tells the assignee: about a new assignment, or about a change to their task
+        const user = response.locals.user;
+        const isNewAssignee = task.assigneeId !== oldTask.assigneeId;
+        const isMove = task.status !== oldTask.status;
+
+        await notify(client, task.assigneeId, user, {
+            projectId: oldTask.projectId,
+            kind: isNewAssignee ? "assigned" : "task_updated",
+            targetType: "task",
+            targetId: taskId,
+            message: isNewAssignee
+                ? `${user.name} assigned you "${task.title}".`
+                : isMove
+                  ? `${user.name} moved "${task.title}" to ${task.status}.`
+                  : `${user.name} updated "${task.title}".`,
+        });
 
         // records a status change as a move, and any other change as an update
         if (task.status !== oldTask.status) {
@@ -189,14 +223,27 @@ taskRoutes.patch("/:id", async (request, response) => {
             "contributor",
         );
 
-        const result = await client.query<{ projectId: string; title: string }>(
+        const result = await client.query<{
+            projectId: string;
+            title: string;
+            assigneeId: string | null;
+        }>(
             `UPDATE tasks SET status = $2, revision = revision + 1 WHERE id = $1
-             RETURNING project_id AS "projectId", title`,
+             RETURNING project_id AS "projectId", title, assignee_id AS "assigneeId"`,
             [request.params.id, status],
         );
 
         const moved = result.rows[0];
         if (!moved) return null;
+
+        // tells the assignee their task was moved
+        await notify(client, moved.assigneeId, response.locals.user, {
+            projectId: moved.projectId,
+            kind: "task_updated",
+            targetType: "task",
+            targetId: request.params.id,
+            message: `${response.locals.user.name} moved "${moved.title}" to ${status}.`,
+        });
 
         return recordActivity(
             client,

@@ -39,6 +39,7 @@ import type {
     Task,
     TaskStatus,
     User,
+    UserNotification,
     VersionDetails,
 } from "./data/projects";
 
@@ -73,6 +74,9 @@ import {
     deleteTask,
     fetchCurrentUser,
     fetchData,
+    fetchNotifications,
+    markAllNotificationsRead,
+    markNotificationRead,
     removeMember,
     saveStagePositions,
     signOut,
@@ -132,6 +136,9 @@ import NotFound from "./components/NotFound";
 // imports the settings page
 import Settings from "./pages/Settings";
 
+// imports the notifications page
+import Notifications from "./pages/Notifications";
+
 // imports the project modal used for creating and editing projects
 import ProjectModal from "./components/ProjectModal";
 
@@ -155,6 +162,9 @@ import ErrorToast from "./components/ErrorToast";
 
 // the most activity history entries kept in the app (the server sends the same number)
 const MAX_ACTIVITIES = 200;
+
+// how often the app checks for new notifications, in milliseconds (30 seconds)
+const NOTIFICATION_CHECK_INTERVAL = 30_000;
 
 // main application component
 function App() {
@@ -181,6 +191,9 @@ function App() {
 
     // stores and manages the activity history (newest first)
     const [activityList, setActivityList] = useState<Activity[]>([]);
+
+    // stores the signed-in user's notifications (newest first)
+    const [notificationList, setNotificationList] = useState<UserNotification[]>([]);
 
     // tracks whether the data is still loading, has loaded, or failed to load
     const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
@@ -272,6 +285,26 @@ function App() {
         };
     }, [loadAttempt]);
 
+    // loads the user's notifications once their data is ready, then checks for new ones regularly
+    useEffect(() => {
+        if (loadStatus !== "ready") return;
+
+        async function loadNotifications() {
+            try {
+                setNotificationList(await fetchNotifications());
+            } catch (error) {
+                // the next check tries again, so a failed one only needs logging
+                console.error("Could not load notifications:", error);
+            }
+        }
+
+        loadNotifications();
+        const timer = setInterval(loadNotifications, NOTIFICATION_CHECK_INTERVAL);
+
+        // stops checking when the user signs out (loadStatus is no longer "ready")
+        return () => clearInterval(timer);
+    }, [loadStatus]);
+
     // scrolls back to the top of the window whenever the page changes
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -308,6 +341,7 @@ function App() {
         setAssetList([]);
         setCommentList([]);
         setActivityList([]);
+        setNotificationList([]);
         setTaskSearch("");
         setSaveError(null);
         setLoadStatus("signedOut");
@@ -378,6 +412,28 @@ function App() {
     function addActivity(activity: Activity) {
         setActivityList((currentActivities) =>
             [activity, ...currentActivities].slice(0, MAX_ACTIVITIES),
+        );
+    }
+
+    // marks one notification as read (when it is opened)
+    async function handleReadNotification(notificationId: string) {
+        const result = await saveToServer(() => markNotificationRead(notificationId));
+        if (result === null) return;
+
+        setNotificationList((currentNotifications) =>
+            currentNotifications.map((notification) =>
+                notification.id === notificationId ? { ...notification, read: true } : notification,
+            ),
+        );
+    }
+
+    // marks all of the user's notifications as read
+    async function handleReadAllNotifications() {
+        const result = await saveToServer(() => markAllNotificationsRead());
+        if (result === null) return;
+
+        setNotificationList((currentNotifications) =>
+            currentNotifications.map((notification) => ({ ...notification, read: true })),
         );
     }
 
@@ -1022,6 +1078,9 @@ function App() {
                         search={taskSearch}
                         onSearchChange={handleSearchChange}
                         user={currentUser}
+                        unreadCount={
+                            notificationList.filter((notification) => !notification.read).length
+                        }
                     />
 
                     {/* MAIN PAGE CONTENT: a loading or error message until the data has loaded,
@@ -1196,6 +1255,19 @@ function App() {
                             <Route
                                 path="/calendar"
                                 element={<Calendar projects={projectList} tasks={taskList} />}
+                            />
+
+                            {/* Notifications */}
+                            <Route
+                                path="/notifications"
+                                element={
+                                    <Notifications
+                                        notifications={notificationList}
+                                        projects={projectList}
+                                        onRead={handleReadNotification}
+                                        onReadAll={handleReadAllNotifications}
+                                    />
+                                }
                             />
 
                             {/* Settings */}

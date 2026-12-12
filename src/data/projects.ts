@@ -318,6 +318,43 @@ export interface Activity {
     createdAt: string;
 }
 
+// the kinds of notification, which decide each one's icon
+export const NOTIFICATION_KINDS = [
+    "assigned",
+    "task_updated",
+    "comment",
+    "version_added",
+    "deadline",
+] as const;
+
+// one of the kinds of notification (e.g. "assigned")
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+// describes one notification: a message for one person about something that concerns them
+// (named UserNotification because browsers already have a type called Notification)
+export interface UserNotification {
+    // unique identifier (UUID)
+    id: string;
+
+    // the project it is about
+    projectId: string;
+
+    kind: NotificationKind;
+
+    // what it is about: a task or an asset, and its ID
+    targetType: CommentTarget;
+    targetId: string;
+
+    // the message, e.g. 'Sam Patel assigned you "Rig the main character".'
+    message: string;
+
+    // false until the user opens it, or marks every notification as read
+    read: boolean;
+
+    // the date and time it was created, as an ISO timestamp
+    createdAt: string;
+}
+
 // describes all of FrameForge's data together (what the server sends when the app loads)
 export interface FrameForgeData {
     projects: Project[];

@@ -16,7 +16,7 @@
 
 -- removes the old tables (and their data), so the tables can be created from scratch
 DROP TABLE IF EXISTS
-    activities, comments, asset_tasks, asset_versions, assets,
+    notifications, activities, comments, asset_tasks, asset_versions, assets,
     task_dependencies, tasks, stages, files, project_members, projects, sessions, users
 CASCADE;
 
@@ -181,6 +181,27 @@ CREATE TABLE project_members (
     PRIMARY KEY (project_id, user_id)
 );
 
+-- NOTIFICATIONS: messages for one person about a task or an asset that concerns them
+-- (due_date is only filled in for deadline reminders: UNIQUE stops a task's reminder
+-- for the same due date from being created twice, and rows without one never clash)
+CREATE TABLE notifications (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    task_id    UUID REFERENCES tasks (id) ON DELETE CASCADE,
+    asset_id   UUID REFERENCES assets (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (
+                   kind IN ('assigned', 'task_updated', 'comment', 'version_added', 'deadline')
+               ),
+    message    TEXT NOT NULL,
+    due_date   DATE,
+    read_at    TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, task_id, due_date),
+    -- a notification is about exactly one thing: a task or an asset
+    CHECK ((task_id IS NULL) <> (asset_id IS NULL))
+);
+
 -- INDEXES: let the database find a project's rows without reading every row
 CREATE INDEX ON stages (project_id);
 CREATE INDEX ON tasks (project_id);
@@ -188,6 +209,7 @@ CREATE INDEX ON assets (project_id);
 CREATE INDEX ON activities (project_id, created_at DESC);
 CREATE INDEX ON sessions (user_id);
 CREATE INDEX ON project_members (user_id);
+CREATE INDEX ON notifications (user_id, created_at DESC);
 
 -- finds a project's files with the same contents (the same hash), to spot duplicate uploads
 CREATE INDEX ON files (project_id, hash);

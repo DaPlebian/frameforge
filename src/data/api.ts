@@ -31,6 +31,7 @@ import type {
     Task,
     TaskStatus,
     User,
+    UserNotification,
 } from "./projects";
 
 // imports the type that describes an uploaded file
@@ -352,4 +353,25 @@ export function uploadFile(
         // sends the file itself as the request body
         request.send(file);
     });
+}
+
+// asks the server for the signed-in user's newest notifications (newest first)
+export async function fetchNotifications(): Promise<UserNotification[]> {
+    const response = await fetch("/api/notifications");
+
+    if (!response.ok) {
+        throw await readError(response);
+    }
+
+    return response.json();
+}
+
+// marks one notification as read
+export function markNotificationRead(notificationId: string) {
+    return sendChange("PATCH", `/api/notifications/${notificationId}/read`);
+}
+
+// marks all of the signed-in user's notifications as read
+export function markAllNotificationsRead() {
+    return sendChange("PATCH", "/api/notifications/read");
 }

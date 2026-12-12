@@ -40,6 +40,9 @@ import { readApproval, readAsset, readVersion, type CheckedVersion } from "../va
 // imports the check that refuses changes made from an out-of-date copy
 import { checkRevision } from "../revisions.ts";
 
+// imports the helpers that create notifications
+import { notifyAdmins } from "../notifications.ts";
+
 // describes an asset row returned after a change, for the activity entry
 interface ChangedAssetRow {
     projectId: string;
@@ -225,6 +228,15 @@ assetRoutes.post("/:id/versions", async (request, response) => {
         if (!updated) return null;
 
         await insertVersion(client, updated.projectId, assetId, version);
+
+        // asks the project's administrators and owner to review the new version
+        await notifyAdmins(client, response.locals.user, {
+            projectId: updated.projectId,
+            kind: "version_added",
+            targetType: "asset",
+            targetId: assetId,
+            message: `${response.locals.user.name} added version ${version.number} of "${updated.name}" for review.`,
+        });
 
         return recordActivity(
             client,

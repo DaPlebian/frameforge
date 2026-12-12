@@ -29,6 +29,9 @@ import type { Comment } from "../../../src/data/projects.ts";
 // imports the function that checks the data the app sends
 import { readCommentDetails } from "../validation.ts";
 
+// imports the helpers that create notifications
+import { notify } from "../notifications.ts";
+
 // groups the comment routes; index.ts places them under /api/comments
 export const commentRoutes = Router();
 
@@ -41,11 +44,13 @@ commentRoutes.post("/", async (request, response) => {
         // every member can comment, including viewers
         await requireProjectRole(client, details.projectId, user, "viewer");
 
-        // finds the name of the task or asset being commented on, in the comment's project
-        const target = await client.query<{ name: string }>(
+        // finds the name of the task or asset being commented on, in the comment's project,
+        // and the task's assignee (assets have nobody assigned)
+        const target = await client.query<{ name: string; assigneeId: string | null }>(
             details.targetType === "task"
-                ? "SELECT title AS name FROM tasks WHERE id = $1 AND project_id = $2"
-                : "SELECT name FROM assets WHERE id = $1 AND project_id = $2",
+                ? `SELECT title AS name, assignee_id AS "assigneeId"
+                   FROM tasks WHERE id = $1 AND project_id = $2`
+                : `SELECT name, NULL AS "assigneeId" FROM assets WHERE id = $1 AND project_id = $2`,
             [details.targetId, details.projectId],
         );
 
@@ -69,6 +74,17 @@ commentRoutes.post("/", async (request, response) => {
                 details.text,
             ],
         );
+
+        // tells the task's assignee about the comment
+        if (details.targetType === "task") {
+            await notify(client, target.rows[0].assigneeId, user, {
+                projectId: details.projectId,
+                kind: "comment",
+                targetType: "task",
+                targetId: details.targetId,
+                message: `${user.name} commented on "${targetName}".`,
+            });
+        }
 
         const activity = await recordActivity(
             client,

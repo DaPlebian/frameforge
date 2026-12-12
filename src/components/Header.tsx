@@ -8,7 +8,11 @@
     - search: The text currently entered into the search bar.
     - onSearchChange: Runs whenever the search text changes.
     - user: The signed-in user, or null while FrameForge is still checking.
+    - unreadCount: How many of the user's notifications haven't been read yet.
 */
+
+// imports the link component for moving between pages
+import { Link } from "react-router";
 
 // imports icons from the Lucide React library
 import { Bell, Search, X } from "lucide-react";
@@ -24,10 +28,11 @@ interface HeaderProps {
     search: string;
     onSearchChange: (search: string) => void;
     user: User | null;
+    unreadCount: number;
 }
 
 // defines the Header component
-function Header({ search, onSearchChange, user }: HeaderProps) {
+function Header({ search, onSearchChange, user, unreadCount }: HeaderProps) {
     return (
         <header className="flex h-20 items-center justify-between border-b border-white/10 px-10">
             {/* Search Bar */}
@@ -58,7 +63,23 @@ function Header({ search, onSearchChange, user }: HeaderProps) {
 
             {/* Header Controls */}
             <div className="flex items-center gap-5">
-                <Bell size={19} className="text-slate-400" />
+                {/* Notifications Link: the bell, with the number of unread notifications */}
+                <Link
+                    to="/notifications"
+                    aria-label={
+                        unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
+                    }
+                    className="relative text-slate-400 transition hover:text-white"
+                >
+                    <Bell size={19} />
+
+                    {/* Unread Count: "9+" when there are more than nine */}
+                    {unreadCount > 0 && (
+                        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">
+                            {unreadCount > 9 ? "9+" : unreadCount}
+                        </span>
+                    )}
+                </Link>
 
                 {/* Signed-In User (once FrameForge knows who it is) */}
                 {user && (
