@@ -192,6 +192,9 @@ function App() {
     // stores and manages the activity history (newest first)
     const [activityList, setActivityList] = useState<Activity[]>([]);
 
+    // whether the sidebar is open on a narrow screen (wide screens always show it)
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+
     // stores the signed-in user's notifications (newest first)
     const [notificationList, setNotificationList] = useState<UserNotification[]>([]);
 
@@ -1069,15 +1072,22 @@ function App() {
             {/* main container for the entire application */}
             <div className="min-h-screen bg-[#11121A] text-slate-100">
                 {/* SIDEBAR: Logo, Main Navigation, and the Signed-In User */}
-                <Sidebar user={currentUser} onSignOut={handleSignOut} />
+                <Sidebar
+                    user={currentUser}
+                    onSignOut={handleSignOut}
+                    isOpen={isMenuOpen}
+                    onClose={() => setIsMenuOpen(false)}
+                />
 
-                {/* MAIN CONTENT: Everything displayed to the right of the sidebar */}
-                <main className="ml-64 min-h-screen">
+                {/* MAIN CONTENT: Everything displayed to the right of the sidebar
+                (lg:ml-64 leaves room for the sidebar on wide screens, where it is always shown) */}
+                <main className="min-h-screen lg:ml-64">
                     {/* TOP BAR: Search, Notifications, and the Signed-In User */}
                     <Header
                         search={taskSearch}
                         onSearchChange={handleSearchChange}
                         user={currentUser}
+                        onOpenMenu={() => setIsMenuOpen(true)}
                         unreadCount={
                             notificationList.filter((notification) => !notification.read).length
                         }

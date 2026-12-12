@@ -30,7 +30,8 @@ import {
     DndContext,
     DragOverlay,
     KeyboardSensor,
-    PointerSensor,
+    MouseSensor,
+    TouchSensor,
     useDraggable,
     useDroppable,
     useSensor,
@@ -182,7 +183,7 @@ function BoardCard({ task, stages, projectId, blocked, canMove }: BoardCardProps
             to={`/projects/${projectId}/tasks/${task.id}`}
             // stops the browser's own link dragging, so dnd-kit can handle the drag instead
             draggable={false}
-            className={`group block ${canMove ? "cursor-grab touch-none" : ""} rounded-xl border border-white/10 bg-[#191A25] p-4 outline-none transition hover:border-violet-500/40 focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/30 ${
+            className={`group block ${canMove ? "cursor-grab touch-manipulation" : ""} rounded-xl border border-white/10 bg-[#191A25] p-4 outline-none transition hover:border-violet-500/40 focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/30 ${
                 isDragging ? "opacity-40" : ""
             }`}
         >
@@ -298,10 +299,13 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
         return blockedTaskIds.has(task.id) && newStatus !== "Not Started";
     }
 
-    // the pointer sensor starts a drag only after moving 5 pixels, so a normal click still opens the task
+    // the mouse sensor starts a drag only after moving 5 pixels, so a click still opens the task
+    // the touch sensor starts a drag only after holding a card for a quarter of a second,
+    // so swiping across the cards still scrolls the page on a phone
     // the keyboard sensor lets a focused card be picked up with Space and moved with the arrow keys
     const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
         useSensor(KeyboardSensor, {
             // only Space picks a card up, so Enter can still open the task
             // Space or Enter drops it, and Escape cancels
@@ -409,7 +413,7 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
         // container for the board tab
         <section>
             {/* Section Heading and Stage Filter */}
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h3 className="text-xl font-semibold">Task Board</h3>
 
@@ -447,7 +451,8 @@ function ProjectBoard({ onChangeTaskStatus }: ProjectBoardProps) {
                 onDragCancel={() => setActiveTaskId(null)}
             >
                 {/* Board Columns */}
-                <div className="grid grid-cols-5 items-stretch gap-4">
+                {/* scrolls sideways when the five columns don't fit */}
+                <div className="grid grid-cols-[repeat(5,minmax(170px,1fr))] items-stretch gap-4 overflow-x-auto pb-2">
                     {columns.map((column) => (
                         <BoardColumn
                             key={column.status}

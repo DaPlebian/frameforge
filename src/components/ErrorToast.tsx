@@ -25,7 +25,7 @@ function ErrorToast({ message, onDismiss }: ErrorToastProps) {
         // z-[60] keeps it above modals and dialogs, which use z-50
         <div
             role="alert"
-            className="fixed bottom-6 right-6 z-[60] flex max-w-sm items-start gap-3 rounded-2xl border border-red-500/30 bg-[#1F1A24] p-4 shadow-2xl shadow-black/40"
+            className="fixed inset-x-4 bottom-4 z-[60] flex items-start gap-3 rounded-2xl border border-red-500/30 bg-[#1F1A24] p-4 shadow-2xl shadow-black/40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-sm"
         >
             <CircleAlert size={20} className="mt-0.5 shrink-0 text-red-400" />
 

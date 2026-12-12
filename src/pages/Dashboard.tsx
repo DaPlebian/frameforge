@@ -129,9 +129,9 @@ function Dashboard({
 
     return (
         // main container for the dashboard page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* Welcome Message and Page Introduction */}
-            <section className="flex items-center justify-between">
+            <section className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <p className="mb-2 text-sm text-violet-400">{todayHeading}</p>
 
@@ -155,7 +155,7 @@ function Dashboard({
             </section>
 
             {/* OVERVIEW CARDS: Displays Important Workspace Statistics */}
-            <section className="grid grid-cols-6 gap-5">
+            <section className="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-6">
                 {/* Active Projects Statistic */}
                 <StatCard
                     title="Active Projects"
@@ -214,7 +214,7 @@ function Dashboard({
             {/* PROJECTS SECTION: Displays User's Current Projects */}
             <section>
                 {/* Section Heading and Link to All Projects */}
-                <div className="mb-5 flex items-center justify-between">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 className="text-xl font-semibold">Recent Projects</h3>
                         <p className="mt-1 text-sm text-slate-500">
@@ -232,7 +232,7 @@ function Dashboard({
                 </div>
 
                 {/* generates one project card for each recent project */}
-                <div className="grid grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     {recentProjects.map((project) => (
                         <ProjectCard
                             key={project.id}
@@ -256,7 +256,7 @@ function Dashboard({
             {/* UPCOMING DEADLINES: Displays Tasks Approaching Their Due Dates */}
             <section>
                 {/* Section Heading and Link to All Tasks */}
-                <div className="mb-5 flex items-center justify-between">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 className="text-xl font-semibold">Upcoming Deadlines</h3>
 

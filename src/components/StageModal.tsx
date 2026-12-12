@@ -55,11 +55,11 @@ function StageModal({ onClose, onSave, initialStage }: StageModalProps) {
             Covers the screen and places the form in the center.
         */
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5">
             {/* Stage Form */}
             <form
                 onSubmit={handleSubmit}
-                className="w-full max-w-md rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                className="w-full max-w-md rounded-2xl border border-white/10 bg-[#191A25] p-5 shadow-2xl sm:p-7"
             >
                 {/* Modal Heading */}
                 <div className="mb-6 flex items-center justify-between">

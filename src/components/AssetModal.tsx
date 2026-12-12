@@ -137,11 +137,11 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset, projectId }:
 
     return (
         // Modal Background: covers the screen and places the form in the center
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5">
             {/* Asset Form */}
             <form
                 onSubmit={handleSubmit}
-                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-5 shadow-2xl sm:p-7"
             >
                 {/* Modal Heading */}
                 <div className="mb-6 flex items-center justify-between">
@@ -200,7 +200,7 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset, projectId }:
                 </div>
 
                 {/* Category and Status */}
-                <div className="mb-5 grid grid-cols-2 gap-4">
+                <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Asset Category */}
                     <div>
                         <label className="mb-2 block text-sm font-medium text-slate-300">
@@ -249,7 +249,7 @@ function AssetModal({ onClose, onSave, stages, tasks, initialAsset, projectId }:
                 )}
 
                 {/* Creator and Stage */}
-                <div className="mb-5 grid grid-cols-2 gap-4">
+                <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {/* Asset Creator */}
                     <div>
                         <label className="mb-2 block text-sm font-medium text-slate-300">

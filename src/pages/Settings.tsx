@@ -157,7 +157,7 @@ function Settings({
 
     return (
         // main container for the settings page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER */}
             <section>
                 <h2 className="text-3xl font-bold tracking-tight">Settings</h2>
@@ -167,7 +167,7 @@ function Settings({
                 </p>
             </section>
 
-            <div className="grid grid-cols-[1fr_380px] items-start gap-6">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_380px]">
                 {/* LEFT COLUMN: The Profile and Password Forms */}
                 <div className="space-y-6">
                     {/* PROFILE FORM */}
@@ -181,7 +181,7 @@ function Settings({
                             email.
                         </p>
 
-                        <div className="mt-5 grid grid-cols-2 gap-4">
+                        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
                                 <label htmlFor="settings-name" className={labelClass}>
                                     Name
@@ -253,7 +253,7 @@ function Settings({
                             />
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-4">
+                        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
                                 <label htmlFor="settings-new-password" className={labelClass}>
                                     New Password

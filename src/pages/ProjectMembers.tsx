@@ -112,9 +112,9 @@ function ProjectMembers({ onAddMember, onChangeRole, onRemoveMember }: ProjectMe
     }
 
     return (
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* MEMBER LIST */}
-            <section className="col-span-2 rounded-2xl border border-white/10 bg-[#191A25] p-6">
+            <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6 lg:col-span-2">
                 <h3 className="text-lg font-semibold">Members</h3>
                 <p className="mt-1 text-sm text-slate-400">
                     {members.length} {members.length === 1 ? "person" : "people"} can open this

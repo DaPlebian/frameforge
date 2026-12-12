@@ -248,7 +248,7 @@ function ProjectPipeline({
             {/* PIPELINE OVERVIEW: The Stages as a Connected Pipeline */}
             <section className="rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 {/* Section Heading */}
-                <div className="mb-8 flex items-center justify-between">
+                <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 className="text-lg font-semibold">Production Pipeline</h3>
 
@@ -309,7 +309,7 @@ function ProjectPipeline({
             {/* STAGE CARDS: Each Stage's Progress and Tasks */}
             <section>
                 {/* Section Heading and Add Stage Button */}
-                <div className="mb-5 flex items-center justify-between">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 className="text-xl font-semibold">Stages</h3>
 
@@ -332,7 +332,7 @@ function ProjectPipeline({
                 </div>
 
                 {/* Stage Card Grid */}
-                <div className="grid grid-cols-3 items-start gap-5">
+                <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
                     {/* generates one card for each stage */}
                     {stageSummaries.map(({ stage, tasks: stageTasks, status, completed, progress }, index) => (
                         <article

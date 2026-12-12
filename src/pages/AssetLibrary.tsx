@@ -57,7 +57,7 @@ const selectStyles =
 
 // the column sizes of the table, shared by its heading and its rows so they always line up
 const listColumns =
-    "grid grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_150px_70px_110px] gap-4";
+    "grid min-w-[880px] grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_150px_70px_110px] gap-4";
 
 // defines the information this component receives from App.tsx
 interface AssetLibraryProps {
@@ -125,7 +125,7 @@ function AssetLibrary({ projects, stages, assets }: AssetLibraryProps) {
 
     return (
         // main container for the asset library page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER */}
             <section>
                 <h2 className="text-3xl font-bold tracking-tight">Asset Library</h2>
@@ -236,7 +236,7 @@ function AssetLibrary({ projects, stages, assets }: AssetLibraryProps) {
                 </div>
 
                 {/* Asset Table */}
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* Table Heading */}
                     <div
                         className={`${listColumns} border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500`}

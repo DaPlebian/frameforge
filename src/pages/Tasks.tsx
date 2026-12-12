@@ -134,9 +134,9 @@ function Tasks({
 
     return (
         // main container for the tasks page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER: Title and New Task Button */}
-            <section className="flex items-center justify-between">
+            <section className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h2 className="text-3xl font-bold tracking-tight">My Tasks</h2>
 
@@ -224,9 +224,9 @@ function Tasks({
                 </div>
 
                 {/* Task List Container */}
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* Task Heading */}
-                    <div className="grid grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <div className="grid min-w-[1000px] grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         <span className="pl-[30px] text-left">Task</span>
                         <span>Project / Stage</span>
                         <span>Assigned To</span>
@@ -238,7 +238,7 @@ function Tasks({
                     {filteredTasks.map((task) => (
                         <div
                             key={task.id}
-                            className="grid grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] items-center border-b border-white/5 px-6 py-5 last:border-0"
+                            className="grid min-w-[1000px] grid-cols-[2fr_1.5fr_1.3fr_1fr_310px] items-center border-b border-white/5 px-6 py-5 last:border-0"
                         >
                             {/* Task Name and Due Date: the name links to the task's details page */}
                             <div className="flex items-center gap-3">

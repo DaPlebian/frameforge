@@ -245,7 +245,7 @@ function TaskDetails({
 
     return (
         // main container for the task details page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER: Navigation and Task Information */}
             <section>
                 {/* Return to Project Link */}
@@ -329,7 +329,7 @@ function TaskDetails({
             <section className="space-y-6 rounded-2xl border border-white/10 bg-[#191A25] p-6">
                 <h3 className="text-lg font-semibold">Task Information</h3>
 
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                     {/* Task ID */}
                     <div className="flex items-start gap-3">
                         <Hash size={18} className="mt-0.5 text-slate-500" />
@@ -436,7 +436,7 @@ function TaskDetails({
                     Dependencies
                 </h3>
 
-                <div className="grid grid-cols-2 gap-8">
+                <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
                     <DependencyList
                         title="Depends On"
                         description="Tasks that must be completed before this one can start."
@@ -472,7 +472,7 @@ function TaskDetails({
                         No assets are linked to this task yet.
                     </p>
                 ) : (
-                    <ul className="grid grid-cols-2 gap-2">
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {relatedAssets.map((asset) => (
                             <li key={asset.id}>
                                 <Link

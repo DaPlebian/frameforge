@@ -9,13 +9,14 @@
     - onSearchChange: Runs whenever the search text changes.
     - user: The signed-in user, or null while FrameForge is still checking.
     - unreadCount: How many of the user's notifications haven't been read yet.
+    - onOpenMenu: Opens the sidebar on narrow screens (the menu button is hidden on wide ones).
 */
 
 // imports the link component for moving between pages
 import { Link } from "react-router";
 
 // imports icons from the Lucide React library
-import { Bell, Search, X } from "lucide-react";
+import { Bell, Menu, Search, X } from "lucide-react";
 
 // imports the User type
 import type { User } from "../data/projects";
@@ -29,14 +30,25 @@ interface HeaderProps {
     onSearchChange: (search: string) => void;
     user: User | null;
     unreadCount: number;
+    onOpenMenu: () => void;
 }
 
 // defines the Header component
-function Header({ search, onSearchChange, user, unreadCount }: HeaderProps) {
+function Header({ search, onSearchChange, user, unreadCount, onOpenMenu }: HeaderProps) {
     return (
-        <header className="flex h-20 items-center justify-between border-b border-white/10 px-10">
-            {/* Search Bar */}
-            <div className="flex w-80 items-center gap-3 rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5">
+        <header className="flex h-20 items-center gap-3 border-b border-white/10 px-4 sm:px-6 lg:px-10">
+            {/* Menu Button: opens the sidebar (only on narrow screens) */}
+            <button
+                type="button"
+                onClick={onOpenMenu}
+                aria-label="Open menu"
+                className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white lg:hidden"
+            >
+                <Menu size={20} />
+            </button>
+
+            {/* Search Bar: fills the space on narrow screens, up to 20rem wide */}
+            <div className="flex min-w-0 max-w-80 flex-1 items-center gap-3 rounded-xl border border-white/10 bg-[#191A25] px-4 py-2.5">
                 {/* Search Icon */}
                 <Search size={18} className="text-slate-500" />
 
@@ -62,7 +74,7 @@ function Header({ search, onSearchChange, user, unreadCount }: HeaderProps) {
             </div>
 
             {/* Header Controls */}
-            <div className="flex items-center gap-5">
+            <div className="ml-auto flex shrink-0 items-center gap-5">
                 {/* Notifications Link: the bell, with the number of unread notifications */}
                 <Link
                     to="/notifications"
@@ -87,7 +99,7 @@ function Header({ search, onSearchChange, user, unreadCount }: HeaderProps) {
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-bold">
                             {getInitials(user.name)}
                         </div>
-                        <span className="text-sm text-slate-300">{user.name}</span>
+                        <span className="hidden text-sm text-slate-300 sm:inline">{user.name}</span>
                     </div>
                 )}
             </div>

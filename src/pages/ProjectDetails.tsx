@@ -165,7 +165,7 @@ function ProjectDetails({
 
     return (
         // main container for the project details page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER: Navigation and Project Information */}
             <section>
                 {/* Return to Dashboard Link */}
@@ -178,7 +178,7 @@ function ProjectDetails({
                 </Link>
 
                 {/* Project Heading */}
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <p className="mb-2 text-sm text-violet-400">{project.category}</p>
 
@@ -188,7 +188,7 @@ function ProjectDetails({
                     </div>
 
                     {/* Project Status and the User's Role */}
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-col items-start gap-2 sm:items-end">
                         <StatusBadge status={project.status} />
                         <p className="text-xs text-slate-500">Your role: {ROLE_LABELS[role]}</p>
                     </div>
@@ -202,45 +202,47 @@ function ProjectDetails({
                     </p>
                 )}
 
-                {/* Project Tabs */}
-                <nav className="mt-8 flex gap-6 border-b border-white/10">
-                    <ProjectTab
-                        to={`/projects/${project.id}`}
-                        label="Overview"
-                        icon={LayoutDashboard}
-                        end
-                    />
+                {/* Project Tabs: scroll sideways on narrow screens (min-w-max stops squashing) */}
+                <div className="mt-8 overflow-x-auto">
+                    <nav className="flex min-w-max gap-6 border-b border-white/10">
+                        <ProjectTab
+                            to={`/projects/${project.id}`}
+                            label="Overview"
+                            icon={LayoutDashboard}
+                            end
+                        />
 
-                    <ProjectTab
-                        to={`/projects/${project.id}/pipeline`}
-                        label="Pipeline"
-                        icon={Workflow}
-                    />
+                        <ProjectTab
+                            to={`/projects/${project.id}/pipeline`}
+                            label="Pipeline"
+                            icon={Workflow}
+                        />
 
-                    <ProjectTab
-                        to={`/projects/${project.id}/board`}
-                        label="Board"
-                        icon={SquareKanban}
-                    />
+                        <ProjectTab
+                            to={`/projects/${project.id}/board`}
+                            label="Board"
+                            icon={SquareKanban}
+                        />
 
-                    <ProjectTab
-                        to={`/projects/${project.id}/assets`}
-                        label="Assets"
-                        icon={FolderOpen}
-                    />
+                        <ProjectTab
+                            to={`/projects/${project.id}/assets`}
+                            label="Assets"
+                            icon={FolderOpen}
+                        />
 
-                    <ProjectTab
-                        to={`/projects/${project.id}/analytics`}
-                        label="Analytics"
-                        icon={ChartColumn}
-                    />
+                        <ProjectTab
+                            to={`/projects/${project.id}/analytics`}
+                            label="Analytics"
+                            icon={ChartColumn}
+                        />
 
-                    <ProjectTab
-                        to={`/projects/${project.id}/members`}
-                        label="Members"
-                        icon={Users}
-                    />
-                </nav>
+                        <ProjectTab
+                            to={`/projects/${project.id}/members`}
+                            label="Members"
+                            icon={Users}
+                        />
+                    </nav>
+                </div>
             </section>
 
             {/* TAB CONTENT: Displays the open tab's page */}

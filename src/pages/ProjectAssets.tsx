@@ -68,7 +68,7 @@ type AssetView = "grid" | "list";
 
 // the column sizes of the list view, shared by its heading and its rows so they always line up
 const listColumns =
-    "grid grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_150px_70px_80px_60px_110px_64px] gap-4";
+    "grid min-w-[1000px] grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_150px_70px_80px_60px_110px_64px] gap-4";
 
 // defines the information a view button needs
 interface ViewButtonProps {
@@ -181,7 +181,7 @@ interface AssetListProps {
 // defines the list view: a table with more information about every asset
 function AssetList({ assets, stages, canEdit, onEdit, onDelete }: AssetListProps) {
     return (
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
+        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#191A25]">
             {/* List Heading */}
             <div
                 className={`${listColumns} border-b border-white/10 px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500`}
@@ -344,7 +344,7 @@ function ProjectAssets({ onAddAsset, onUpdateAsset, onDeleteAsset }: ProjectAsse
     return (
         <section>
             {/* Section Heading and View Switcher */}
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h3 className="text-xl font-semibold">Asset Library</h3>
 

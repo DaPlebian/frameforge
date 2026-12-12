@@ -95,7 +95,7 @@ function ProjectAnalytics() {
         // container for the analytics tab
         <div className="space-y-6">
             {/* SUMMARY: The Numbers That Need Attention */}
-            <section className="grid grid-cols-3 gap-5">
+            <section className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 <StatCard
                     title="Overdue Tasks"
                     value={overdueCount}
@@ -122,7 +122,7 @@ function ProjectAnalytics() {
             </section>
 
             {/* STATUS CHARTS: Tasks and Assets, Side by Side */}
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
                     title="Tasks by Status"
                     description="How many tasks are at each step of the workflow."
@@ -141,7 +141,7 @@ function ProjectAnalytics() {
             </div>
 
             {/* PROGRESS AND WORKLOAD: How Complete Each Stage Is, and Who Has the Most Work */}
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
                     title="Progress by Stage"
                     description="The percentage of each stage's tasks that are completed, in pipeline order."

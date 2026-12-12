@@ -68,9 +68,9 @@ function Notifications({ notifications, projects, onRead, onReadAll }: Notificat
 
     return (
         // main container for the notifications page
-        <div className="mx-auto max-w-4xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-4xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER: Title and Mark All as Read Button */}
-            <section className="flex items-center justify-between gap-4">
+            <section className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h2 className="text-3xl font-bold tracking-tight">Notifications</h2>
 

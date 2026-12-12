@@ -12,6 +12,12 @@
 /* imports Tailwind CSS to use its utility classes throughout the project */
 @import "tailwindcss";
 
+/* tells the browser that FrameForge is dark, so scrollbars and the browser's own controls
+   (like the date picker) are drawn in dark colours too */
+:root {
+    color-scheme: dark;
+}
+
 /* sets the default font for the entire application */
 body {
     font-family: Arial, sans-serif;

@@ -92,11 +92,11 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
             Covers the screen and places the form in the center.
         */
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5">
             {/* Project Form */}
             <form
                 onSubmit={handleSubmit}
-                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-7 shadow-2xl"
+                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#191A25] p-5 shadow-2xl sm:p-7"
             >
                 {/* Modal Heading */}
                 <div className="mb-6 flex items-center justify-between">
@@ -237,7 +237,7 @@ function ProjectModal({ onClose, onSave, editingProject }: ProjectModalProps) {
 
                 {/* Project Dates */}
                 <div className="mb-7">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {/* Start Date */}
                         <div>
                             <label className="mb-2 block text-sm font-medium text-slate-300">

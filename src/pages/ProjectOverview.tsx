@@ -56,7 +56,7 @@ function ProjectOverview() {
         // container for the overview tab
         <div className="space-y-9">
             {/* PROJECT OVERVIEW: Statistics and Progress */}
-            <section className="grid grid-cols-3 gap-5">
+            <section className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 {/* Total Task Statistic */}
                 <StatCard
                     title="Total Tasks"
@@ -127,13 +127,13 @@ function ProjectOverview() {
                 </div>
 
                 {/* Task List Container */}
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191A25]">
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#191A25]">
                     {/* generates a row for each project task */}
                     {tasks.map((task) => (
                         <Link
                             key={task.id}
                             to={`/projects/${project.id}/tasks/${task.id}`}
-                            className="group grid grid-cols-[1fr_100px_150px] items-center gap-5 border-b border-white/5 px-6 py-5 transition last:border-0 hover:bg-white/5"
+                            className="group grid min-w-[520px] grid-cols-[1fr_100px_150px] items-center gap-5 border-b border-white/5 px-6 py-5 transition last:border-0 hover:bg-white/5"
                         >
                             {/* Task Information */}
                             <div className="flex items-center gap-3">

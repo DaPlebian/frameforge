@@ -125,7 +125,7 @@ function Calendar({ projects, tasks }: CalendarProps) {
 
     return (
         // main container for the calendar page
-        <div className="mx-auto max-w-7xl space-y-9 px-10 py-9">
+        <div className="mx-auto max-w-7xl space-y-9 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             {/* PAGE HEADER */}
             <section>
                 <h2 className="text-3xl font-bold tracking-tight">Calendar</h2>
@@ -141,7 +141,7 @@ function Calendar({ projects, tasks }: CalendarProps) {
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-xl font-semibold">{formatMonthYear(monthStart)}</h3>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {/* Project Filter */}
                         <select
                             value={projectFilter}
@@ -188,9 +188,9 @@ function Calendar({ projects, tasks }: CalendarProps) {
                 </div>
 
                 {/* MONTH GRID: the 1px gaps between the days show the background, drawing the lines */}
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
                     {/* Weekday Headings */}
-                    <div className="grid grid-cols-7 gap-px">
+                    <div className="grid min-w-[700px] grid-cols-7 gap-px">
                         {WEEKDAYS.map((weekday) => (
                             <div
                                 key={weekday}
@@ -202,7 +202,7 @@ function Calendar({ projects, tasks }: CalendarProps) {
                     </div>
 
                     {/* Days */}
-                    <div className="mt-px grid grid-cols-7 gap-px">
+                    <div className="mt-px grid min-w-[700px] grid-cols-7 gap-px">
                         {days.map((day) => {
                             const dayEvents = eventsByDate.get(day) ?? [];
                             const hiddenCount = dayEvents.length - MAX_EVENTS_PER_DAY;
