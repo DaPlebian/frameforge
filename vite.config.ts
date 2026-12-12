@@ -1,5 +1,5 @@
-// imports Vite's configuration helper
-import { defineConfig } from "vite";
+// imports the configuration helper (Vitest's version also accepts the "test" settings below)
+import { defineConfig } from "vitest/config";
 
 // imports the React plugin so Vite can process React components
 import react from "@vitejs/plugin-react";
@@ -18,5 +18,10 @@ export default defineConfig({
         proxy: {
             "/api": "http://localhost:3001",
         },
+    },
+
+    // settings for the tests (npm test): only the app's tests, not the server's
+    test: {
+        include: ["src/**/*.test.ts"],
     },
 });

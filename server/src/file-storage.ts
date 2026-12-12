@@ -24,8 +24,11 @@ import path from "node:path";
 // imports the tool that turns a file: address into a normal path
 import { fileURLToPath } from "node:url";
 
-// the folder uploaded files are kept in: server/uploads (one level up from this file)
-const UPLOAD_FOLDER = fileURLToPath(new URL("../uploads/", import.meta.url));
+// the folder uploaded files are kept in, inside the server folder: "uploads", unless
+// UPLOAD_FOLDER in the .env file names another (the tests use their own, "uploads-test")
+const UPLOAD_FOLDER = fileURLToPath(
+    new URL(`../${process.env.UPLOAD_FOLDER ?? "uploads"}/`, import.meta.url),
+);
 
 // creates the folder the first time the server starts (does nothing if it already exists)
 await mkdir(UPLOAD_FOLDER, { recursive: true });

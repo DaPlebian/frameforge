@@ -6,7 +6,8 @@
         "dev": "node --watch --env-file=.env src/index.ts",
         "start": "node --env-file=.env src/index.ts",
         "typecheck": "tsc",
-        "db:reset": "node --env-file=.env src/reset-db.ts"
+        "db:reset": "node --env-file=.env src/reset-db.ts",
+        "test": "vitest run"
     },
     "dependencies": {
         "express": "^5.3.0",
@@ -16,6 +17,7 @@
         "@types/express": "^5.0.6",
         "@types/node": "^26.6.11",
         "@types/pg": "^8.23.1",
-        "typescript": "~6.0.3"
+        "typescript": "~6.0.3",
+        "vitest": "^5.1.2"
     }
 }

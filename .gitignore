@@ -14,9 +14,11 @@ dist-ssr
 
 # Secrets (passwords and keys)
 .env
+.env.test
 
 # Uploaded files (they belong to the database they were uploaded to, not to the code)
 server/uploads
+server/uploads-test
 
 # Editor directories and files
 .vscode/*
