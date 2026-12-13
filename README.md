@@ -75,6 +75,7 @@ In `server/`:
 | `npm run dev` | Starts the API (http://localhost:3001) and restarts it when a file is saved |
 | `npm start` | Starts the API without restarting |
 | `npm run typecheck` | Checks the server's types |
+| `npm run db:migrate` | Applies new database migrations, keeping the data (`npm run dev` does this on start) |
 | `npm run db:reset` | **Deletes all data** and adds the sample data again |
 | `npm test` | Runs the API tests on the test database |
 
@@ -94,7 +95,7 @@ src/
 server/
 ├── src/          The Express API: routes, permissions, validation, file storage
 ├── test/         API tests
-└── schema.sql    The database tables
+└── migrations/   The database tables, as numbered SQL migrations
 docs/
 └── reference.txt Developer reference sheet
 vercel.json       Sends /api to the API on Render, and every other page to the app
@@ -102,4 +103,4 @@ vercel.json       Sends /api to the API on Render, and every other page to the a
 
 ## Deployment
 
-The app runs on Vercel, the API on Render, the database on Neon, and uploaded files on Cloudflare R2. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both. A scheduled request to `/api/ping` every 10 minutes keeps the free Render server awake. Verification and password reset emails are sent through Brevo's API, because Render's free plan blocks ordinary email (SMTP). The settings are listed in `docs/reference.txt`, Part 28.
+The app runs on Vercel, the API on Render, the database on Neon, and uploaded files on Cloudflare R2. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both, and the API applies any new database migrations as it starts. A scheduled request to `/api/ping` every 10 minutes keeps the free Render server awake. Verification and password reset emails are sent through Brevo's API, because Render's free plan blocks ordinary email (SMTP). The settings are listed in `docs/reference.txt`, Part 28.

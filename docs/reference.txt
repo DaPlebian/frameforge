@@ -8,9 +8,10 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 20 (roles, conflicts, notifications,
-mobile layout, tests, deployment on Neon and Cloudflare R2, and
-email verification and password resets), December 2026.
+Up to date through Phase 21 (roles, conflicts, notifications,
+mobile layout, tests, deployment on Neon and Cloudflare R2, email
+verification and password resets, and database migrations),
+December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -1965,10 +1966,11 @@ Uploading files (since Phase 17)
     Both are worked out by the server each time the data loads.
 
 Sample data
-    npm run db:reset (in server/) DELETES everything and refills the
-    database with the sample data from projects.ts. It also empties
-    the file storage (server/uploads, or the R2 bucket), since
-    the database no longer knows those files.
+    npm run db:reset (in server/) DELETES everything, builds the
+    tables again from the migrations (PART 26), and refills them
+    with the sample data from projects.ts. It also empties the file
+    storage (server/uploads, or the R2 bucket), since the database
+    no longer knows those files.
 
     When two pieces of sample data point at each other (a sample
     comment on a sample asset), create the ID first in a shared
@@ -1983,7 +1985,8 @@ Derived data is never stored
 
 Before Phase 15
     Data was saved in the browser's localStorage by storage.ts, with
-    numbered upgrades ("migrations", versions 0 to 10). storage.ts was
+    numbered upgrades (browser "migrations", versions 0 to 10; the
+    database got its own migrations in Phase 21). storage.ts was
     removed in Phase 15.5 and is still in the Git history. Data saved
     in a browser was not moved to the database; db:reset gives
     the same sample data.
@@ -2040,7 +2043,8 @@ src/data/
 
 server/
     The API server, with its own package.json (see PART 25).
-    schema.sql            - creates the tables (PART 26)
+    migrations/           - the numbered SQL files that create and
+                            change the tables (PART 26)
     .env                  - the database password (never committed)
     .env.test             - the test database's settings (PART 27)
     .env.production       - the live site's settings, for filling its
@@ -2073,6 +2077,8 @@ server/
     src/validation.ts     - checks every request body
     src/errors.ts         - turns errors into 400 / 401 / 403 / 404 /
                             409 / 500, and defines HttpError
+    src/migrate.ts        - runs the new migrations (when the server
+                            starts, and npm run db:migrate)
     src/reset-db.ts       - npm run db:reset
     src/revisions.ts      - checkRevision (409 for out-of-date saves)
     src/notifications.ts  - creates notifications and deadline
@@ -2226,6 +2232,8 @@ go back):
     npm run typecheck - checks the server's TypeScript
     npm test          - resets the TEST database and runs the API
                         tests (PART 27)
+    npm run db:migrate - applies any new migrations, keeping the
+                        data (npm run dev does this by itself)
     npm run db:reset  - DELETES all data, recreates the tables, and
                         adds the sample data
 
@@ -2318,13 +2326,27 @@ EADDRINUSE: address already in use :::3001
     terminal.
 
 relation "tasks" does not exist
-    The tables haven't been created. Run npm run db:reset.
+    The tables haven't been created. Run npm run db:reset (or
+    npm run db:migrate, which creates them without sample data).
 
-relation "email_tokens" does not exist / column
-"email_verified_at" does not exist
-    The database still has the tables from before Phase 20. Run
-    npm run db:reset (on the live site: PART 28, Filling the live
-    database).
+relation "..." does not exist / column "..." does not exist
+    A migration hasn't run yet. Restart npm run dev in server/ (it
+    applies new migrations on start), or run npm run db:migrate.
+
+"Migration 001_initial.sql was edited after it was applied."
+    A migration file that already ran was changed. Undo the change
+    (git checkout -- server/migrations/<file>) and put it in a NEW
+    file with the next number instead.
+
+"Migration 002_... failed, so nothing in it was applied."
+    Its SQL has a mistake (the cause is printed underneath). Fix the
+    file and start the server again: it wasn't recorded, so it runs
+    again.
+
+ECONNREFUSED ...:5432
+    PostgreSQL itself isn't running. Start the Windows service
+    postgresql-x64-18 (Services app, or Start-Service in an
+    administrator PowerShell).
 
 No verification or reset email arrives while developing
     Without BREVO_API_KEY nothing is sent: the server prints each
@@ -2774,7 +2796,7 @@ PART 26: THE DATABASE (POSTGRESQL AND SQL)
 PostgreSQL
     A relational database: data is kept in tables of rows and
     columns. The frameforge database holds one table per kind of
-    data, created by server/schema.sql.
+    data, created by the migration files in server/migrations.
 
 Tables
     users, sessions
@@ -2831,7 +2853,7 @@ Column rules (constraints)
                         a notification is about a task OR an asset
 
     A table must be created AFTER every table it REFERENCES, which is
-    why files comes before asset_versions in schema.sql.
+    why files comes before asset_versions in 001_initial.sql.
 
 Naming
     SQL uses snake_case (project_id), the app uses camelCase
@@ -2953,6 +2975,41 @@ Indexes
     A "partial" unique index: it only covers the owner rows, so
     each project can have one owner but any number of other members.
 
+Migrations (migrate.ts, since Phase 21)
+    The tables are built from numbered files in server/migrations,
+    run in name order:
+        001_initial.sql     every table, as they were in Phase 20
+        002_....sql         the next change, and so on
+    schema_migrations records each file that has run: its name, a
+    SHA-256 hash of its contents (checksum), and when it ran.
+    runMigrations() (when the server starts, npm run db:migrate, and
+    npm run db:reset):
+        - pg_advisory_lock(2121) first, so two servers starting at
+          once never run the same file (an "advisory" lock only
+          means something to code that asks for it)
+        - stops if a recorded file is missing or its checksum has
+          changed: the files and the database no longer agree
+        - runs each new file AND records it in one transaction, so
+          a failing migration leaves nothing behind
+    Adopting an older database: one with a users table but no
+    schema_migrations (made by schema.sql before Phase 21) gets
+    001 recorded WITHOUT running it, because its tables already
+    match. That's how Neon and the local databases switched over
+    without losing data.
+
+Changing the tables (from Phase 21 on)
+    1. Add server/migrations/002_what_it_does.sql with ONLY the
+       change, for example:
+           ALTER TABLE users ADD COLUMN bio TEXT;
+           CREATE INDEX ON comments (author_id);
+    2. Restart npm run dev in server/: the migration runs.
+    3. git push: Render runs it on Neon before answering anything.
+    Never edit a file that has already run anywhere: the checksum
+    check would stop the server. A mistake gets fixed with another
+    new file. A new NOT NULL column on a table with rows needs a
+    DEFAULT (or an UPDATE before adding NOT NULL), or the migration
+    fails.
+
 Error codes the server translates (errors.ts)
     22P02  a value has the wrong format (e.g. "abc" as a UUID)
     22007  a date isn't valid
@@ -3022,7 +3079,11 @@ The test database
       uploads-test.
     - test/setup.ts (globalSetup) refuses to run unless the
       database's name ends in "_test", then runs reset-db.ts once,
-      so every run starts from the sample data.
+      so every run starts from the sample data (and the tables come
+      from the migrations, like everywhere else).
+    - migrations.test.ts gives runMigrations() its own temporary
+      folders of files, so the real migrations folder is never
+      changed, and cleans up after each test.
     - fileParallelism: false runs the files one at a time, because
       they share one database.
     Create the test database once, in psql:
@@ -3054,7 +3115,7 @@ The live site
     Render     runs the API with npm start. On the free plan it would
                sleep after 15 minutes without requests, so a ping
                keeps it awake (below).
-    Neon       the database (the same schema.sql). It sleeps after 5
+    Neon       the database (the same migrations). It sleeps after 5
                minutes without queries and wakes on the next one in
                a fraction of a second; free projects are never paused.
     R2         a private bucket named "uploads": 10 GB free.
@@ -3169,14 +3230,19 @@ Filling the live database
     DATABASE_SSL, and the four R2_ ones) in .env.production:
         node --env-file=.env.production src/reset-db.ts
     This DELETES everything on the live site, adds the sample data
-    again, and empties the bucket. A change to schema.sql needs it
-    too, because there are no migrations (Phase 20's email_tokens
-    table and email_verified_at column did). Without the R2_ lines
-    it would empty your LOCAL server/uploads instead. The Brevo
-    settings aren't needed here: a reset sends no emails.
+    again, and empties the bucket, so it first asks you to type the
+    database's name (neondb): anything else cancels it. It asks
+    whenever DATABASE_SSL=true, which only the live settings have.
+    A change to the tables does NOT need it any more: add a
+    migration and push (PART 26). Without the R2_ lines it would
+    empty your LOCAL server/uploads instead. The Brevo settings
+    aren't needed here: a reset sends no emails.
 
 Updating the live site
-    git push. Vercel rebuilds the app, and Render redeploys the API.
+    git push. Vercel rebuilds the app, and Render redeploys the API,
+    which runs any new migrations as it starts (its log shows
+    "Migrations: applied ..."). If one fails, the new version
+    doesn't start and the old one keeps running.
     Wait for "Your service is live" before testing: until then, Render
     keeps answering with the old version.
 
