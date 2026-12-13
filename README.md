@@ -27,14 +27,12 @@ Sign in on the live demo with a sample account. They all use the password `frame
 | jordan@frameforge.test | Contributor |
 | riley@frameforge.test | Viewer |
 
-The server sleeps when nobody is using it, so the first load can take about a minute.
-
 ## Tech Stack
 
 - **App:** React, TypeScript, Vite, Tailwind CSS, React Router, dnd-kit (drag and drop), Recharts (charts), Lucide React (icons)
 - **Server:** Node.js, Express, PostgreSQL
 - **Tests:** Vitest
-- **Hosting:** Vercel (app), Render (API), Supabase (database and file storage)
+- **Hosting (all free plans):** Vercel (app), Render (API), Neon (database), Cloudflare R2 (file storage)
 
 ## Getting Started
 
@@ -95,7 +93,6 @@ src/
 server/
 ├── src/          The Express API: routes, permissions, validation, file storage
 ├── test/         API tests
-├── certs/        Supabase's CA certificate (public)
 └── schema.sql    The database tables
 docs/
 └── reference.txt Developer reference sheet
@@ -104,4 +101,4 @@ vercel.json       Sends /api to the API on Render, and every other page to the a
 
 ## Deployment
 
-The app runs on Vercel, the API on Render, and the database and uploaded files on Supabase. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both. The settings are listed in `docs/reference.txt`, Part 28.
+The app runs on Vercel, the API on Render, the database on Neon, and uploaded files on Cloudflare R2. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both. A scheduled request to `/api/ping` every 10 minutes keeps the free Render server awake. The settings are listed in `docs/reference.txt`, Part 28.

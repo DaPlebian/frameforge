@@ -56,9 +56,11 @@ try {
     await client.query(schema);
 
     // inserts the sample accounts, each with its own hash of the sample password
+    // (already verified, because nobody can receive email at the sample addresses)
     for (const user of sampleUsers) {
         await client.query(
-            "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4)",
+            `INSERT INTO users (id, name, email, password_hash, email_verified_at)
+             VALUES ($1, $2, $3, $4, NOW())`,
             [user.id, user.name, user.email, await hashPassword(SAMPLE_PASSWORD)],
         );
     }

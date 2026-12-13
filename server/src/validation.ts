@@ -453,6 +453,34 @@ export function readPasswordChange(body: unknown): PasswordChange {
     };
 }
 
+// checks a request that only carries an email address (forgot password, send the link again)
+export function readEmailOnly(body: unknown): string {
+    const details = checkObject(body, "The request");
+    return checkEmail(details.email);
+}
+
+// checks the token from an emailed link (it's the part after "token=" in the link)
+export function readLinkToken(body: unknown): string {
+    const details = checkObject(body, "The request");
+    return checkText(details.token, "The link's token");
+}
+
+// describes what someone sends to choose a new password from a reset link
+export interface PasswordReset {
+    token: string;
+    password: string;
+}
+
+// checks a password reset: the link's token and the new password
+export function readPasswordReset(body: unknown): PasswordReset {
+    const details = checkObject(body, "The password reset");
+
+    return {
+        token: checkText(details.token, "The link's token"),
+        password: checkNewPassword(details.password, "New password"),
+    };
+}
+
 // describes what an administrator sends to add someone to a project
 export interface NewMemberDetails {
     email: string;

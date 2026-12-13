@@ -48,7 +48,8 @@ const SESSION_DAYS = 30;
 
 // turns a token into the hash stored in the database (SHA-256 is fast, which is fine here,
 // because the token is long and random, unlike a password)
-function hashToken(token: string): string {
+// (email-tokens.ts hashes its link tokens the same way)
+export function hashToken(token: string): string {
     return createHash("sha256").update(token).digest("hex");
 }
 

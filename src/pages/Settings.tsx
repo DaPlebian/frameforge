@@ -103,6 +103,9 @@ function Settings({
         event.preventDefault();
         setProfileMessage("");
 
+        // checked before saving, while currentUser still has the old email
+        const emailChanged = email.trim().toLowerCase() !== currentUser?.email;
+
         setIsSavingProfile(true);
         const saved = await onUpdateProfile(name.trim(), email.trim());
         setIsSavingProfile(false);
@@ -111,7 +114,13 @@ function Settings({
             // shows the email as the server saved it (in lowercase)
             setEmail(email.trim().toLowerCase());
             setName(name.trim());
-            setProfileMessage("Your profile has been saved.");
+
+            // a new email has to be verified before it can be used to sign in again
+            setProfileMessage(
+                emailChanged
+                    ? "Saved. Open the link we emailed to your new address before you next sign in."
+                    : "Your profile has been saved.",
+            );
         }
     }
 

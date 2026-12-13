@@ -157,6 +157,9 @@ import { CurrentUserContext } from "./data/user";
 // imports the sign-in page shown to anyone who isn't signed in
 import AuthPage from "./pages/AuthPage";
 
+// imports the page opened by the links in FrameForge's emails
+import EmailLinkPage from "./pages/EmailLinkPage";
+
 // imports the message shown when a change couldn't be saved
 import ErrorToast from "./components/ErrorToast";
 
@@ -1059,6 +1062,24 @@ function App() {
         );
 
         return true;
+    }
+
+    // leaves an emailed link's page for the dashboard, loading everything again
+    // (after verifying an email the user is signed in; after a reset they see the sign-in page)
+    function leaveEmailLinkPage() {
+        navigate("/", { replace: true });
+        reloadData();
+    }
+
+    // a link from a FrameForge email opens its own page, whether or not anyone is signed in
+    if (location.pathname === "/verify-email" || location.pathname === "/reset-password") {
+        return (
+            <EmailLinkPage
+                key={location.pathname}
+                purpose={location.pathname === "/verify-email" ? "verify" : "reset"}
+                onDone={leaveEmailLinkPage}
+            />
+        );
     }
 
     // shows only the sign-in page to anyone who isn't signed in

@@ -8,8 +8,9 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 18 (roles, conflicts, notifications,
-mobile layout, tests, and deployment), December 2026.
+Up to date through Phase 19 (roles, conflicts, notifications,
+mobile layout, tests, and deployment on Neon and Cloudflare R2),
+December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -39,7 +40,7 @@ Contents:
     PART 25: The Server (Node and Express)
     PART 26: The Database (PostgreSQL and SQL)
     PART 27: Testing (Vitest)
-    PART 28: Deployment (Vercel, Render, Supabase)
+    PART 28: Deployment (Vercel, Render, Neon, R2)
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -1821,7 +1822,7 @@ Where the data lives
     Once deployed (Phase 18.7), the same /api addresses go through
     Vercel instead (PART 28):
 
-    browser --/api/...--> Vercel --> Render (Express) --> Supabase
+    browser --/api/...--> Vercel --> Render (Express) --> Neon and R2
     vercel.json "rewrites" passes every /api request on to Render.
 
 api.ts
@@ -1942,7 +1943,7 @@ Uploading files (since Phase 17)
 Sample data
     npm run db:reset (in server/) DELETES everything and refills the
     database with the sample data from projects.ts. It also empties
-    the file storage (server/uploads, or the Supabase bucket), since
+    the file storage (server/uploads, or the R2 bucket), since
     the database no longer knows those files.
 
     When two pieces of sample data point at each other (a sample
@@ -2017,8 +2018,8 @@ server/
     schema.sql            - creates the tables (PART 26)
     .env                  - the database password (never committed)
     .env.test             - the test database's settings (PART 27)
-    .env.production       - Supabase's settings, for filling it from
-                            your computer (PART 28)
+    .env.production       - the live site's settings, for filling its
+                            database from your computer (PART 28)
     .env.example          - what .env must contain
     src/app.ts            - creates the Express app and connects the
                             routes (the tests import it)
@@ -2030,8 +2031,8 @@ server/
                             Settings page's account changes),
                             members.ts (adding and removing members),
                             and files.ts (uploading and sending files)
-    src/file-storage.ts   - keeps uploaded files in Supabase Storage
-                            when SUPABASE_URL is set, otherwise in
+    src/file-storage.ts   - keeps uploaded files in Cloudflare R2
+                            when R2_ENDPOINT is set, otherwise in
                             server/uploads
     uploads/              - the uploaded files while developing, named
                             by their IDs (git-ignored)
@@ -2047,8 +2048,6 @@ server/
     src/notifications.ts  - creates notifications and deadline
                             reminders
     test/                 - the API tests (PART 27)
-    certs/supabase-ca.crt - proves the database really is Supabase
-                            (public, so it is committed; PART 28)
 
 docs/
     This reference sheet.
@@ -2260,7 +2259,7 @@ Sample comments don't show on a sample asset
 
 The live site shows different data from your computer
     They are different databases: localhost uses your own
-    PostgreSQL, and the live site uses Supabase. A change on one
+    PostgreSQL, and the live site uses Neon. A change on one
     never appears on the other.
 
 "Couldn't load your data" (the load error screen)
@@ -2297,7 +2296,7 @@ relation "tasks" does not exist
 
 "This file is missing from storage." / the red missing note
     The database still has the file's row, but its storage
-    (server/uploads, or the Supabase bucket on the live site) no
+    (server/uploads, or the R2 bucket on the live site) no
     longer has the file: deleted by hand, or uploaded on another
     computer. Upload it again as a new version. server/uploads is
     git-ignored, so uploads never travel with git pull.
@@ -2317,15 +2316,25 @@ on one whose name ends in "_test".
 
 The live site takes about a minute to load
     Render's free plan puts the API to sleep after 15 minutes
-    without requests, and the first request wakes it up.
+    without requests. The cron-job.org ping (PART 28) normally stops
+    that: check its history there for failed runs.
 
 Deployment errors (PART 28):
-    getaddrinfo ENOTFOUND db.<ref>.supabase.co
-        That is Supabase's direct address, which only works over
-        IPv6. Use the Session pooler's address instead.
-    password authentication failed (with Supabase)
-        Check the password in DATABASE_URL, and that the brackets
-        around the placeholder are gone too (%5B and %5D in a URL).
+    connection is insecure (try using `sslmode=require`)
+        Neon refused a connection without SSL: DATABASE_SSL must be
+        exactly true.
+    password authentication failed (with Neon)
+        Check the password in DATABASE_URL: copy the string from
+        Neon's Connect dialog again (without the ?... part).
+    R2 could not ... (403): SignatureDoesNotMatch / AccessDenied
+        The R2 keys are wrong, or the token isn't allowed to use the
+        "uploads" bucket. A new token gives new keys.
+    R2 could not ... (404): NoSuchBucket
+        R2_BUCKET isn't exactly "uploads", or R2_ENDPOINT has extra
+        text after .com.
+    "There is no API route at this address." right after a push
+        Render was still deploying, and the old version answered.
+        Wait for "Your service is live", then try again.
     "This service has been suspended" on onrender.com
         That address is someone else's. Use the exact address from
         your Render dashboard (yours may end in a suffix like -43cp).
@@ -2594,22 +2603,15 @@ Files (routes/files.ts and file-storage.ts)
     same text for the same contents every time, which is how
     duplicates are spotted.
     Only file-storage.ts knows where files are kept, so moving them
-    to Supabase Storage (Phase 18.6) only changed that one file.
+    to Supabase Storage (Phase 18.6) and then to Cloudflare R2
+    (Phase 19) only changed that one file.
     Files are deleted only AFTER the database change is saved.
 
-Supabase Storage (file-storage.ts, since Phase 18.6)
-    const useSupabase = Boolean(SUPABASE_URL);
-    Each function has two branches: Supabase's Storage API, reached
-    with fetch (like the app reaches the server), or the local folder
-    while developing. The routes never know which one is used.
-        POST   /storage/v1/object/uploads/<id>   saves a file
-        GET    /storage/v1/object/uploads/<id>   reads it
-        HEAD   (the same address)                checks it exists
-        DELETE /storage/v1/object/uploads        deletes several
-    The secret key goes in the apikey header. It gets past every
-    Supabase security rule, so it must never reach the browser: the
-    bucket is private, and every file still goes through
-    GET /api/files/:id, which checks the user's role.
+Two places for files (file-storage.ts)
+    const useR2 = Boolean(R2_ENDPOINT);
+    Each function has two branches: Cloudflare R2 once deployed
+    (PART 28), or the local folder while developing. The routes
+    never know which one is used.
     Locally, response.sendFile is used, so videos can skip ahead.
 
 Secrets
@@ -2619,7 +2621,8 @@ Secrets
     .env.test and .env.production are ignored too. On Render, the
     same settings are typed into the service's Environment page
     instead. If a secret leaks, replace it (reset the database
-    password, or create a new secret key) and update it everywhere.
+    password in Neon, or create a new R2 token) and update it
+    everywhere.
 
 Production settings (app.ts, since Phase 18.6)
     app.disable("x-powered-by")   stops announcing that it's Express
@@ -2888,7 +2891,7 @@ Check that a test can fail
     can't fail proves nothing.
 
 ==============================================================
-PART 28: DEPLOYMENT (VERCEL, RENDER, SUPABASE)
+PART 28: DEPLOYMENT (VERCEL, RENDER, NEON, R2)
 ==============================================================
 
 The live site
@@ -2900,14 +2903,23 @@ The live site
                   v
                 Render     the Express API (server/)
                   |
-                  v
-                Supabase   PostgreSQL, and Storage for uploads
+                  +------> Neon            PostgreSQL
+                  +------> Cloudflare R2   uploaded files
 
     Vercel     builds the app (npm run build) and serves dist/.
-    Render     runs the API with npm start. On the free plan it
-               sleeps after 15 minutes without requests.
-    Supabase   the database (the same schema.sql) and a private
-               bucket named "uploads".
+    Render     runs the API with npm start. On the free plan it would
+               sleep after 15 minutes without requests, so a ping
+               keeps it awake (below).
+    Neon       the database (the same schema.sql). It sleeps after 5
+               minutes without queries and wakes on the next one in
+               a fraction of a second; free projects are never paused.
+    R2         a private bucket named "uploads": 10 GB free.
+    All four are on free plans (R2 needs a card on file, but only
+    charges beyond its free amounts).
+
+    Before Phase 19 the database and files were on Supabase, whose
+    free projects pause after a week without activity. The move only
+    changed db.ts, file-storage.ts, and the settings.
 
 One address for the app and the API (vercel.json)
     "rewrites": [
@@ -2930,42 +2942,76 @@ Render's settings
                      src/data, outside server/, and changes there
                      must redeploy it too
     Environment:
-        NODE_VERSION         24
-        NODE_ENV             production
-        DATABASE_URL         Supabase's Session pooler address
-        DATABASE_CA_FILE     certs/supabase-ca.crt
-        SUPABASE_URL         https://<project-ref>.supabase.co
-        SUPABASE_SECRET_KEY  sb_secret_... (never in the app's code)
-        SUPABASE_BUCKET      uploads
-    PORT isn't set: Render sets it, and index.ts reads it. (The :5432
-    in DATABASE_URL is a different port: Supabase's.)
+        NODE_VERSION          24
+        NODE_ENV              production
+        DATABASE_URL          Neon's direct connection string
+        DATABASE_SSL          true
+        R2_ENDPOINT           https://<account ID>.r2.cloudflarestorage.com
+        R2_ACCESS_KEY_ID      from an R2 API token (Object Read & Write,
+        R2_SECRET_ACCESS_KEY  "uploads" bucket only; never in the app)
+        R2_BUCKET             uploads
+    PORT isn't set: Render sets it, and index.ts reads it.
+    "Save only" stores new settings without restarting the server;
+    the next deploy (or a push) starts using them.
 
-Connecting to Supabase's database
-    Use the Session pooler (port 5432, user postgres.<project-ref>):
-    - The direct address (db.<ref>.supabase.co) only works over IPv6,
-      which Render doesn't have.
-    - The Transaction pooler (port 6543) doesn't support the prepared
-      statements pg uses.
-    Don't add ?sslmode=... to the address: it would replace db.ts's
-    certificate setting.
+Connecting to Neon (db.ts)
+    Use the direct connection string (connection pooling off), and
+    delete everything from the ? onwards (?sslmode=require&...):
+    DATABASE_SSL=true switches SSL on instead.
 
-SSL and the certificate (db.ts)
-    const ca = caFile ? readFileSync(new URL(`../${caFile}`, import.meta.url), "utf8") : null;
-    new Pool({ connectionString, ssl: ca ? { ca } : undefined })
-    With ssl: { ca }, the connection is encrypted, AND pg checks that
-    the database's certificate was signed by Supabase and matches its
-    address, so nothing in between can pretend to be the database.
-    Locally there is no DATABASE_CA_FILE, so no SSL.
+    const useSsl = process.env.DATABASE_SSL === "true";
+    new Pool({ connectionString, ssl: useSsl ? true : undefined })
 
-Filling the Supabase database
-    In server/, with Supabase's settings in .env.production:
+    ssl: true encrypts the connection AND checks that the database's
+    certificate was signed by an authority Node already trusts and
+    matches its address, so nothing in between can pretend to be the
+    database. Neon's certificates come from Let's Encrypt, a public
+    authority, so no certificate file is needed. Neon refuses any
+    connection without SSL ("connection is insecure").
+    Locally DATABASE_SSL isn't set, so there's no SSL.
+
+Cloudflare R2 (file-storage.ts)
+    R2 speaks the S3 API, the standard most storage services copy:
+        PUT    /uploads/<id>          saves a file
+        GET    /uploads/<id>          reads it
+        HEAD   /uploads/<id>          checks it exists
+        DELETE /uploads/<id>          deletes it
+        GET    /uploads?list-type=2   lists the files (as XML)
+    Every request is SIGNED (AWS Signature Version 4): a code worked
+    out from the request (method, address, time, a hash of the body)
+    and the secret key. R2 works it out again and compares. The
+    secret itself is never sent, and a signed request can't be
+    changed or replayed later. The aws4fetch package does the maths:
+
+    const r2 = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
+    await r2.fetch(`${R2_ENDPOINT}/${BUCKET}/${fileId}`, { method: "PUT", body });
+
+    The bucket is private: every file still goes through
+    GET /api/files/:id, which checks the user's role.
+
+Keeping the server awake (GET /api/ping)
+    cron-job.org opens https://frameforge-api-43cp.onrender.com/api/ping
+    every 10 minutes, so Render never reaches its 15 minutes of
+    quiet, and emails if a ping fails.
+    /api/ping answers without touching the database. Pinging
+    /api/health instead would wake Neon every 10 minutes and use up
+    most of its 100 free compute-hours a month (about 400 hours of
+    the database being awake); then Neon would switch it off until
+    the next month.
+
+Filling the live database
+    In server/, with the live settings (all six: DATABASE_URL,
+    DATABASE_SSL, and the four R2_ ones) in .env.production:
         node --env-file=.env.production src/reset-db.ts
     This DELETES everything on the live site, adds the sample data
     again, and empties the bucket. A change to schema.sql needs it
-    too, because there are no migrations.
+    too, because there are no migrations. Without the R2_ lines it
+    would empty your LOCAL server/uploads instead.
 
 Updating the live site
     git push. Vercel rebuilds the app, and Render redeploys the API.
+    Wait for "Your service is live" before testing: until then, Render
+    keeps answering with the old version.
 
 Sample accounts (password: frameforge123)
     alex@frameforge.test     owner of every sample project

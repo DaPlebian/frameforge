@@ -17,7 +17,8 @@
 -- removes the old tables (and their data), so the tables can be created from scratch
 DROP TABLE IF EXISTS
     notifications, activities, comments, asset_tasks, asset_versions, assets,
-    task_dependencies, tasks, stages, files, project_members, projects, sessions, users
+    task_dependencies, tasks, stages, files, project_members, projects, email_tokens, sessions,
+    users
 CASCADE;
 
 -- USERS: one row per account; the password is only ever stored as a hash
@@ -26,6 +27,8 @@ CREATE TABLE users (
     name          TEXT NOT NULL CHECK (name <> ''),
     email         TEXT NOT NULL UNIQUE CHECK (email = LOWER(email)),
     password_hash TEXT NOT NULL,
+    -- when the owner proved the email is theirs by clicking the emailed link (NULL until then)
+    email_verified_at TIMESTAMPTZ,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -35,6 +38,20 @@ CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,
     user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- EMAIL TOKENS: the secret part of each link FrameForge emails, to verify an email address or
+-- to reset a password; like sessions, only a hash of the token is kept. The email it was sent to
+-- is kept too, so a link stops working if the account's email changes afterwards.
+-- (used_at is filled in when the link is used, so each link works only once)
+CREATE TABLE email_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    purpose    TEXT NOT NULL CHECK (purpose IN ('verify', 'reset')),
+    email      TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -203,6 +220,7 @@ CREATE TABLE notifications (
 );
 
 -- INDEXES: let the database find a project's rows without reading every row
+CREATE INDEX ON email_tokens (user_id, purpose);
 CREATE INDEX ON stages (project_id);
 CREATE INDEX ON tasks (project_id);
 CREATE INDEX ON assets (project_id);

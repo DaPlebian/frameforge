@@ -68,9 +68,14 @@ export class ServerError extends Error {
     // the reply's status code (for example, 400 or 401)
     status: number;
 
-    constructor(message: string, status: number) {
+    // a name for the kind of problem, when the app needs to react to it
+    // (for example, "email_not_verified"), or undefined when the server didn't send one
+    code?: string;
+
+    constructor(message: string, status: number, code?: string) {
         super(message);
         this.status = status;
+        this.code = code;
     }
 }
 
@@ -81,7 +86,7 @@ async function readError(response: Response): Promise<Error> {
     const reply = await response.json().catch(() => null);
 
     if (typeof reply?.error === "string") {
-        return new ServerError(reply.error, response.status);
+        return new ServerError(reply.error, response.status, reply.code);
     }
 
     return new Error(`The server replied with status ${response.status}.`);
@@ -250,14 +255,49 @@ export async function signIn(email: string, password: string) {
     return reply.user;
 }
 
-// creates an account and signs the new user in
+// creates an account; the server emails a link to verify it, so nobody is signed in yet
+// returns the email the link was sent to (in lowercase, as the server saved it)
 export async function signUp(name: string, email: string, password: string) {
-    const reply = await sendChange<UserReply>("POST", "/api/auth/signup", {
+    const reply = await sendChange<{ email: string }>("POST", "/api/auth/signup", {
         name,
         email,
         password,
     });
+    return reply.email;
+}
+
+// verifies an email with the token from its link; the server then signs the user in
+export async function verifyEmail(token: string) {
+    const reply = await sendChange<UserReply>("POST", "/api/auth/verify-email", { token });
     return reply.user;
+}
+
+// asks the server to email a new verification link
+// returns the server's message, which is the same whether or not the email has an account
+export async function resendVerification(email: string) {
+    const reply = await sendChange<{ message: string }>("POST", "/api/auth/resend-verification", {
+        email,
+    });
+    return reply.message;
+}
+
+// asks the server to email a link for choosing a new password
+// returns the server's message, which is the same whether or not the email has an account
+export async function requestPasswordReset(email: string) {
+    const reply = await sendChange<{ message: string }>("POST", "/api/auth/forgot-password", {
+        email,
+    });
+    return reply.message;
+}
+
+// sets a new password with the token from a reset link
+// returns the server's message
+export async function resetPassword(token: string, password: string) {
+    const reply = await sendChange<{ message: string }>("POST", "/api/auth/reset-password", {
+        token,
+        password,
+    });
+    return reply.message;
 }
 
 // signs the current user out, which ends their session on the server
