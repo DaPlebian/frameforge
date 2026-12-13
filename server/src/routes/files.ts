@@ -23,8 +23,8 @@ import { withTransaction } from "../db.ts";
 // imports the functions that check the user's role
 import { requireItemRole, requireProjectRole } from "../permissions.ts";
 
-// imports the functions that keep files on disk
-import { fileExists, getFilePath, saveFile } from "../file-storage.ts";
+// imports the functions that keep files (on disk, or in Supabase Storage once deployed)
+import { saveFile, sendStoredFile } from "../file-storage.ts";
 
 // imports the function that checks an upload
 import { readFileUpload } from "../validation.ts";
@@ -80,7 +80,7 @@ fileRoutes.post("/", readFileBody, async (request, response) => {
         };
 
         // saves the file itself last: if writing it fails, the transaction undoes the new row too
-        await saveFile(file.id, upload.contents);
+        await saveFile(file.id, upload.contents, upload.type);
 
         return file;
     });
@@ -101,25 +101,22 @@ fileRoutes.get("/:id", async (request, response) => {
         return result.rows[0];
     });
 
-    // the database still knows about the file, but it's gone from the disk
-    if (!(await fileExists(file.id))) {
-        response.status(404).json({ error: "This file is missing from storage." });
-        return;
-    }
-
     // images, video, audio, and PDFs open in the browser; everything else downloads
     const disposition = canShowInBrowser(file.type) ? "inline" : "attachment";
 
-    response.sendFile(getFilePath(file.id), {
-        headers: {
-            // the type comes from FrameForge's own list, never from what the uploader claimed
-            "Content-Type": file.type,
+    const sent = await sendStoredFile(response, file.id, {
+        // the type comes from FrameForge's own list, never from what the uploader claimed
+        "Content-Type": file.type,
 
-            // the original name, encoded so any characters are safe in a header
-            "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+        // the original name, encoded so any characters are safe in a header
+        "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
 
-            // stops the browser from guessing a different type from the contents
-            "X-Content-Type-Options": "nosniff",
-        },
+        // stops the browser from guessing a different type from the contents
+        "X-Content-Type-Options": "nosniff",
     });
+
+    // the database still knows about the file, but it's gone from storage
+    if (!sent) {
+        response.status(404).json({ error: "This file is missing from storage." });
+    }
 });

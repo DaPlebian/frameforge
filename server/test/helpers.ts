@@ -7,6 +7,7 @@
     Responsibilities:
     - Start the API on a free port before a test file's tests, and stop it afterwards.
     - Send requests to it, as a signed-in sample user or as nobody.
+    - Upload and download files.
     - Sign in as one of the sample accounts.
 */
 
@@ -82,6 +83,36 @@ export async function send(
 
         // keeps only "name=value", dropping settings like "; Path=/; HttpOnly"
         cookie: response.headers.get("set-cookie")?.split(";")[0] ?? null,
+    };
+}
+
+// uploads a file's contents to a project, as the signed-in user, and returns the reply
+export async function upload(
+    cookie: string,
+    projectId: string,
+    name: string,
+    contents: Buffer,
+): Promise<TestReply> {
+    // the details go in the address, as the app sends them (URLSearchParams encodes them safely)
+    const query = new URLSearchParams({ projectId, name });
+
+    const response = await fetch(`${baseUrl}/api/files?${query}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", Cookie: cookie },
+        body: new Uint8Array(contents),
+    });
+
+    return { status: response.status, body: await response.json(), cookie: null };
+}
+
+// downloads a file, as the signed-in user, and returns the status, type, and contents
+export async function download(cookie: string, fileId: string) {
+    const response = await fetch(`${baseUrl}/api/files/${fileId}`, { headers: { Cookie: cookie } });
+
+    return {
+        status: response.status,
+        type: response.headers.get("content-type"),
+        contents: Buffer.from(await response.arrayBuffer()),
     };
 }
 

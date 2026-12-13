@@ -51,6 +51,16 @@ import { handleError, handleUnknownRoute } from "./errors.ts";
 // creates the Express application ("export" lets index.ts and the tests use it)
 export const app = express();
 
+// stops Express from announcing itself in every reply (no need to tell attackers what runs here)
+app.disable("x-powered-by");
+
+// tells browsers and Vercel's proxy never to keep a copy of an API reply,
+// since replies hold each user's own data
+app.use("/api", (_request, response, next) => {
+    response.set("Cache-Control", "no-store");
+    next();
+});
+
 // reads JSON sent in request bodies, so routes can use request.body
 app.use(express.json());
 

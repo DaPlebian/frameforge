@@ -191,12 +191,15 @@ export async function loadAllData(userId: string): Promise<FrameForgeData> {
         ),
     ]);
 
-    // checks that every uploaded file is still on disk
-    for (const row of versionResult.rows) {
-        if (row.file) {
-            row.file.missing = !(await fileExists(row.file.id));
-        }
-    }
+    // checks that every uploaded file is still in storage, all at the same time
+    // (once deployed, each check is a request to Supabase, so waiting for each in turn is slow)
+    await Promise.all(
+        versionResult.rows.map(async (row) => {
+            if (row.file) {
+                row.file.missing = !(await fileExists(row.file.id));
+            }
+        }),
+    );
 
     // groups the join table rows by the task or asset they belong to
     const dependenciesByTask = groupByKey(dependencyResult.rows, (row) => row.taskId);
