@@ -8,9 +8,9 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 19 (roles, conflicts, notifications,
-mobile layout, tests, and deployment on Neon and Cloudflare R2),
-December 2026.
+Up to date through Phase 20 (roles, conflicts, notifications,
+mobile layout, tests, deployment on Neon and Cloudflare R2, and
+email verification and password resets), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -40,7 +40,7 @@ Contents:
     PART 25: The Server (Node and Express)
     PART 26: The Database (PostgreSQL and SQL)
     PART 27: Testing (Vitest)
-    PART 28: Deployment (Vercel, Render, Neon, R2)
+    PART 28: Deployment (Vercel, Render, Neon, R2, Brevo)
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -1840,7 +1840,8 @@ Loading
     App loads everything in a useEffect (PART 13). loadStatus is
     "loading", "ready", "error", or "signedOut". LoadScreen shows
     "loading" and "error"; its Try Again button loads again.
-    "signedOut" shows only AuthPage (sign in / sign up).
+    "signedOut" shows only AuthPage (sign in / sign up / forgot
+    password).
 
 Signing in (since Phase 16)
     The browser keeps the session cookie (PART 25) and sends it with
@@ -1851,11 +1852,34 @@ Signing in (since Phase 16)
     Signing out (or a 401 reply) runs showSignIn(), which empties
     every list, so the next person never sees the last one's data.
 
+Emailed links (since Phase 20)
+    Creating an account doesn't sign you in: AuthPage swaps the form
+    for a "Check your email" card (linkSentTo holds the address),
+    with a Send the link again button.
+    Signing in with an unverified email is refused with 403 and
+    code "email_not_verified". ServerError keeps that code
+    (caught.code), so AuthPage shows Send the link again too.
+    Forgot your password? switches AuthPage's mode to
+    "forgotPassword": only the email box, and an Email Me a Link
+    button.
+    The emailed links open /verify-email?token=... and
+    /reset-password?token=.... App checks location.pathname BEFORE
+    the "signedOut" check, so EmailLinkPage shows whether or not
+    anyone is signed in. useSearchParams() reads the token.
+    Verifying waits for a button press instead of happening as the
+    page opens: some email apps open links by themselves to check
+    them, which would use the link up.
+    When the user is done, leaveEmailLinkPage() goes to / and loads
+    everything again: after verifying they're signed in, after a
+    reset they see the sign-in page.
+
 Changing your own account (Settings, since Phase 16.6)
     Saving a new name or email calls setCurrentUser(user) with the
     user the server sends back. Every component that reads
     CurrentUserContext (header, sidebar, Settings) shows the new name
-    at once, without reloading. App also updates the user's rows in
+    at once, without reloading. A NEW email has to be verified
+    again before the next sign-in, and Settings says so (the user
+    stays signed in meanwhile). App also updates the user's rows in
     the member list. Comments and activity keep the name they were
     written under, because they store it as text.
     Errors still use the red toast (saveToServer); the page only
@@ -1979,8 +2003,9 @@ src/pages/
     AssetLibrary, ProjectDetails (layout), ProjectOverview,
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
     ProjectAnalysis (the Analytics tab), ProjectMembers (the
-    Members tab), TaskDetails, Calendar, AuthPage (sign in and
-    sign up), Settings (your name, email, and password),
+    Members tab), TaskDetails, Calendar, AuthPage (sign in, sign
+    up, and forgot password), EmailLinkPage (the page an emailed
+    link opens), Settings (your name, email, and password),
     Notifications (your notifications, newest first).
 
 src/components/
@@ -2027,8 +2052,9 @@ server/
     src/db.ts             - the connection pool and withTransaction
     src/load-data.ts      - reads everything for GET /api/data
     src/routes/           - one file per kind of data, plus
-                            auth.ts (sign up / in / out, and the
-                            Settings page's account changes),
+                            auth.ts (sign up / in / out, emailed
+                            links, and the Settings page's account
+                            changes),
                             members.ts (adding and removing members),
                             and files.ts (uploading and sending files)
     src/file-storage.ts   - keeps uploaded files in Cloudflare R2
@@ -2038,6 +2064,10 @@ server/
                             by their IDs (git-ignored)
     src/passwords.ts      - hashes and checks passwords
     src/sessions.ts       - session cookies and requireSignIn
+    src/email.ts          - sends emails through Brevo (or prints
+                            them in the terminal while developing)
+    src/email-tokens.ts   - creates and checks the tokens in emailed
+                            links
     src/permissions.ts    - checks the user's role on a project
     src/activity.ts       - recordActivity()
     src/validation.ts     - checks every request body
@@ -2290,6 +2320,27 @@ EADDRINUSE: address already in use :::3001
 relation "tasks" does not exist
     The tables haven't been created. Run npm run db:reset.
 
+relation "email_tokens" does not exist / column
+"email_verified_at" does not exist
+    The database still has the tables from before Phase 20. Run
+    npm run db:reset (on the live site: PART 28, Filling the live
+    database).
+
+No verification or reset email arrives while developing
+    Without BREVO_API_KEY nothing is sent: the server prints each
+    email in ITS terminal (the one running npm run dev in server/).
+    Copy the link from there into the browser.
+
+"Verify your email before signing in." (403)
+    The account's email hasn't been verified yet. Use Send the link
+    again, then open the newest link. The sample accounts are
+    created already verified.
+
+"This link has expired or has already been used."
+    Each link works once, only the newest one of its kind counts,
+    and they expire (verify: 24 hours, reset: 1 hour). Changing the
+    account's email also stops older links. Ask for a new one.
+
 "That file is too large. The limit is 25 MB." (413)
     The upload was over MAX_FILE_SIZE in src/data/files.ts. The app
     normally stops it before sending.
@@ -2335,6 +2386,27 @@ Deployment errors (PART 28):
     "There is no API route at this address." right after a push
         Render was still deploying, and the old version answered.
         Wait for "Your service is live", then try again.
+    Brevo could not send an email (401): Key not found /
+    unauthorized
+        BREVO_API_KEY is wrong, or the key was deleted. Make a new
+        key (Transactional email: All) and update it on Render.
+        If Brevo's message mentions an unrecognised IP address,
+        turn off blocking unknown IPs in Brevo's Security settings.
+    Brevo could not send an email (403): Your SMTP account is not
+    yet activated
+        Brevo hasn't switched on transactional sending for the
+        account. Ask Brevo support (Support and Tickets) to activate
+        it; nothing in FrameForge needs to change.
+    Brevo could not send an email (400), about the sender
+        EMAIL_FROM must be exactly a sender verified in Brevo.
+    "BREVO_API_KEY is set, so EMAIL_FROM must be set too."
+        The server stops at startup: add EMAIL_FROM on Render.
+    The emails land in spam
+        They come from a Gmail address but through Brevo's servers.
+        Mark one as Not spam. The real fix is a domain of your own
+        (verified in Brevo), which costs money.
+    The links in emails point to localhost
+        APP_URL isn't set on Render.
     "This service has been suspended" on onrender.com
         That address is someone else's. Use the exact address from
         your Render dashboard (yours may end in a suffix like -43cp).
@@ -2455,11 +2527,15 @@ Status codes
     400 Bad Request     - the data sent was wrong (validation.ts), or
                           a wrong CURRENT password in Settings (400,
                           not 401: the user is signed in, and a 401
-                          would send them to the sign-in page)
+                          would send them to the sign-in page), or
+                          an emailed link that's expired or used
     404 Not Found       - no item with that ID, or no such address
     401 Unauthorized    - not signed in (or the session expired),
                           or a wrong email or password
-    403 Forbidden       - signed in, but your role is too low
+    403 Forbidden       - signed in, but your role is too low, or
+                          signing in before the email is verified
+                          ({ "error": ..., "code":
+                          "email_not_verified" })
     409 Conflict        - someone else saved the item first (an
                           out-of-date revision), an item with that
                           ID or number already exists,
@@ -2470,7 +2546,9 @@ Status codes
                         - an upload is over the 25 MB limit
     500 Server Error    - a bug or an outage on the server's side
     502 Bad Gateway     - Vite couldn't reach the server (not running)
-    503 Unavailable     - /api/health: the database isn't reachable
+    503 Unavailable     - /api/health: the database isn't reachable,
+                          or FrameForge has sent its 250 emails
+                          for the day
     Error replies look like { "error": "Task title is required." }.
 
     A project you're NOT a member of answers 404, not 403, so
@@ -2565,6 +2643,63 @@ Sessions and cookies (sessions.ts)
     password does this too, so anyone who signed in with the old
     password is thrown out.
 
+Verifying emails and resetting passwords (since Phase 20)
+    The routes (all under /api/auth, all work while signed out):
+        POST /signup               creates the account and emails a
+                                   verify link; nobody is signed in
+        POST /verify-email         { token }: verifies, signs in
+        POST /resend-verification  { email }: a new verify link
+        POST /forgot-password      { email }: a reset link
+        POST /reset-password       { token, password }: the new
+                                   password
+    /resend-verification and /forgot-password send the SAME reply
+    whether or not the email has an account, so they can't be used
+    to find out who is signed up. Sign-in only says "verify your
+    email" after the password was right.
+    If the email can't be sent, /signup deletes the new account
+    again, so signing up can simply be tried again.
+    A reset also counts as verifying (the link proves the inbox is
+    theirs) and deletes ALL the account's sessions, so anyone using
+    the old password is signed out.
+    Changing your email in Settings sets email_verified_at back to
+    NULL and sends a verify link to the new address.
+
+Link tokens (email-tokens.ts)
+    Like session tokens: randomBytes(32), and only a SHA-256 hash
+    (hashToken, shared from sessions.ts) is stored, in email_tokens
+    with the account, the purpose ("verify" or "reset"), and the
+    email it was sent to.
+    createLinkToken():
+        - returns null (sends nothing) if the same link went to the
+          same address less than a minute ago
+        - refuses with 503 after 250 emails in 24 hours (Brevo's
+          free plan allows 300 a day)
+        - marks older unused links of the same kind as used, so
+          only the newest works
+        - expires it: verify 24 hours, reset 1 hour
+    useLinkToken() checks and uses the token in ONE statement:
+        UPDATE email_tokens t SET used_at = NOW()
+        FROM users u
+        WHERE t.token_hash = $1 AND t.purpose = $2
+          AND t.used_at IS NULL AND t.expires_at > NOW()
+          AND u.id = t.user_id AND u.email = t.email
+        RETURNING t.user_id
+    UPDATE ... FROM joins another table into an UPDATE. Two clicks
+    at once can't both use the link, and u.email = t.email stops a
+    link working once the account's email has changed.
+
+Sending email (email.ts)
+    Render's free plan blocks the usual email ports (SMTP: 25, 465,
+    587), so the email goes to Brevo as an HTTPS request:
+        POST https://api.brevo.com/v3/smtp/email
+        headers: api-key: BREVO_API_KEY
+        body: sender, to, subject, htmlContent, textContent
+    Without BREVO_API_KEY (while developing, and in the tests) the
+    email is pushed onto sentEmails and printed in the terminal
+    instead. escapeHtml() makes names safe to put in the HTML.
+    APP_URL is the start of every link (http://localhost:5173 by
+    default).
+
 Roles and permissions (permissions.ts)
     Every change checks the user's role at the START of its
     transaction:
@@ -2621,8 +2756,8 @@ Secrets
     .env.test and .env.production are ignored too. On Render, the
     same settings are typed into the service's Environment page
     instead. If a secret leaks, replace it (reset the database
-    password in Neon, or create a new R2 token) and update it
-    everywhere.
+    password in Neon, create a new R2 token, or a new Brevo API
+    key) and update it everywhere.
 
 Production settings (app.ts, since Phase 18.6)
     app.disable("x-powered-by")   stops announcing that it's Express
@@ -2644,7 +2779,11 @@ PostgreSQL
 Tables
     users, sessions
         - accounts (with a password hash) and signed-in browsers
-          (with a token hash)
+          (with a token hash); users.email_verified_at stays NULL
+          until the account's email is verified
+    email_tokens
+        - one row per emailed link (a token hash, its purpose, the
+          email, expires_at, and used_at once it's used)
     projects, stages, tasks, assets, comments, activities
         - one row per item
     project_members
@@ -2868,6 +3007,10 @@ The API tests (server/test/)
         send("PUT", "/api/tasks/...", { cookie, body })
                             sends one request; returns its status
                             and body
+    Emails in the tests: nothing is sent; auth.test.ts reads the
+    newest link to an address from sentEmails (tokenFromLastEmail),
+    and moves created_at back in the database instead of waiting a
+    minute for the next link.
     It's startTestServer, not useTestServer: the lint rules treat
     any name starting with "use" as a React hook.
 
@@ -2891,7 +3034,7 @@ Check that a test can fail
     can't fail proves nothing.
 
 ==============================================================
-PART 28: DEPLOYMENT (VERCEL, RENDER, NEON, R2)
+PART 28: DEPLOYMENT (VERCEL, RENDER, NEON, R2, BREVO)
 ==============================================================
 
 The live site
@@ -2905,6 +3048,7 @@ The live site
                   |
                   +------> Neon            PostgreSQL
                   +------> Cloudflare R2   uploaded files
+                  +------> Brevo           sends emails
 
     Vercel     builds the app (npm run build) and serves dist/.
     Render     runs the API with npm start. On the free plan it would
@@ -2914,7 +3058,8 @@ The live site
                minutes without queries and wakes on the next one in
                a fraction of a second; free projects are never paused.
     R2         a private bucket named "uploads": 10 GB free.
-    All four are on free plans (R2 needs a card on file, but only
+    Brevo      sends the verify and reset emails: 300 a day free.
+    All five are on free plans (R2 needs a card on file, but only
     charges beyond its free amounts).
 
     Before Phase 19 the database and files were on Supabase, whose
@@ -2950,6 +3095,12 @@ Render's settings
         R2_ACCESS_KEY_ID      from an R2 API token (Object Read & Write,
         R2_SECRET_ACCESS_KEY  "uploads" bucket only; never in the app)
         R2_BUCKET             uploads
+        BREVO_API_KEY         a Brevo API key (Transactional email:
+                              All, everything else None)
+        EMAIL_FROM            the sender verified in Brevo
+        APP_URL               https://frameforge-workspace.vercel.app
+                              (no / at the end; the emailed links
+                              start with it)
     PORT isn't set: Render sets it, and index.ts reads it.
     "Save only" stores new settings without restarting the server;
     the next deploy (or a push) starts using them.
@@ -2989,6 +3140,20 @@ Cloudflare R2 (file-storage.ts)
     The bucket is private: every file still goes through
     GET /api/files/:id, which checks the user's role.
 
+Setting up Brevo (Phase 20)
+    1. A free account at brevo.com.
+    2. Settings > Senders: add a sender (FrameForge, your Gmail)
+       and confirm the code emailed to it.
+    3. Settings > SMTP & API > API keys: a new key, with only
+       Transactional email set to All. Copy it at once (it's shown
+       once) into BREVO_API_KEY on Render.
+    4. Settings > Security > Authorized IPs: blocking unknown IPs
+       off, because Render's address can change.
+    5. A new account is reviewed first, and transactional sending
+       may need activating too: until then Brevo answers 403 "SMTP
+       account is not yet activated". A request through Support
+       and Tickets fixed it within hours.
+
 Keeping the server awake (GET /api/ping)
     cron-job.org opens https://frameforge-api-43cp.onrender.com/api/ping
     every 10 minutes, so Render never reaches its 15 minutes of
@@ -3005,8 +3170,10 @@ Filling the live database
         node --env-file=.env.production src/reset-db.ts
     This DELETES everything on the live site, adds the sample data
     again, and empties the bucket. A change to schema.sql needs it
-    too, because there are no migrations. Without the R2_ lines it
-    would empty your LOCAL server/uploads instead.
+    too, because there are no migrations (Phase 20's email_tokens
+    table and email_verified_at column did). Without the R2_ lines
+    it would empty your LOCAL server/uploads instead. The Brevo
+    settings aren't needed here: a reset sends no emails.
 
 Updating the live site
     git push. Vercel rebuilds the app, and Render redeploys the API.
@@ -3018,5 +3185,7 @@ Sample accounts (password: frameforge123)
     sam@frameforge.test      admin (Short Film), contributor
     jordan@frameforge.test   contributor (Short Film), viewer
     riley@frameforge.test    viewer (Short Film)
-    Anyone with the link can sign in with them, which is fine for a
-    demo. If the data gets messy, fill the database again.
+    They're created already verified, because nobody can receive
+    email at frameforge.test. Anyone with the link can sign in with
+    them, which is fine for a demo. If the data gets messy, fill
+    the database again (accounts people created are deleted too).

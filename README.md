@@ -13,6 +13,7 @@ game development, visual effects, and other multimedia projects.
 - Asset versions with file uploads, previews, and approvals
 - Comments, activity history, and notifications
 - Accounts and project roles: owner, admin, contributor, and viewer
+- Email verification for new accounts, and password reset by email
 - Protection against two people overwriting each other's changes
 - Analytics charts, and a layout that works on phones
 
@@ -32,7 +33,7 @@ Sign in on the live demo with a sample account. They all use the password `frame
 - **App:** React, TypeScript, Vite, Tailwind CSS, React Router, dnd-kit (drag and drop), Recharts (charts), Lucide React (icons)
 - **Server:** Node.js, Express, PostgreSQL
 - **Tests:** Vitest
-- **Hosting (all free plans):** Vercel (app), Render (API), Neon (database), Cloudflare R2 (file storage)
+- **Hosting (all free plans):** Vercel (app), Render (API), Neon (database), Cloudflare R2 (file storage), Brevo (email)
 
 ## Getting Started
 
@@ -53,7 +54,7 @@ You need Node.js 24 or later and PostgreSQL.
     ```
     npm run dev
     ```
-5. Open http://localhost:5173 and sign in with a sample account.
+5. Open http://localhost:5173 and sign in with a sample account. While developing no emails are sent: when you create an account or reset a password, the link is printed in the API's terminal instead.
 
 ## Scripts
 
@@ -101,4 +102,4 @@ vercel.json       Sends /api to the API on Render, and every other page to the a
 
 ## Deployment
 
-The app runs on Vercel, the API on Render, the database on Neon, and uploaded files on Cloudflare R2. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both. A scheduled request to `/api/ping` every 10 minutes keeps the free Render server awake. The settings are listed in `docs/reference.txt`, Part 28.
+The app runs on Vercel, the API on Render, the database on Neon, and uploaded files on Cloudflare R2. Vercel passes every `/api` request on to Render (see `vercel.json`), so the app and the API share one address. Each push to `main` updates both. A scheduled request to `/api/ping` every 10 minutes keeps the free Render server awake. Verification and password reset emails are sent through Brevo's API, because Render's free plan blocks ordinary email (SMTP). The settings are listed in `docs/reference.txt`, Part 28.
