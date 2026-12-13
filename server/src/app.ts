@@ -6,7 +6,8 @@
 
     Responsibilities:
     - Create the Express application.
-    - Define the API's routes: a health check, loading all data, saving changes, files, and accounts.
+    - Define the API's routes: a wake-up ping, a health check, loading all data, saving changes,
+      files, and accounts.
     - Answer unknown addresses and error with clear replies (see errors.ts).
 
     Note:
@@ -63,6 +64,13 @@ app.use("/api", (_request, response, next) => {
 
 // reads JSON sent in request bodies, so routes can use request.body
 app.use(express.json());
+
+// answers straight away WITHOUT using the database: a scheduled ping every 10 minutes
+// keeps the free server awake, while the database can still sleep (and save its free
+// hours) between visits
+app.get("/api/ping", (_request, response) => {
+    response.json({ status: "awake" });
+});
 
 // reports whether the server and the database are both working
 app.get("/api/health", async (_request, response) => {
