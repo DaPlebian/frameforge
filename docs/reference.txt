@@ -8,8 +8,8 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 17 (File Uploads: storing, previewing,
-and downloading asset files), December 2026.
+Up to date through Phase 18 (roles, conflicts, notifications,
+mobile layout, tests, and deployment), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -38,6 +38,8 @@ Contents:
     PART 24: FrameForge Comment Style
     PART 25: The Server (Node and Express)
     PART 26: The Database (PostgreSQL and SQL)
+    PART 27: Testing (Vitest)
+    PART 28: Deployment (Vercel, Render, Supabase)
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -683,6 +685,48 @@ This creates:
 - 1 column on smaller screens.
 - 2 columns on medium screens.
 - 3 columns on extra-large screens.
+
+Mobile first
+    A class WITHOUT a prefix applies to every screen size; a prefix
+    changes it from that width UP. So write the phone layout first,
+    then add the wider ones:
+        px-4 sm:px-6 lg:px-10       more padding on wider screens
+        grid-cols-1 sm:grid-cols-2  1 column on phones, 2 from 640px
+
+Showing and hiding by screen size
+    lg:hidden          only on narrow screens (the menu button)
+    hidden sm:inline   hidden on phones, shown from 640px (the user's
+                       name in the header)
+
+The sliding sidebar (Phase 18.4)
+    Below 1024px the sidebar waits off the left edge and slides in
+    when the menu button is pressed:
+        className={`fixed ... transition-transform lg:translate-x-0 ${
+            isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+    -translate-x-full   moves it left by its own full width (hidden)
+    translate-x-0       its normal place (shown)
+    lg:translate-x-0    always shown on wide screens (whatever
+                        isOpen is)
+    <main className="lg:ml-64"> leaves room for it only on wide
+    screens. While it's open, a backdrop (fixed inset-0 bg-black/60
+    lg:hidden) darkens the page; tapping it or a link closes the
+    sidebar.
+
+Wide content on narrow screens
+    overflow-x-auto     scrolls sideways instead of squashing
+    grid-cols-[repeat(5,minmax(170px,1fr))]
+                        five board columns, each at least 170px wide
+    flex-wrap           lets a row of buttons wrap onto a new line
+    min-w-0             lets a flex item shrink below its content's
+                        width (so long text can truncate)
+    h-dvh               the height of the VISIBLE screen; on phones
+                        h-screen can reach under the browser's
+                        address bar
+
+color-scheme: dark (in index.css)
+    Tells the browser the page is dark, so scrollbars and its own
+    controls (like the date picker) are drawn dark too.
 
 ==============================================================
 PART 10: SPECIAL TAILWIND VALUES
@@ -1633,9 +1677,13 @@ useDroppable({ id })
     when a card is dropped.
 
 Sensors
-    PointerSensor with activationConstraint: { distance: 5 }
-        The pointer must move 5px before a drag starts, so a normal
+    MouseSensor with activationConstraint: { distance: 5 }
+        The mouse must move 5px before a drag starts, so a normal
         click still opens the task.
+    TouchSensor with activationConstraint: { delay: 250, tolerance: 5 }
+        On a touch screen, a card must be held for a quarter of a
+        second (moving less than 5px) before it drags, so swiping
+        across the board still scrolls the page (Phase 18.4).
     KeyboardSensor with custom keyboardCodes
         Space starts and drops, Escape cancels. Enter is left alone
         so it still opens the link.
@@ -1648,7 +1696,9 @@ onDragEnd({ active, over })
 accessibility={{ announcements, screenReaderInstructions }}
     The messages screen readers hear while dragging.
 
-Link cards need draggable={false} and the touch-none class.
+Link cards need draggable={false}. They use touch-manipulation,
+not touch-none: touch-none would stop the page from scrolling
+whenever a swipe started on a card.
 
 ==============================================================
 PART 19: CHARTS (RECHARTS)
@@ -1768,6 +1818,12 @@ Where the data lives
                           (localhost:5173)    (localhost:3001)
     vite.config.ts "proxy" passes every /api request on to the server.
 
+    Once deployed (Phase 18.7), the same /api addresses go through
+    Vercel instead (PART 28):
+
+    browser --/api/...--> Vercel --> Render (Express) --> Supabase
+    vercel.json "rewrites" passes every /api request on to Render.
+
 api.ts
     The only front-end file that talks to the server.
     fetchData()    - loads everything once, when the app starts.
@@ -1829,6 +1885,36 @@ What the server decides
     Calendar dates (due dates, updatedAt) still come from the app,
     because only the browser knows the user's local date.
 
+Someone else saved first (409, since Phase 18.2)
+    Projects, stages, tasks, and assets have a revision number, which
+    the server raises by 1 with every saved change. A save sends the
+    revision the app has; if the database's is different, someone
+    else saved first, so the server refuses with 409 instead of
+    replacing their work (checkRevision, PART 26).
+    On a 409 (or a 404: they deleted it), saveToServer shows the
+    message and calls refreshData(), which loads everything again
+    WITHOUT the loading screen, so an open form keeps what was typed.
+    Saving again then uses the newest revision:
+
+        const latest = taskList.find((task) => task.id === editingTask.id) ?? editingTask;
+        const updatedTask = { ...editingTask, ...taskData, revision: latest.revision };
+
+    After a successful save, the app adds 1 to its own copy's
+    revision, as the server did. Dropping a board card isn't
+    checked: it always means "this status now".
+
+Notifications (since Phase 18.3)
+    App loads them with fetchNotifications() once the data is ready,
+    then every 30 seconds:
+
+        const timer = setInterval(loadNotifications, NOTIFICATION_CHECK_INTERVAL);
+        return () => clearInterval(timer);
+
+    The cleanup function stops the checks when the user signs out.
+    The bell in the Header shows how many are unread and links to
+    /notifications. Opening one, or Mark All as Read, saves it with
+    PATCH, then sets read: true on screen.
+
 Uploading files (since Phase 17)
     A version's file is either an upload or a typed path or link.
     An upload happens in two steps, when the form is submitted:
@@ -1850,13 +1936,14 @@ Uploading files (since Phase 17)
     Each StoredFile also says:
         duplicateOf - the name of another file in the project with
                       exactly the same contents (or null)
-        missing     - true when the file is gone from the disk
+        missing     - true when the file is gone from storage
     Both are worked out by the server each time the data loads.
 
 Sample data
     npm run db:reset (in server/) DELETES everything and refills the
     database with the sample data from projects.ts. It also empties
-    server/uploads, since the database no longer knows those files.
+    the file storage (server/uploads, or the Supabase bucket), since
+    the database no longer knows those files.
 
     When two pieces of sample data point at each other (a sample
     comment on a sample asset), create the ID first in a shared
@@ -1892,7 +1979,8 @@ src/pages/
     ProjectPipeline, ProjectBoard, ProjectAssets, AssetPage,
     ProjectAnalysis (the Analytics tab), ProjectMembers (the
     Members tab), TaskDetails, Calendar, AuthPage (sign in and
-    sign up), Settings (your name, email, and password).
+    sign up), Settings (your name, email, and password),
+    Notifications (your notifications, newest first).
 
 src/components/
     Pieces shared by several pages: Sidebar, Header, Badges,
@@ -1908,9 +1996,10 @@ src/components/
 src/utils/
     Helper functions with no JSX: dates, tasks, stages,
     dependencies, assets, comments, analytics, calendar, users
-    (initials and first names), roles (role descriptions and
-    findProjectRole), files (sizes, the file picker's accepted types,
-    checks before uploading, and a file's address).
+    (initials and first names), roles (role descriptions,
+    findProjectRole, and hasProjectRole), files (sizes, the file
+    picker's accepted types, checks before uploading, and a file's
+    address). Files ending in .test.ts hold tests (PART 27).
 
 src/hooks/
     Custom hooks: useVersionFile (a new version's file and upload).
@@ -1927,8 +2016,13 @@ server/
     The API server, with its own package.json (see PART 25).
     schema.sql            - creates the tables (PART 26)
     .env                  - the database password (never committed)
+    .env.test             - the test database's settings (PART 27)
+    .env.production       - Supabase's settings, for filling it from
+                            your computer (PART 28)
     .env.example          - what .env must contain
-    src/index.ts          - starts Express and connects the routes
+    src/app.ts            - creates the Express app and connects the
+                            routes (the tests import it)
+    src/index.ts          - starts the app listening on PORT
     src/db.ts             - the connection pool and withTransaction
     src/load-data.ts      - reads everything for GET /api/data
     src/routes/           - one file per kind of data, plus
@@ -1936,9 +2030,11 @@ server/
                             Settings page's account changes),
                             members.ts (adding and removing members),
                             and files.ts (uploading and sending files)
-    src/file-storage.ts   - keeps uploaded files in server/uploads
-    uploads/              - the uploaded files, named by their IDs
-                            (git-ignored)
+    src/file-storage.ts   - keeps uploaded files in Supabase Storage
+                            when SUPABASE_URL is set, otherwise in
+                            server/uploads
+    uploads/              - the uploaded files while developing, named
+                            by their IDs (git-ignored)
     src/passwords.ts      - hashes and checks passwords
     src/sessions.ts       - session cookies and requireSignIn
     src/permissions.ts    - checks the user's role on a project
@@ -1947,9 +2043,19 @@ server/
     src/errors.ts         - turns errors into 400 / 401 / 403 / 404 /
                             409 / 500, and defines HttpError
     src/reset-db.ts       - npm run db:reset
+    src/revisions.ts      - checkRevision (409 for out-of-date saves)
+    src/notifications.ts  - creates notifications and deadline
+                            reminders
+    test/                 - the API tests (PART 27)
+    certs/supabase-ca.crt - proves the database really is Supabase
+                            (public, so it is committed; PART 28)
 
 docs/
     This reference sheet.
+
+vercel.json
+    Vercel's settings: /api goes to Render, every other address to
+    index.html (PART 28).
 
 -----
 
@@ -2040,6 +2146,14 @@ Rules FrameForge follows:
                        who can't be removed or leave)
     - The page hides what your role can't do; the server refuses it
       anyway (PART 25), because hiding a button isn't protection.
+      Pages decide with hasProjectRole(members, projectId, userId,
+      "contributor") (Phase 18.1).
+    - A change made from an out-of-date copy is refused (409), never
+      saved over someone else's change (Phase 18.2).
+    - Notifications go to the people a change concerns, never to the
+      person who made it. A new one replaces an unread one of the
+      same kind about the same item, and a task gets one deadline
+      reminder per due date.
     - A task can only be assigned to a member of its project, and
       a task stays in the project it was created in.
     - The server checks every request (validation.ts), even though
@@ -2072,6 +2186,7 @@ Commands (run in the frameforge folder):
     npm run build     - checks the TypeScript, then builds the app
     npm run preview   - serves the built app (localhost:4173)
     npm run lint      - checks the code with ESLint
+    npm test          - runs the app's tests (PART 27)
 
 Server commands (run in the server folder: cd server, and cd .. to
 go back):
@@ -2080,6 +2195,8 @@ go back):
                         restarts it when a file is saved
     npm start         - starts it without restarting
     npm run typecheck - checks the server's TypeScript
+    npm test          - resets the TEST database and runs the API
+                        tests (PART 27)
     npm run db:reset  - DELETES all data, recreates the tables, and
                         adds the sample data
 
@@ -2103,7 +2220,8 @@ After each step:
     git push
 
 When the Vercel project is connected to the GitHub repository,
-each push also rebuilds and updates the live site.
+each push also rebuilds and updates the live site, and Render
+redeploys the API (PART 28).
 
 VS Code:
     Prettier formats each file when it is saved (4-space indents).
@@ -2140,10 +2258,10 @@ Sample comments don't show on a sample asset
 "Some chunks are larger than 500 kB"
     A size warning from the build, not an error (see PART 19).
 
-The built or live site shows old data
-    The local addresses (5173 and 4173) all show the database, so
-    they always match. The live Vercel site has no server until
-    Phase 18, so it can't load data yet.
+The live site shows different data from your computer
+    They are different databases: localhost uses your own
+    PostgreSQL, and the live site uses Supabase. A change on one
+    never appears on the other.
 
 "Couldn't load your data" (the load error screen)
     The app couldn't reach the server, or the server couldn't reach
@@ -2178,14 +2296,39 @@ relation "tasks" does not exist
     normally stops it before sending.
 
 "This file is missing from storage." / the red missing note
-    The database still has the file's row, but server/uploads no
-    longer has the file (deleted by hand, or uploaded on another
-    computer). Upload it again as a new version. server/uploads is
+    The database still has the file's row, but its storage
+    (server/uploads, or the Supabase bucket on the live site) no
+    longer has the file: deleted by hand, or uploaded on another
+    computer. Upload it again as a new version. server/uploads is
     git-ignored, so uploads never travel with git pull.
 
 A version's thumbnail or preview doesn't appear
     Only images get one (png, jpg, gif, webp). Other files show a
     file icon, and a missing image falls back to the category icon.
+
+"Someone else changed this task while you were working on it." (409)
+    Another person saved it after you loaded it. Their changes have
+    been loaded for you: check them, then save again.
+
+The tests delete everything in their database, so they only run
+on one whose name ends in "_test".
+    DATABASE_URL in server/.env.test names the wrong database. It
+    must end in a name like /frameforge_test (PART 27).
+
+The live site takes about a minute to load
+    Render's free plan puts the API to sleep after 15 minutes
+    without requests, and the first request wakes it up.
+
+Deployment errors (PART 28):
+    getaddrinfo ENOTFOUND db.<ref>.supabase.co
+        That is Supabase's direct address, which only works over
+        IPv6. Use the Session pooler's address instead.
+    password authentication failed (with Supabase)
+        Check the password in DATABASE_URL, and that the brackets
+        around the placeholder are gone too (%5B and %5D in a URL).
+    "This service has been suspended" on onrender.com
+        That address is someone else's. Use the exact address from
+        your Render dashboard (yours may end in a suffix like -43cp).
 
 ==============================================================
 PART 24: FRAMEFORGE COMMENT STYLE
@@ -2243,6 +2386,9 @@ Node.js
     only checks them, because Node just removes the types.
     --env-file=.env reads settings such as DATABASE_URL into
     process.env.
+    --env-file-if-exists=.env does the same, but carries on when
+    there's no .env (npm start on Render, where the settings are
+    environment variables instead of a file).
 
 Express
     A small framework for answering HTTP requests.
@@ -2305,7 +2451,9 @@ Status codes
     401 Unauthorized    - not signed in (or the session expired),
                           or a wrong email or password
     403 Forbidden       - signed in, but your role is too low
-    409 Conflict        - an item with that ID or number already exists,
+    409 Conflict        - someone else saved the item first (an
+                          out-of-date revision), an item with that
+                          ID or number already exists,
                           an email already has an account, someone
                           is already a member, or a file already
                           belongs to another version
@@ -2365,7 +2513,7 @@ Middleware
     A "declare global { namespace Express { interface Locals ... } }"
     block in sessions.ts tells TypeScript that locals.user is a User.
 
-    Middleware can guard a whole router (in index.ts):
+    Middleware can guard a whole router (in app.ts):
         app.use("/api/tasks", requireSignIn, taskRoutes);
     or just one route, between the address and the handler:
         authRoutes.patch("/me", requireSignIn, async (request, response) => { ... });
@@ -2445,14 +2593,41 @@ Files (routes/files.ts and file-storage.ts)
     createHash("sha256").update(contents).digest("hex") gives the
     same text for the same contents every time, which is how
     duplicates are spotted.
-    Only file-storage.ts touches server/uploads, so moving the files
-    to a storage service (Phase 18) only changes that one file.
-    Disk files are deleted only AFTER the database change is saved.
+    Only file-storage.ts knows where files are kept, so moving them
+    to Supabase Storage (Phase 18.6) only changed that one file.
+    Files are deleted only AFTER the database change is saved.
+
+Supabase Storage (file-storage.ts, since Phase 18.6)
+    const useSupabase = Boolean(SUPABASE_URL);
+    Each function has two branches: Supabase's Storage API, reached
+    with fetch (like the app reaches the server), or the local folder
+    while developing. The routes never know which one is used.
+        POST   /storage/v1/object/uploads/<id>   saves a file
+        GET    /storage/v1/object/uploads/<id>   reads it
+        HEAD   (the same address)                checks it exists
+        DELETE /storage/v1/object/uploads        deletes several
+    The secret key goes in the apikey header. It gets past every
+    Supabase security rule, so it must never reach the browser: the
+    bucket is private, and every file still goes through
+    GET /api/files/:id, which checks the user's role.
+    Locally, response.sendFile is used, so videos can skip ahead.
 
 Secrets
     server/.env holds the database password. It is listed in
     .gitignore and never committed; .env.example shows what goes in
     it, without the real password.
+    .env.test and .env.production are ignored too. On Render, the
+    same settings are typed into the service's Environment page
+    instead. If a secret leaks, replace it (reset the database
+    password, or create a new secret key) and update it everywhere.
+
+Production settings (app.ts, since Phase 18.6)
+    app.disable("x-powered-by")   stops announcing that it's Express
+    Cache-Control: no-store       on every /api reply, so browsers
+                                  never keep a copy of someone's
+                                  private data
+    NODE_ENV=production           makes the session cookie secure
+                                  (sent over HTTPS only)
 
 ==============================================================
 PART 26: THE DATABASE (POSTGRESQL AND SQL)
@@ -2473,7 +2648,10 @@ Tables
         - one row per person per project, with their role
     files
         - one row per uploaded file: its name, type, size, and SHA-256
-          hash (the file itself is in server/uploads, named by its id)
+          hash (the file itself is in storage, named by its id)
+    notifications
+        - one row per message for one person; read_at stays NULL
+          until it is read
     task_dependencies, asset_tasks, asset_versions
         - "join tables": one row per item in a list. A column can't
           hold a list, so Task.dependsOn becomes one row per link.
@@ -2504,6 +2682,11 @@ Column rules (constraints)
                         count as equal, so asset_versions.file_id
                         UNIQUE allows any number of versions with
                         no uploaded file, but one version per file.
+
+    CHECK ((task_id IS NULL) <> (asset_id IS NULL))
+                        exactly one of the two is filled in: <> on
+                        two true/false values means "different", so
+                        a notification is about a task OR an asset
 
     A table must be created AFTER every table it REFERENCES, which is
     why files comes before asset_versions in schema.sql.
@@ -2595,11 +2778,23 @@ ON CONFLICT DO NOTHING
     Skips the insert, instead of failing, when the row would break a
     unique rule. rowCount === 0 then means "already a member" (409).
 
+    ON CONFLICT (user_id, task_id, due_date) DO NOTHING
+    Names the unique rule to check. Deadline reminders use it, so
+    checking every 30 seconds never creates the same reminder twice.
+
 Transactions
     BEGIN ... COMMIT saves several changes together; ROLLBACK undoes
     all of them. withTransaction() in db.ts does this: if anything
     inside throws, nothing is saved. Every change and its activity
     entry share one transaction.
+
+SELECT ... FOR UPDATE (revisions.ts)
+    SELECT revision FROM tasks WHERE id = $1 FOR UPDATE
+    Locks the row until the transaction ends. A second save of the
+    same task WAITS at this line until the first is saved, then
+    reads the NEW revision and is refused (409). Without the lock,
+    both could read the same revision and both be saved.
+    The UPDATE then raises it: SET ..., revision = revision + 1
 
 Connection pool
     pool.query() borrows a connection for one query. A transaction
@@ -2623,3 +2818,159 @@ Error codes the server translates (errors.ts)
     23503  a foreign key points at a row that doesn't exist
     23505  a duplicate primary key (same ID or version number)
     23514  a CHECK rule failed
+
+==============================================================
+PART 27: TESTING (VITEST)
+==============================================================
+
+Vitest
+    Runs test files and reports which tests passed. FrameForge has
+    two sets:
+        npm test (frameforge folder)  src/**/*.test.ts: the helper
+                                      functions in src/utils
+        npm test (server folder)      server/test/*.test.ts: the API,
+                                      against a test database
+
+A test file
+    import { describe, expect, it } from "vitest";
+
+    describe("addDays", () => {                  // a group of tests
+        it("knows about leap years", () => {     // one test
+            expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+        });
+    });
+
+    A test passes when every expect inside it holds. A failed one is
+    reported with the value expected and the value received.
+
+Matchers
+    toBe(value)            the same value (=== for objects)
+    toEqual(value)         the same contents (objects and arrays)
+    toMatchObject(value)   has at least these properties
+    toContain(item)        a list includes the item
+    toHaveLength(3)        a list has 3 items
+    toBeNull()             is null
+    .not                   reverses any matcher: .not.toContain(x)
+
+The API tests (server/test/)
+    They send real HTTP requests to the real app, so the routes,
+    permissions, and SQL are all tested together.
+    app.ts exports the app WITHOUT starting it, so each test file
+    starts its own copy:
+        startTestServer()   app.listen(0) before the file's tests
+                            (port 0 = any free port), and stops it
+                            after them (beforeAll / afterAll)
+        signIn("alex")      signs in as a sample account and returns
+                            its cookie
+        send("PUT", "/api/tasks/...", { cookie, body })
+                            sends one request; returns its status
+                            and body
+    It's startTestServer, not useTestServer: the lint rules treat
+    any name starting with "use" as a React hook.
+
+The test database
+    The tests change and delete data, so they never use the real
+    database:
+    - vitest.config.ts reads .env.test instead of .env. Its
+      DATABASE_URL names frameforge_test, and UPLOAD_FOLDER is
+      uploads-test.
+    - test/setup.ts (globalSetup) refuses to run unless the
+      database's name ends in "_test", then runs reset-db.ts once,
+      so every run starts from the sample data.
+    - fileParallelism: false runs the files one at a time, because
+      they share one database.
+    Create the test database once, in psql:
+        CREATE DATABASE frameforge_test;
+
+Check that a test can fail
+    After writing a test, break the code on purpose (reply 200
+    instead of 409) and check that the test fails. A test that
+    can't fail proves nothing.
+
+==============================================================
+PART 28: DEPLOYMENT (VERCEL, RENDER, SUPABASE)
+==============================================================
+
+The live site
+    https://frameforge-workspace.vercel.app
+
+    browser --> Vercel     the built app (index.html, JS, CSS)
+                  |
+                  | /api/...
+                  v
+                Render     the Express API (server/)
+                  |
+                  v
+                Supabase   PostgreSQL, and Storage for uploads
+
+    Vercel     builds the app (npm run build) and serves dist/.
+    Render     runs the API with npm start. On the free plan it
+               sleeps after 15 minutes without requests.
+    Supabase   the database (the same schema.sql) and a private
+               bucket named "uploads".
+
+One address for the app and the API (vercel.json)
+    "rewrites": [
+        { "source": "/api/:path*", "destination": "https://frameforge-api-43cp.onrender.com/api/:path*" },
+        { "source": "/(.*)", "destination": "/index.html" }
+    ]
+    Vercel uses the FIRST rule that matches, so /api must come
+    before the catch-all. :path* is the rest of the address, copied
+    into the destination. The browser only ever talks to Vercel, so
+    the session cookie keeps working and no CORS settings are needed,
+    just like Vite's proxy while developing.
+    The catch-all sends every other address to index.html, so React
+    Router can show /projects/... after a refresh.
+
+Render's settings
+    Build command    cd server && npm install
+    Start command    cd server && npm start
+    Health check     /api/health
+    Root Directory   left empty: the server imports files from
+                     src/data, outside server/, and changes there
+                     must redeploy it too
+    Environment:
+        NODE_VERSION         24
+        NODE_ENV             production
+        DATABASE_URL         Supabase's Session pooler address
+        DATABASE_CA_FILE     certs/supabase-ca.crt
+        SUPABASE_URL         https://<project-ref>.supabase.co
+        SUPABASE_SECRET_KEY  sb_secret_... (never in the app's code)
+        SUPABASE_BUCKET      uploads
+    PORT isn't set: Render sets it, and index.ts reads it. (The :5432
+    in DATABASE_URL is a different port: Supabase's.)
+
+Connecting to Supabase's database
+    Use the Session pooler (port 5432, user postgres.<project-ref>):
+    - The direct address (db.<ref>.supabase.co) only works over IPv6,
+      which Render doesn't have.
+    - The Transaction pooler (port 6543) doesn't support the prepared
+      statements pg uses.
+    Don't add ?sslmode=... to the address: it would replace db.ts's
+    certificate setting.
+
+SSL and the certificate (db.ts)
+    const ca = caFile ? readFileSync(new URL(`../${caFile}`, import.meta.url), "utf8") : null;
+    new Pool({ connectionString, ssl: ca ? { ca } : undefined })
+    With ssl: { ca }, the connection is encrypted, AND pg checks that
+    the database's certificate was signed by Supabase and matches its
+    address, so nothing in between can pretend to be the database.
+    Locally there is no DATABASE_CA_FILE, so no SSL.
+
+Filling the Supabase database
+    In server/, with Supabase's settings in .env.production:
+        node --env-file=.env.production src/reset-db.ts
+    This DELETES everything on the live site, adds the sample data
+    again, and empties the bucket. A change to schema.sql needs it
+    too, because there are no migrations.
+
+Updating the live site
+    git push. Vercel rebuilds the app, and Render redeploys the API.
+
+Sample accounts (password: frameforge123)
+    alex@frameforge.test     owner of every sample project
+    sam@frameforge.test      admin (Short Film), contributor
+    jordan@frameforge.test   contributor (Short Film), viewer
+    riley@frameforge.test    viewer (Short Film)
+    Anyone with the link can sign in with them, which is fine for a
+    demo. If the data gets messy, fill the database again.
