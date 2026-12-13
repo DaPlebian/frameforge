@@ -2,7 +2,7 @@
     file-storage.ts
 
     Purpose:
-    Keeps uploaded files: in Supabase Storage once FrameForge is deployed, or in a folder
+    Keeps uploaded files: in Cloudflare R2 once FrameForge is deployed, or in a folder
     on this computer while developing.
 
     Responsibilities:
@@ -13,7 +13,7 @@
     Note:
     The database only keeps information ABOUT each file (the files table). The files
     themselves live here. Only this module knows where they are, so the routes work the
-    same way whichever place is used. Setting SUPABASE_URL in .env switches to Supabase.
+    same way whichever place is used. Setting R2_ENDPOINT in .env switches to R2.
 */
 
 // imports the tools for creating folders, writing, checking, and deleting files
@@ -28,20 +28,35 @@ import { fileURLToPath } from "node:url";
 // imports the type of an Express response
 import type { Response } from "express";
 
-// the Supabase project's address and secret key (both empty while developing)
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY ?? "";
+// imports the client that signs each request with the R2 keys, so R2 knows it's from FrameForge
+import { AwsClient } from "aws4fetch";
 
-// the Supabase Storage bucket (a top-level folder) the files are kept in
-const BUCKET = process.env.SUPABASE_BUCKET ?? "uploads";
+// the R2 account's address (https://<account ID>.r2.cloudflarestorage.com) and its two keys
+// (all empty while developing)
+const R2_ENDPOINT = process.env.R2_ENDPOINT;
+const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID ?? "";
+const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY ?? "";
 
-// true once deployed: SUPABASE_URL is only set on the hosted server
-const useSupabase = Boolean(SUPABASE_URL);
+// the R2 bucket (a top-level folder) the files are kept in
+const BUCKET = process.env.R2_BUCKET ?? "uploads";
 
-// stops straight away if the address is set but the key that unlocks it isn't
-if (useSupabase && !SUPABASE_SECRET_KEY) {
-    throw new Error("SUPABASE_URL is set, so SUPABASE_SECRET_KEY must be set too.");
+// true once deployed: R2_ENDPOINT is only set on the hosted server
+const useR2 = Boolean(R2_ENDPOINT);
+
+// stops straight away if the address is set but the keys that unlock it aren't
+if (useR2 && (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY)) {
+    throw new Error(
+        "R2_ENDPOINT is set, so R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must be too.",
+    );
 }
+
+// signs requests the way R2 expects ("s3" and "auto" are what R2's S3-style API asks for)
+const r2 = new AwsClient({
+    accessKeyId: R2_ACCESS_KEY_ID,
+    secretAccessKey: R2_SECRET_ACCESS_KEY,
+    service: "s3",
+    region: "auto",
+});
 
 // the folder used while developing, inside the server folder: "uploads", unless
 // UPLOAD_FOLDER in the .env file names another (the tests use their own, "uploads-test")
@@ -50,7 +65,7 @@ const UPLOAD_FOLDER = fileURLToPath(
 );
 
 // creates the folder the first time the server starts (only when it's being used)
-if (!useSupabase) {
+if (!useR2) {
     await mkdir(UPLOAD_FOLDER, { recursive: true });
 }
 
@@ -60,46 +75,30 @@ function getFilePath(fileId: string): string {
     return path.join(UPLOAD_FOLDER, fileId);
 }
 
-// sends a request to the Supabase Storage API (path: e.g. "/object/uploads/<file ID>")
+// sends a signed request to the bucket (objectPath: "/<file ID>" for one file, or "" for the bucket)
 async function storageRequest(
     method: string,
-    apiPath: string,
+    objectPath: string,
     options: { body?: BodyInit; contentType?: string } = {},
 ): Promise<globalThis.Response> {
-    const response = await fetch(`${SUPABASE_URL}/storage/v1${apiPath}`, {
+    return r2.fetch(`${R2_ENDPOINT}/${BUCKET}${objectPath}`, {
         method,
-        headers: {
-            // the secret key proves the request comes from FrameForge's server
-            apikey: SUPABASE_SECRET_KEY,
-
-            // older "service_role" keys are JWTs (they start with "eyJ"), and also go here
-            ...(SUPABASE_SECRET_KEY.startsWith("eyJ")
-                ? { Authorization: `Bearer ${SUPABASE_SECRET_KEY}` }
-                : {}),
-
-            ...(options.contentType ? { "Content-Type": options.contentType } : {}),
-        },
+        headers: options.contentType ? { "Content-Type": options.contentType } : {},
         body: options.body,
     });
-
-    return response;
 }
 
-// Supabase answers a missing file with 404, or with 400 and the 404 inside the message
-function isMissing(response: globalThis.Response): boolean {
-    return response.status === 404 || response.status === 400;
-}
-
-// throws an error with Supabase's explanation, so the server log shows what went wrong
+// throws an error with R2's explanation, so the server log shows what went wrong
 async function failStorageRequest(action: string, response: globalThis.Response): Promise<never> {
     const reason = await response.text();
-    throw new Error(`Supabase Storage could not ${action} (${response.status}): ${reason}`);
+    throw new Error(`R2 could not ${action} (${response.status}): ${reason}`);
 }
 
 // saves a new file's contents (refuses to replace a file that already exists)
 export async function saveFile(fileId: string, contents: Buffer, type: string) {
-    if (useSupabase) {
-        const response = await storageRequest("POST", `/object/${BUCKET}/${fileId}`, {
+    if (useR2) {
+        // PUT saves the bytes under the file's ID (always a new UUID, so nothing is replaced)
+        const response = await storageRequest("PUT", `/${fileId}`, {
             // a copy of the bytes in the form fetch accepts
             body: new Uint8Array(contents),
             contentType: type,
@@ -115,9 +114,9 @@ export async function saveFile(fileId: string, contents: Buffer, type: string) {
 
 // checks whether a file is still in storage
 export async function fileExists(fileId: string): Promise<boolean> {
-    if (useSupabase) {
+    if (useR2) {
         // HEAD asks for a file's details without its contents
-        const response = await storageRequest("HEAD", `/object/${BUCKET}/${fileId}`);
+        const response = await storageRequest("HEAD", `/${fileId}`);
         return response.ok;
     }
 
@@ -135,10 +134,10 @@ export async function sendStoredFile(
     fileId: string,
     headers: Record<string, string>,
 ): Promise<boolean> {
-    if (useSupabase) {
-        const stored = await storageRequest("GET", `/object/${BUCKET}/${fileId}`);
+    if (useR2) {
+        const stored = await storageRequest("GET", `/${fileId}`);
 
-        if (isMissing(stored)) return false;
+        if (stored.status === 404) return false;
         if (!stored.ok) await failStorageRequest("read a file", stored);
 
         // passes the contents on to the browser
@@ -157,14 +156,16 @@ export async function sendStoredFile(
 export async function deleteFiles(fileIds: string[]) {
     if (fileIds.length === 0) return;
 
-    if (useSupabase) {
-        // one request deletes a list of files ("prefixes" is Supabase's name for their paths)
-        const response = await storageRequest("DELETE", `/object/${BUCKET}`, {
-            body: JSON.stringify({ prefixes: fileIds }),
-            contentType: "application/json",
-        });
+    if (useR2) {
+        // deletes them all at the same time, one request each (R2 answers 204 even for a file
+        // that's already gone)
+        const responses = await Promise.all(
+            fileIds.map((fileId) => storageRequest("DELETE", `/${fileId}`)),
+        );
 
-        if (!response.ok) await failStorageRequest("delete files", response);
+        for (const response of responses) {
+            if (!response.ok) await failStorageRequest("delete a file", response);
+        }
         return;
     }
 
@@ -175,20 +176,18 @@ export async function deleteFiles(fileIds: string[]) {
 
 // deletes every uploaded file (used by npm run db:reset, which empties the database too)
 export async function deleteAllFiles() {
-    if (useSupabase) {
+    if (useR2) {
         // lists up to 1000 files at a time, and deletes them, until none are left
         while (true) {
-            const response = await storageRequest("POST", `/object/list/${BUCKET}`, {
-                body: JSON.stringify({ prefix: "", limit: 1000, offset: 0 }),
-                contentType: "application/json",
-            });
-
+            const response = await storageRequest("GET", "?list-type=2");
             if (!response.ok) await failStorageRequest("list the files", response);
 
-            const files: { name: string }[] = await response.json();
-            if (files.length === 0) return;
+            // the list is XML: each file's name is inside <Key>...</Key>
+            const xml = await response.text();
+            const fileIds = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((match) => match[1]);
+            if (fileIds.length === 0) return;
 
-            await deleteFiles(files.map((file) => file.name));
+            await deleteFiles(fileIds);
         }
     }
 

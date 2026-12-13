@@ -14,9 +14,6 @@
 // imports the connection pool, the type converters, and the connection type from the "pg" PostgreSQL library
 import { Pool, types, type PoolClient } from "pg";
 
-// imports the function that reads a file's text
-import { readFileSync } from "node:fs";
-
 // stops straight away with a clear message if the database address is missing
 if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is missing. Add it to server/.env (see .env.example).");
@@ -29,18 +26,17 @@ types.setTypeParser(types.builtins.DATE, (value) => value);
 const parseTimestamp = types.getTypeParser(types.builtins.TIMESTAMPTZ);
 types.setTypeParser(types.builtins.TIMESTAMPTZ, (value) => parseTimestamp(value).toISOString());
 
-// the certificate that proves the database server is the real one (Supabase gives each project
-// one); DATABASE_CA_FILE names it, inside the server folder, and is only set once deployed
-const caFile = process.env.DATABASE_CA_FILE;
-const ca = caFile ? readFileSync(new URL(`../${caFile}`, import.meta.url), "utf8") : null;
+// true once deployed: the hosted database (Neon) only accepts encrypted connections
+const useSsl = process.env.DATABASE_SSL === "true";
 
 // a pool keeps a few database connections open and shares them between requests
 export const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
 
-    // with a certificate: encrypts the connection, and refuses a server that can't prove
-    // it's the real one; without one (while developing): an ordinary local connection
-    ssl: ca ? { ca } : undefined,
+    // true: encrypts the connection, and refuses a server whose certificate isn't signed by an
+    // authority this computer trusts or doesn't match its address (Neon's is signed by Let's
+    // Encrypt, which Node already trusts); while developing: an ordinary local connection
+    ssl: useSsl ? true : undefined,
 });
 
 // runs several queries as one transaction: either all of their changes are saved, or none are
