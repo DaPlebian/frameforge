@@ -1,8 +1,8 @@
 /*
-    schema.sql
+    001_initial.sql
 
     Purpose:
-    Creates FrameForge's database tables.
+    Creates FrameForge's tables as they were when migrations began (Phase 21).
 
     Responsibilities:
     - Define one table for each kind of data, plus join tables for lists.
@@ -10,16 +10,9 @@
     - Reject values the app would never save, using CHECK constraints.
 
     Note:
-    Running this file DELETES every FrameForge table and all of its data,
-    then creates empty tables. Use "npm run db:reset" to run it.
+    Never edit this file once it has been applied: migrate.ts would refuse to run.
+    A change to the tables goes in a NEW file with the next number (002_..., 003_...).
 */
-
--- removes the old tables (and their data), so the tables can be created from scratch
-DROP TABLE IF EXISTS
-    notifications, activities, comments, asset_tasks, asset_versions, assets,
-    task_dependencies, tasks, stages, files, project_members, projects, email_tokens, sessions,
-    users
-CASCADE;
 
 -- USERS: one row per account; the password is only ever stored as a hash
 CREATE TABLE users (

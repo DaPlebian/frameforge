@@ -10,6 +10,7 @@
         "start": "node --env-file-if-exists=.env src/index.ts",
         "typecheck": "tsc",
         "db:reset": "node --env-file=.env src/reset-db.ts",
+        "db:migrate": "node --env-file=.env src/migrate.ts",
         "test": "vitest run"
     },
     "dependencies": {

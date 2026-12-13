@@ -5,20 +5,26 @@
     Rebuilds the FrameForge database and fills it with the sample data.
 
     Responsibilities:
-    - Run schema.sql to create empty tables.
-    - Insert the sample accounts, projects, stages, tasks, assets, comments, and activity.
-    - Do everything in one transaction, so a failure changes nothing.
+    - Ask for the database's name to be typed first, when it is the live (SSL) database.
+    - Delete every table, then run all the migrations to create empty ones.
+    - Insert the sample accounts, projects, stages, tasks, assets, comments, and activity,
+      in one transaction.
     - Delete every uploaded file, since the database no longer knows about them.
 
     Note:
     This DELETES all data in the database. Run it with "npm run db:reset".
+    To change the tables WITHOUT losing data, add a migration instead (see migrate.ts).
 */
 
-// imports the function that reads a file's text
-import { readFile } from "node:fs/promises";
+// imports the tool for asking a question in the terminal, and the terminal's input and output
+import { createInterface } from "node:readline/promises";
+import { stdin, stdout } from "node:process";
 
 // imports the database connection pool
 import { pool } from "./db.ts";
+
+// imports the function that creates the tables from the migration files
+import { runMigrations } from "./migrate.ts";
 
 // imports the function that hashes passwords
 import { hashPassword } from "./passwords.ts";
@@ -42,8 +48,39 @@ import {
 // (fine for sample data; real accounts each choose their own)
 const SAMPLE_PASSWORD = "frameforge123";
 
-// reads schema.sql from the server folder (one level up from this file)
-const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+// the database's name is the last part of its address (e.g. ".../neondb")
+const databaseName = new URL(process.env.DATABASE_URL ?? "postgres://missing").pathname.slice(1);
+
+// the live database is the only one reached over SSL (DATABASE_SSL=true, in .env.production),
+// so wiping it needs its name typed first: a slip of the wrong settings file can't do it
+if (process.env.DATABASE_SSL === "true") {
+    const terminal = createInterface({ input: stdin, output: stdout });
+    const answer = await terminal.question(
+        `This DELETES everything in the LIVE database "${databaseName}". ` +
+            "Type its name to continue: ",
+    );
+    terminal.close();
+
+    if (answer.trim() !== databaseName) {
+        console.log("Reset cancelled. Nothing was changed.");
+        await pool.end();
+        process.exit(1);
+    }
+}
+
+// deletes every table in the database (with its data), however many there are now
+// (quote_ident wraps each name in quotes if it needs them; string_agg joins them with commas)
+const tables = await pool.query<{ names: string | null }>(
+    `SELECT string_agg(quote_ident(tablename), ', ') AS names
+     FROM pg_tables WHERE schemaname = 'public'`,
+);
+
+if (tables.rows[0].names) {
+    await pool.query(`DROP TABLE ${tables.rows[0].names} CASCADE`);
+}
+
+// creates the empty tables, exactly as every other database gets them
+await runMigrations();
 
 // borrows one connection from the pool, because every query in a transaction must use the same one
 const client = await pool.connect();
@@ -51,9 +88,6 @@ const client = await pool.connect();
 try {
     // starts the transaction: nothing below is saved until COMMIT
     await client.query("BEGIN");
-
-    // deletes the old tables and creates empty ones
-    await client.query(schema);
 
     // inserts the sample accounts, each with its own hash of the sample password
     // (already verified, because nobody can receive email at the sample addresses)
@@ -226,7 +260,8 @@ try {
     // undoes everything since BEGIN, leaving the database exactly as it was
     await client.query("ROLLBACK");
 
-    console.error("Database reset failed. Nothing was changed.", error);
+    // (the tables were already emptied above, so running the reset again starts afresh)
+    console.error("Adding the sample data failed. Run the reset again.", error);
     process.exitCode = 1;
 } finally {
     // returns the connection, then closes the pool so the script can finish
