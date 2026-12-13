@@ -8,10 +8,10 @@ used throughout FrameForge, the Express server and the PostgreSQL
 database behind it, plus the project's own patterns and
 conventions.
 
-Up to date through Phase 21 (roles, conflicts, notifications,
+Up to date through Phase 22 (roles, conflicts, notifications,
 mobile layout, tests, deployment on Neon and Cloudflare R2, email
-verification and password resets, and database migrations),
-December 2026.
+verification and password resets, database migrations, and
+nightly backups), December 2026.
 
 Contents:
     PART 1:  JSX / HTML Elements
@@ -41,7 +41,7 @@ Contents:
     PART 25: The Server (Node and Express)
     PART 26: The Database (PostgreSQL and SQL)
     PART 27: Testing (Vitest)
-    PART 28: Deployment (Vercel, Render, Neon, R2, Brevo)
+    PART 28: Deployment and Backups
 
 ==============================================================
 PART 1: JSX / HTML ELEMENTS
@@ -2080,6 +2080,11 @@ server/
     src/migrate.ts        - runs the new migrations (when the server
                             starts, and npm run db:migrate)
     src/reset-db.ts       - npm run db:reset
+    src/backup.ts         - copies the database into the backups
+                            bucket (GitHub runs it nightly)
+    src/restore.ts        - npm run db:restore: puts a copy back
+    src/pg-tools.ts       - runs PostgreSQL's own programs (pg_dump
+                            and psql) with checked SSL
     src/revisions.ts      - checkRevision (409 for out-of-date saves)
     src/notifications.ts  - creates notifications and deadline
                             reminders
@@ -2087,6 +2092,10 @@ server/
 
 docs/
     This reference sheet.
+
+.github/workflows/
+    backup.yml: the nightly database backup, run by GitHub
+    Actions (PART 28).
 
 vercel.json
     Vercel's settings: /api goes to Render, every other address to
@@ -2236,6 +2245,9 @@ go back):
                         data (npm run dev does this by itself)
     npm run db:reset  - DELETES all data, recreates the tables, and
                         adds the sample data
+    npm run db:restore -- <file>
+                      - REPLACES all data with a downloaded backup
+                        (PART 28)
 
 Running the app needs TWO terminals: npm run dev in server/, and
 npm run dev in frameforge/. PostgreSQL runs in the background as a
@@ -2429,6 +2441,26 @@ Deployment errors (PART 28):
         (verified in Brevo), which costs money.
     The links in emails point to localhost
         APP_URL isn't set on Render.
+    The Database backup run on GitHub is red
+        Open the failed step and read its last lines:
+        "The backup needs these settings: ..."
+            A GitHub secret is missing or misspelt (Settings >
+            Secrets and variables > Actions).
+        R2 refused the backup (403)
+            The BACKUP_ keys are wrong, or their token isn't
+            allowed to use "frameforge-backups". Make a new token.
+        pg_dump: error: aborting because of server version mismatch
+            Neon was upgraded past PostgreSQL 18: in backup.yml,
+            change 18 in postgresql-client-18 and in PG_BIN.
+        password authentication failed
+            The Neon password changed: update DATABASE_URL in GitHub
+            as well as on Render.
+    'psql' is not recognized / spawn psql ENOENT (db:restore)
+        PostgreSQL's bin folder isn't on the PATH. Set PG_BIN to it
+        (e.g. D:/PostgreSQL/bin) in server/.env.
+    "The restore failed (see the error above). Nothing was changed."
+        The file is damaged or cut short. Download it again, or use
+        an older copy.
     "This service has been suspended" on onrender.com
         That address is someone else's. Use the exact address from
         your Render dashboard (yours may end in a suffix like -43cp).
@@ -3095,7 +3127,7 @@ Check that a test can fail
     can't fail proves nothing.
 
 ==============================================================
-PART 28: DEPLOYMENT (VERCEL, RENDER, NEON, R2, BREVO)
+PART 28: DEPLOYMENT AND BACKUPS
 ==============================================================
 
 The live site
@@ -3111,6 +3143,8 @@ The live site
                   +------> Cloudflare R2   uploaded files
                   +------> Brevo           sends emails
 
+    GitHub Actions --nightly--> Neon --pg_dump--> R2 (backups)
+
     Vercel     builds the app (npm run build) and serves dist/.
     Render     runs the API with npm start. On the free plan it would
                sleep after 15 minutes without requests, so a ping
@@ -3118,9 +3152,12 @@ The live site
     Neon       the database (the same migrations). It sleeps after 5
                minutes without queries and wakes on the next one in
                a fraction of a second; free projects are never paused.
-    R2         a private bucket named "uploads": 10 GB free.
+    R2         private buckets named "uploads" and
+               "frameforge-backups": 10 GB free between them.
     Brevo      sends the verify and reset emails: 300 a day free.
-    All five are on free plans (R2 needs a card on file, but only
+    GitHub     runs the nightly backup (Actions are free for a
+               public repository).
+    All six are on free plans (R2 needs a card on file, but only
     charges beyond its free amounts).
 
     Before Phase 19 the database and files were on Supabase, whose
@@ -3245,6 +3282,59 @@ Updating the live site
     doesn't start and the old one keeps running.
     Wait for "Your service is live" before testing: until then, Render
     keeps answering with the old version.
+
+Backups (Phase 22)
+    Every night at 03:17 UTC, GitHub Actions runs backup.ts:
+        1. pg_dump writes the whole database out as SQL (it only
+           reads). --no-owner and --no-privileges leave out who
+           owns each table, so the copy fits any database.
+        2. The copy must contain the users, projects, and
+           schema_migrations tables, or nothing is uploaded.
+        3. It's gzipped (about 7 KB) and uploaded to
+           frameforge-backups/frameforge-<date and time>Z.sql.gz,
+           then asked for again (HEAD) to check it arrived whole.
+    A lifecycle rule on the bucket deletes copies after 30 days.
+    The Actions tab has a Run workflow button for a copy right now,
+    and GitHub emails you if a run fails.
+
+    The settings are GitHub secrets (Settings > Secrets and
+    variables > Actions), hidden even in a public repository:
+        DATABASE_URL              the same as Render's
+        R2_ENDPOINT               the same as Render's
+        BACKUP_ACCESS_KEY_ID      from a SEPARATE R2 token: Object
+        BACKUP_SECRET_ACCESS_KEY  Read & Write, frameforge-backups
+                                  only, so it can't touch "uploads"
+    The copies never go into GitHub itself (as an "artifact"):
+    anyone can download those from a public repository.
+
+    pg_dump refuses to copy a NEWER server, so backup.yml installs
+    the PostgreSQL 18 tools to match Neon. pg-tools.ts gives pg_dump
+    and psql "verify-full" SSL (the same check as ssl: true) with
+    Node's list of trusted authorities in a file, because on Windows
+    they can't read the system's list.
+
+Restoring a backup (restore.ts)
+    Download a copy from the bucket in Cloudflare, then in server/:
+        npm run db:restore -- "<the downloaded .sql.gz file>"
+    It asks you to type the database's name (frameforge locally),
+    then deletes the tables AND loads the copy with psql
+    --single-transaction and ON_ERROR_STOP: all or nothing, so a
+    damaged file changes nothing. Then it counts the accounts,
+    projects, and tasks. Migrations newer than the copy run the next
+    time the server starts.
+    The live site, only in an emergency (type neondb):
+        node --env-file=.env.production src/restore.ts "<file>"
+    Everything changed on the site after that copy is lost.
+    Practising on the LOCAL database shows the backups work (Phase
+    22: 5 accounts, 4 projects, 5 tasks came back). Then delete the
+    download, which holds real emails and password hashes, and run
+    npm run db:reset.
+
+    What the backups don't cover: uploaded files (they stay in the
+    "uploads" bucket; a file deleted since the copy shows as
+    missing). GitHub pauses scheduled runs in a public repository
+    after 60 days without a commit, after emailing you; a commit or
+    the Enable workflow button starts them again.
 
 Sample accounts (password: frameforge123)
     alex@frameforge.test     owner of every sample project
