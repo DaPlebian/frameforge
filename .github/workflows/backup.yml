@@ -1,0 +1,65 @@
+# backup.yml
+#
+# Purpose:
+# Copies the live database into the private R2 bucket "frameforge-backups" every night.
+#
+# Responsibilities:
+# - Install the PostgreSQL 18 tools, matching Neon (pg_dump refuses newer servers).
+# - Run server/src/backup.ts with the repository's secrets.
+#
+# Note:
+# The copy only ever goes to R2, never to GitHub: this repository is public, so anything saved
+# here (like a workflow "artifact") could be downloaded by anyone. Old copies are deleted after
+# 30 days by a lifecycle rule on the bucket.
+
+name: Database backup
+
+on:
+    # every day at 03:17 UTC (an odd minute, because many jobs start on the hour)
+    schedule:
+        - cron: "17 3 * * *"
+
+    # adds a "Run workflow" button on the Actions tab, for running it by hand
+    workflow_dispatch:
+
+# the job only needs to read the code
+permissions:
+    contents: read
+
+jobs:
+    backup:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+
+        steps:
+            - name: Get the code
+              uses: actions/checkout@v5
+
+            - name: Set up Node
+              uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+
+            - name: Install the server's packages
+              working-directory: server
+              run: npm ci
+
+            # PostgreSQL's own package list, which has version 18 (Ubuntu's own list doesn't)
+            - name: Install the PostgreSQL 18 tools
+              run: |
+                  sudo install -d /usr/share/postgresql-common/pgdg
+                  sudo curl --fail -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+                  echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+                  sudo apt-get update
+                  sudo apt-get install -y postgresql-client-18
+
+            - name: Back up the database
+              working-directory: server
+              run: node src/backup.ts
+              env:
+                  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+                  DATABASE_SSL: "true"
+                  R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+                  BACKUP_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY_ID }}
+                  BACKUP_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_ACCESS_KEY }}
+                  PG_BIN: /usr/lib/postgresql/18/bin
